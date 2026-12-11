@@ -28,3 +28,7 @@ Game object: `{name, hint, reset(), update(dt), draw(), resize?(), shake?(), tap
 Fallbacks when no sensors are available: drag on the board to tilt, arrow keys on desktop.
 
 Motion sensors need HTTPS, and iPhone asks for permission on the Start tap. They are blocked inside sandboxed iframes, such as artifact viewers.
+
+## Version and build tag
+
+The menu shows `v<version> · build <commit> · <deploy time>`. Bump `arcade:version` in `index.html` by hand for each release. On each deploy, Netlify's build step (`netlify.toml`) stamps in the commit and build time. Pages that weren't built by Netlify (local copies, drag-and-drop deploys) show "local build".

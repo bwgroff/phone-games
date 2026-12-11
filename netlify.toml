@@ -1,0 +1,4 @@
+# No real build: just stamps the build time and commit into index.html.
+[build]
+  publish = "."
+  command = '''sed -i "s/__BUILD_TIME__/$(date -u +%Y-%m-%dT%H:%M:%SZ)/; s/__COMMIT__/${COMMIT_REF:0:7}/" index.html'''

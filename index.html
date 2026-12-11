@@ -5,6 +5,10 @@
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Tilt Arcade</title>
 <meta name="description" content="Phone games you play by tilting and shaking.">
+<!-- Bump arcade:version by hand on each release. Netlify fills in the build time and commit (see netlify.toml). -->
+<meta name="arcade:version" content="1.1.0">
+<meta name="arcade:built" content="__BUILD_TIME__">
+<meta name="arcade:commit" content="__COMMIT__">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Rubik+Mono+One&family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="arcade.css">
@@ -15,12 +19,21 @@
   <p class="lede">Games you play by moving the phone. Hold it the way you'll play, then tap Start — that position becomes level.</p>
   <div class="cards" id="cards"></div>
   <p class="note" id="note">Finding games…</p>
+  <p class="build" id="build"></p>
 </main>
 <script>
 {
 /* Finds games/1.html, games/2.html, … and stops at the first missing number. */
 const cards=document.getElementById('cards'),note=document.getElementById('note');
 const parser=new DOMParser();
+/* Version and build tag */
+{
+  const m=n=>(document.querySelector('meta[name="arcade:'+n+'"]')||{}).content||'';
+  const ver=m('version'),built=m('built'),commit=m('commit'),stamped=!built.startsWith('__');
+  let when='local build';
+  if(stamped){const d=new Date(built);if(!isNaN(d))when=d.toLocaleString(undefined,{month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'})}
+  document.getElementById('build').textContent='v'+ver+' · '+(stamped&&commit&&!commit.startsWith('__')?'build '+commit+' · ':'')+when;
+}
 async function probe(n){
   try{const r=await fetch('games/'+n+'.html',{cache:'no-cache'});if(!r.ok)return null;
     const t=await r.text();if(!/Arcade\.run/.test(t))return null;return parser.parseFromString(t,'text/html')}catch(e){return null}

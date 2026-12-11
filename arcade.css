@@ -18,6 +18,8 @@ button:focus-visible,a:focus-visible{outline:3px solid var(--sky);outline-offset
 .menu h1 span{color:var(--ink)}
 .lede,.note{margin:0;color:var(--mute);max-width:60ch}
 .note{font-size:13px}
+.build{margin:auto 0 0;align-self:flex-start;font-size:13px;font-variant-numeric:tabular-nums;color:var(--mute);background:var(--panel);padding:4px 10px;border-radius:99px}
+.build:empty{display:none}
 .cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
 .card{display:flex;flex-direction:column;overflow:hidden;background:var(--panel);border-radius:18px}
 .card .art{aspect-ratio:160/110;display:grid;place-items:center;font:28px "Rubik Mono One",sans-serif;color:var(--bg)}
