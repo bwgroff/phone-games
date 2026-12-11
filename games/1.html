@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Marble maze</title>
+<meta name="description" content="Tilt to roll into the hole">
+<meta name="theme-color" content="#7fd1ff">
+<link rel="stylesheet" href="../arcade.css">
+</head>
+<body>
+<!-- Card art for the menu (160x110). Optional: the menu falls back to a coloured tile. -->
+<template id="card"><svg id="card-art" viewBox="0 0 160 110"><rect width="160" height="110" fill="#7fd1ff"/><g fill="#1b2a36"><rect x="10" y="10" width="140" height="7" rx="3"/><rect x="10" y="93" width="140" height="7" rx="3"/><rect x="10" y="10" width="7" height="90" rx="3"/><rect x="143" y="10" width="7" height="90" rx="3"/><rect x="45" y="10" width="7" height="55" rx="3"/><rect x="80" y="40" width="7" height="60" rx="3"/><rect x="80" y="40" width="40" height="7" rx="3"/><rect x="113" y="10" width="7" height="30" rx="3"/></g><circle cx="132" cy="80" r="9" fill="#151314" stroke="#ffd23f" stroke-width="3"/><circle cx="30" cy="30" r="8" fill="#e8e4e0"/><circle cx="27" cy="27" r="3" fill="#fff"/></svg></template>
+<script src="../tilt.js"></script>
+<script>
+/* ---------- 1. Marble maze ---------- */
+const Maze={name:'Marble maze',hint:'Tilt to roll the marble into the yellow hole. From level 2, red holes send you back to the start.',
+  reset(){this.level=1;this.total=0;this.build()},
+  resize(){if(this.cells)this.layout()},
+  build(){
+    const cols=4+this.level;this.cols=cols;this.rows=Math.max(5,Math.floor(H/(W/cols)));
+    const R=this.rows,N=cols*R,cells=Array.from({length:N},()=>[1,1,1,1]),vis=new Uint8Array(N),st=[0];vis[0]=1;
+    while(st.length){const i=st[st.length-1],x=i%cols,y=(i/cols)|0,n=[];
+      if(y>0&&!vis[i-cols])n.push([i-cols,0,2]);if(x<cols-1&&!vis[i+1])n.push([i+1,1,3]);
+      if(y<R-1&&!vis[i+cols])n.push([i+cols,2,0]);if(x>0&&!vis[i-1])n.push([i-1,3,1]);
+      if(!n.length){st.pop();continue}const[j,a,b]=n[Math.random()*n.length|0];cells[i][a]=0;cells[j][b]=0;vis[j]=1;st.push(j)}
+    this.cells=cells;
+    const dead=[];cells.forEach((w,i)=>{if(i&&i!==N-1&&w[0]+w[1]+w[2]+w[3]===3)dead.push(i)});
+    dead.sort(()=>Math.random()-.5);this.trapCells=dead.slice(0,Math.min(this.level-1,7));
+    this.t=0;this.banner=1.4;this.layout();this.toStart()
+  },
+  layout(){
+    const c=Math.min(W/this.cols,H/this.rows),ox=(W-c*this.cols)/2,oy=(H-c*this.rows)/2,t=Math.max(4,c*.13),cols=this.cols;
+    const old=this.c;this.c=c;this.ox=ox;this.oy=oy;this.r=c*.27;this.rects=[];
+    this.cells.forEach((w,i)=>{const x=ox+(i%cols)*c,y=oy+((i/cols)|0)*c;
+      if(w[0])this.rects.push({x:x-t/2,y:y-t/2,w:c+t,h:t});if(w[3])this.rects.push({x:x-t/2,y:y-t/2,w:t,h:c+t});
+      if(w[1]&&i%cols===cols-1)this.rects.push({x:x+c-t/2,y:y-t/2,w:t,h:c+t});
+      if(w[2]&&((i/cols)|0)===this.rows-1)this.rects.push({x:x-t/2,y:y+c-t/2,w:c+t,h:t})});
+    const ctr=i=>({x:ox+(i%cols+.5)*c,y:oy+(((i/cols)|0)+.5)*c});
+    this.goal=ctr(this.cells.length-1);this.traps=this.trapCells.map(ctr);
+    if(old&&this.b){const k=c/old;this.b.x=ox+(this.b.x-this.pox)*k;this.b.y=oy+(this.b.y-this.poy)*k}
+    this.pox=ox;this.poy=oy;this.ctr=ctr
+  },
+  toStart(){const s=this.ctr(0);this.b={x:s.x,y:s.y,vx:0,vy:0}},
+  update(dt){
+    const b=this.b,c=this.c,r=this.r,tl=tilt(),A=c*16;
+    this.t+=dt;this.banner-=dt;if(this.flash>0)this.flash-=dt;
+    b.vx=(b.vx+tl.x*A*dt)*Math.exp(-1.2*dt);b.vy=(b.vy+tl.y*A*dt)*Math.exp(-1.2*dt);
+    const sp=Math.hypot(b.vx,b.vy),mx=c*9;if(sp>mx){b.vx*=mx/sp;b.vy*=mx/sp}
+    const n=Math.ceil(Math.hypot(b.vx,b.vy)*dt/(r*.4))+1;
+    for(let s=0;s<n;s++){b.x+=b.vx*dt/n;b.y+=b.vy*dt/n;
+      for(const q of this.rects){const cx=clamp(b.x,q.x,q.x+q.w),cy=clamp(b.y,q.y,q.y+q.h);let dx=b.x-cx,dy=b.y-cy;const d2=dx*dx+dy*dy;
+        if(d2<r*r){let d=Math.sqrt(d2);if(d<1e-4){dx=0;dy=b.y<q.y+q.h/2?-1:1;d=1}const nx=dx/d,ny=dy/d;
+          b.x+=nx*(r-Math.min(d,r));b.y+=ny*(r-Math.min(d,r));const vn=b.vx*nx+b.vy*ny;
+          if(vn<0){b.vx-=1.35*vn*nx;b.vy-=1.35*vn*ny;if(vn<-c*4&&navigator.vibrate)navigator.vibrate(8)}}}}
+    for(const p of this.traps)if(Math.hypot(b.x-p.x,b.y-p.y)<c*.24){this.flash=.5;this.toStart();if(navigator.vibrate)navigator.vibrate(60)}
+    if(Math.hypot(b.x-this.goal.x,b.y-this.goal.y)<c*.24){this.total+=this.t;this.level++;this.build()}
+    hud('Level '+this.level,this.t.toFixed(1)+'s · total '+(this.total+this.t).toFixed(0)+'s')
+  },
+  hole(p,rim,rr){ctx.fillStyle='#0d0c0d';ctx.beginPath();ctx.arc(p.x,p.y,rr,0,7);ctx.fill();ctx.strokeStyle=rim;ctx.lineWidth=Math.max(3,rr*.22);ctx.stroke()},
+  draw(){
+    const c=this.c;ctx.fillStyle='#0d0c0d';ctx.fillRect(0,0,W,H);
+    ctx.fillStyle='#7fd1ff';ctx.fillRect(this.ox,this.oy,c*this.cols,c*this.rows);
+    ctx.fillStyle='rgba(21,19,20,.07)';for(let i=0;i<this.cells.length;i+=2)ctx.fillRect(this.ox+(i%this.cols)*c,this.oy+((i/this.cols)|0)*c,c,c);
+    for(const p of this.traps)this.hole(p,'#ff4b3e',c*.3);
+    this.hole(this.goal,'#ffd23f',c*.32);
+    ctx.fillStyle='#1b2a36';for(const q of this.rects){ctx.beginPath();ctx.roundRect?ctx.roundRect(q.x,q.y,q.w,q.h,3):ctx.rect(q.x,q.y,q.w,q.h);ctx.fill()}
+    const b=this.b,r=this.r;ctx.fillStyle='rgba(0,0,0,.25)';ctx.beginPath();ctx.arc(b.x+r*.25,b.y+r*.3,r,0,7);ctx.fill();
+    const g=ctx.createRadialGradient(b.x-r*.35,b.y-r*.4,r*.1,b.x,b.y,r);g.addColorStop(0,'#ffffff');g.addColorStop(.45,'#d9d4cf');g.addColorStop(1,'#6d6763');
+    ctx.fillStyle=g;ctx.beginPath();ctx.arc(b.x,b.y,r,0,7);ctx.fill();
+    if(this.flash>0){ctx.fillStyle='rgba(255,75,62,'+this.flash*.6+')';ctx.fillRect(0,0,W,H)}
+    if(this.banner>0){ctx.globalAlpha=clamp(this.banner,0,1);ctx.fillStyle='#151314';ctx.font='28px "Rubik Mono One",sans-serif';ctx.textAlign='center';ctx.fillText('LEVEL '+this.level,W/2,H/2);ctx.globalAlpha=1}
+  }};
+
+Arcade.run(Maze);
+</script>
+</body>
+</html>

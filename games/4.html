@@ -1,0 +1,53 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Shake rush</title>
+<meta name="description" content="Shake to pop the cap">
+<meta name="theme-color" content="#ff4b3e">
+<link rel="stylesheet" href="../arcade.css">
+</head>
+<body>
+<!-- Card art for the menu (160x110). Optional: the menu falls back to a coloured tile. -->
+<template id="card"><svg id="card-art" viewBox="0 0 160 110"><rect width="160" height="110" fill="#ff4b3e"/><path d="M68 30h24v12l8 10v48H60V52l8-10z" fill="#7fd1ff" stroke="#151314" stroke-width="3"/><path d="M60 70h40v30H60z" fill="#151314" opacity=".35"/><rect x="66" y="20" width="28" height="10" rx="2" fill="#ffd23f" stroke="#151314" stroke-width="3"/><g fill="#fff"><circle cx="50" cy="20" r="4"/><circle cx="112" cy="14" r="3"/><circle cx="118" cy="32" r="5"/><circle cx="40" cy="38" r="3"/></g></svg></template>
+<script src="../tilt.js"></script>
+<script>
+/* ---------- 4. Shake rush ---------- */
+const Shake={name:'Shake rush',hint:'Shake the phone hard to fizz up the soda. 30 shakes pops the cap. The 10-second clock starts on your first shake. (No motion sensor? Tap fast instead.)',
+  reset(){this.n=0;this.left=10;this.go=false;this.done=false;this.foam=0;this.wob=0;this.popped=false;this.parts=[];this.cap={y:0,vy:0,a:0}},
+  shake(){if(!this.running||this.done)return;this.go=true;this.n++;this.wob=1;
+    if(this.n>=30&&!this.popped){this.popped=true;this.cap.vy=-900;if(navigator.vibrate)navigator.vibrate(120)}
+    if(this.popped)burst(this.parts,W/2,this.neckY,10,['#fff','#7fd1ff','#ffd23f'],420)},
+  tap(){this.shake()},
+  update(dt){
+    stepParts(this.parts,dt,700);this.wob*=Math.exp(-6*dt);this.foam+=(Math.min(1,this.n/30)-this.foam)*Math.min(1,dt*6);
+    if(this.popped){this.cap.vy+=1400*dt;this.cap.y+=this.cap.vy*dt;this.cap.a+=dt*8}
+    if(this.go&&!this.done){this.left-=dt;if(this.left<=0){this.left=0;this.done=true;const b=best('shake',this.n);
+      overlay(this.n>=b?'New best!':'Time',this.n+' shakes · best '+b,'Again',()=>this.reset())}}
+    hud(this.n+' shakes',this.left.toFixed(1)+'s')
+  },
+  draw(){
+    ctx.fillStyle='#ff4b3e';ctx.fillRect(0,0,W,H);
+    const bw=Math.min(W*.42,H*.3),bh=bw*1.9,cx=W/2,by=H*.58,top=by-bh/2,neck=bw*.42;this.neckY=top-bw*.35;
+    ctx.save();ctx.translate(cx,by+bh/2);ctx.rotate(Math.sin(performance.now()/30)*.12*this.wob);ctx.translate(-cx,-(by+bh/2));
+    ctx.beginPath();ctx.moveTo(cx-neck/2,this.neckY);ctx.lineTo(cx+neck/2,this.neckY);ctx.lineTo(cx+neck/2,top);ctx.lineTo(cx+bw/2,top+bw*.35);
+    ctx.lineTo(cx+bw/2,by+bh/2);ctx.lineTo(cx-bw/2,by+bh/2);ctx.lineTo(cx-bw/2,top+bw*.35);ctx.lineTo(cx-neck/2,top);ctx.closePath();
+    ctx.fillStyle='#7fd1ff';ctx.fill();ctx.save();ctx.clip();
+    const lvl=by+bh/2-bh*(.45+.6*this.foam);ctx.fillStyle='#5a3a26';ctx.fillRect(cx-bw,by+bh/2-bh*.45,bw*2,bh);
+    ctx.fillStyle='#f6f1ea';ctx.fillRect(cx-bw,lvl,bw*2,by+bh/2-bh*.45-lvl);
+    ctx.fillStyle='#fff';for(let i=0;i<14;i++){const x=cx-bw/2+((i*37)%100)/100*bw,y=lvl+((i*53+performance.now()/8)%100)/100*(by+bh/2-bh*.45-lvl);ctx.beginPath();ctx.arc(x,y,3+i%3,0,7);ctx.fill()}
+    ctx.restore();ctx.lineWidth=5;ctx.strokeStyle='#151314';ctx.stroke();
+    ctx.fillStyle='#fff';ctx.font='bold '+Math.round(bw*.16)+'px Rubik,sans-serif';ctx.textAlign='center';ctx.fillText('FIZZ',cx,by+bw*.1);
+    ctx.restore();
+    ctx.save();ctx.translate(cx,this.neckY-bw*.06+this.cap.y);ctx.rotate(this.cap.a);ctx.fillStyle='#ffd23f';ctx.strokeStyle='#151314';ctx.lineWidth=4;
+    ctx.fillRect(-neck*.65,-bw*.08,neck*1.3,bw*.14);ctx.strokeRect(-neck*.65,-bw*.08,neck*1.3,bw*.14);ctx.restore();
+    drawParts(this.parts);
+    ctx.fillStyle='#151314';ctx.textAlign='center';ctx.font=Math.round(Math.min(W,H)*.14)+'px "Rubik Mono One",sans-serif';ctx.fillText(this.n,cx,Math.min(W,H)*.16);
+    if(!this.go&&this.running){ctx.font='600 17px Rubik,sans-serif';ctx.fillText('Shake to start!',cx,Math.min(W,H)*.16+30)}
+  }};
+
+Arcade.run(Shake);
+</script>
+</body>
+</html>

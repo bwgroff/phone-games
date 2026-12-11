@@ -1,0 +1,52 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Tilt Arcade</title>
+<meta name="description" content="Phone games you play by tilting and shaking.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Rubik+Mono+One&family=Rubik:wght@400;600;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="arcade.css">
+</head>
+<body>
+<main class="app menu">
+  <h1>Tilt<span> Arcade</span></h1>
+  <p class="lede">Games you play by moving the phone. Hold it the way you'll play, then tap Start — that position becomes level.</p>
+  <div class="cards" id="cards"></div>
+  <p class="note" id="note">Finding games…</p>
+</main>
+<script>
+{
+/* Finds games/1.html, games/2.html, … and stops at the first missing number. */
+const cards=document.getElementById('cards'),note=document.getElementById('note');
+const parser=new DOMParser();
+async function probe(n){
+  try{const r=await fetch('games/'+n+'.html',{cache:'no-cache'});if(!r.ok)return null;
+    const t=await r.text();if(!/Arcade\.run/.test(t))return null;return parser.parseFromString(t,'text/html')}catch(e){return null}
+}
+function card(n,doc){
+  const a=document.createElement('a');a.className='card';a.href='games/'+n+'.html';
+  const art=document.createElement('div');art.className='art';
+  const col=doc.querySelector('meta[name=theme-color]');art.style.background=col?col.content:'#7fd1ff';
+  const tpl=doc.querySelector('template#card'),svg=tpl&&tpl.content.querySelector('svg');
+  if(svg){svg.querySelectorAll('script,foreignObject').forEach(x=>x.remove());[...svg.attributes].forEach(at=>{if(/^on/i.test(at.name))svg.removeAttribute(at.name)});art.appendChild(document.importNode(svg,true))}
+  else art.textContent=n;
+  const b=document.createElement('b');b.textContent=doc.title||('Game '+n);
+  const s=document.createElement('small');const d=doc.querySelector('meta[name=description]');s.textContent=d?d.content:'';
+  a.append(art,b,s);return a;
+}
+(async()=>{
+  let n=1,found=0;
+  for(;;){
+    const batch=await Promise.all([0,1,2,3,4,5].map(i=>probe(n+i)));
+    let stop=false;
+    for(const doc of batch){if(!doc){stop=true;break}cards.appendChild(card(n,doc));n++;found++}
+    if(stop)break;
+  }
+  note.textContent=found?'iPhone asks for motion access when you tap Start. No sensors? Drag on the board to tilt, or tap to shake.':'No games found in games/. Add games/1.html to get started.';
+})();
+}
+</script>
+</body>
+</html>

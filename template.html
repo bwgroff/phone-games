@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>New game</title>
+<meta name="description" content="One-line hint for the menu card">
+<meta name="theme-color" content="#7fd1ff">
+<link rel="stylesheet" href="../arcade.css">
+</head>
+<body>
+<template id="card"><svg viewBox="0 0 160 110"><rect width="160" height="110" fill="#7fd1ff"/><circle cx="80" cy="55" r="20" fill="#151314"/></svg></template>
+<script src="../tilt.js"></script>
+<script>
+/* Copy to games/<next number>.html. Tilt moves a dot; touch the target to score. */
+const Game={name:'New game',hint:'Tilt to move the dot onto the target.',
+  reset(){this.x=W/2;this.y=H/2;this.score=0;this.tx=rnd(30,W-30);this.ty=rnd(30,H-30)},
+  update(dt){
+    const t=tilt();this.x=clamp(this.x+t.x*W*dt,12,W-12);this.y=clamp(this.y+t.y*H*dt,12,H-12);
+    if(Math.hypot(this.x-this.tx,this.y-this.ty)<28){this.score++;this.tx=rnd(30,W-30);this.ty=rnd(30,H-30)}
+    hud(this.score+' pts','')
+  },
+  draw(){
+    ctx.fillStyle='#151314';ctx.fillRect(0,0,W,H);
+    ctx.strokeStyle='#ffd23f';ctx.lineWidth=4;ctx.beginPath();ctx.arc(this.tx,this.ty,16,0,7);ctx.stroke();
+    ctx.fillStyle='#ff4b3e';ctx.beginPath();ctx.arc(this.x,this.y,12,0,7);ctx.fill()
+  }};
+Arcade.run(Game);
+</script>
+</body>
+</html>

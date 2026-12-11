@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Steady hand</title>
+<meta name="description" content="Keep the bubble in the ring">
+<meta name="theme-color" content="#ffd23f">
+<link rel="stylesheet" href="../arcade.css">
+</head>
+<body>
+<!-- Card art for the menu (160x110). Optional: the menu falls back to a coloured tile. -->
+<template id="card"><svg id="card-art" viewBox="0 0 160 110"><rect width="160" height="110" fill="#ffd23f"/><circle cx="80" cy="55" r="44" fill="#ffe27a" stroke="#151314" stroke-width="4"/><circle cx="80" cy="55" r="22" fill="none" stroke="#151314" stroke-opacity=".25" stroke-width="2"/><circle cx="92" cy="46" r="16" fill="none" stroke="#ff4b3e" stroke-width="4" stroke-dasharray="6 5"/><circle cx="88" cy="49" r="9" fill="#fff" opacity=".9"/></svg></template>
+<script src="../tilt.js"></script>
+<script>
+/* ---------- 3. Steady hand ---------- */
+const Steady={name:'Steady hand',hint:'The bubble floats like a real spirit level. Keep it inside the moving red ring for 30 seconds — the ring shrinks and speeds up.',
+  reset(){this.t=0;this.inT=0;this.score=0;this.bx=0;this.by=0;this.done=false},
+  update(dt){
+    if(this.done)return;this.t+=dt;const R=Math.min(W,H)*.42,p=this.t+this.t*this.t*.02;
+    this.rr=R*(.42-.24*Math.min(1,this.t/30));this.rx=R*.5*Math.sin(p*.8);this.ry=R*.5*Math.sin(p*.57+1.3);
+    const tl=tilt(),k=1-Math.exp(-9*dt);this.bx+=(-tl.x*R-this.bx)*k;this.by+=(-tl.y*R-this.by)*k;
+    const d=Math.hypot(this.bx,this.by),br=R*.11;if(d>R-br){this.bx*=(R-br)/d;this.by*=(R-br)/d}
+    this.inside=Math.hypot(this.bx-this.rx,this.by-this.ry)<this.rr-br*.5;
+    if(this.inside){this.inT+=dt;this.score+=dt*10*(1+this.t/10)}
+    hud(Math.floor(this.score)+' pts',Math.max(0,30-this.t).toFixed(1)+'s left');
+    if(this.t>=30){this.done=true;const s=Math.floor(this.score),b=best('steady',s),pc=Math.round(this.inT/30*100);
+      overlay(s>=b?'New best!':'Time',pc+'% in the ring · '+s+' points · best '+b,'Again',()=>this.reset())}
+  },
+  draw(){
+    const R=Math.min(W,H)*.42,cx=W/2,cy=H/2;ctx.fillStyle='#ffd23f';ctx.fillRect(0,0,W,H);
+    ctx.fillStyle='#ffe27a';ctx.strokeStyle='#151314';ctx.lineWidth=6;ctx.beginPath();ctx.arc(cx,cy,R,0,7);ctx.fill();ctx.stroke();
+    ctx.strokeStyle='rgba(21,19,20,.2)';ctx.lineWidth=2;for(const f of [.33,.66]){ctx.beginPath();ctx.arc(cx,cy,R*f,0,7);ctx.stroke()}
+    ctx.beginPath();ctx.moveTo(cx-R,cy);ctx.lineTo(cx+R,cy);ctx.moveTo(cx,cy-R);ctx.lineTo(cx,cy+R);ctx.stroke();
+    if(this.rr){ctx.setLineDash([10,8]);ctx.lineWidth=6;ctx.strokeStyle=this.inside?'#151314':'#ff4b3e';ctx.beginPath();ctx.arc(cx+this.rx,cy+this.ry,this.rr,0,7);ctx.stroke();ctx.setLineDash([])}
+    const br=R*.11,x=cx+this.bx,y=cy+this.by;ctx.fillStyle='rgba(255,255,255,.85)';ctx.beginPath();ctx.arc(x,y,br,0,7);ctx.fill();
+    ctx.strokeStyle='rgba(21,19,20,.3)';ctx.lineWidth=2;ctx.stroke();ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(x-br*.35,y-br*.35,br*.3,0,7);ctx.fill();
+    ctx.fillStyle='#151314';ctx.fillRect(0,0,W*Math.min(1,this.t/30),6)
+  }};
+
+Arcade.run(Steady);
+</script>
+</body>
+</html>

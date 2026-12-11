@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Meteor dodge</title>
+<meta name="description" content="Steer left and right">
+<meta name="theme-color" content="#1b1430">
+<link rel="stylesheet" href="../arcade.css">
+</head>
+<body>
+<!-- Card art for the menu (160x110). Optional: the menu falls back to a coloured tile. -->
+<template id="card"><svg id="card-art" viewBox="0 0 160 110"><rect width="160" height="110" fill="#1b1430"/><g fill="#fff" opacity=".7"><circle cx="20" cy="15" r="1"/><circle cx="120" cy="30" r="1.2"/><circle cx="60" cy="60" r="1"/><circle cx="140" cy="80" r="1"/></g><path d="M40 20l14-4 9 8-3 13-14 3-9-9z" fill="#8a7a70"/><path d="M110 45l10-3 7 6-2 10-11 2-6-7z" fill="#8a7a70"/><path d="M75 68l-12 30h24z" fill="#ff4b3e"/><path d="M71 98h8l-4 10z" fill="#ffd23f"/><path d="M128 15l5 6-5 6-5-6z" fill="#ffd23f"/></svg></template>
+<script src="../tilt.js"></script>
+<script>
+/* ---------- 2. Meteor dodge ---------- */
+const Dodge={name:'Meteor dodge',hint:'Tilt left and right to steer. Grab yellow gems for bonus points. It gets faster.',
+  reset(){this.x=W/2;this.bank=0;this.rocks=[];this.gems=[];this.parts=[];this.t=0;this.score=0;this.spawn=.6;this.gemT=3;this.dead=false;
+    this.stars=Array.from({length:70},()=>({x:rnd(0,W),y:rnd(0,H),z:rnd(.2,1)}))},
+  update(dt){
+    for(const s of this.stars){s.y+=s.z*90*dt*(1+this.t*.03);if(s.y>H){s.y=0;s.x=rnd(0,W)}}
+    stepParts(this.parts,dt,0);if(this.dead)return;
+    const tl=tilt();this.bank+=(tl.x-this.bank)*Math.min(1,dt*10);this.x=clamp(this.x+tl.x*W*1.5*dt,22,W-22);
+    this.t+=dt;this.score+=dt*10;
+    if((this.spawn-=dt)<0){this.spawn=Math.max(.16,.85-this.t*.018);const r=rnd(12,30);
+      this.rocks.push({x:rnd(r,W-r),y:-r,r,vy:rnd(130,210)+this.t*7,vx:rnd(-25,25),a:0,va:rnd(-2,2),pts:Array.from({length:9},()=>rnd(.72,1.1))})}
+    if((this.gemT-=dt)<0){this.gemT=rnd(2.5,4.5);this.gems.push({x:rnd(20,W-20),y:-20,vy:150+this.t*4,a:0})}
+    const sy=H-70;
+    for(const k of this.rocks){k.y+=k.vy*dt;k.x+=k.vx*dt;k.a+=k.va*dt;
+      if(Math.hypot(k.x-this.x,k.y-sy)<k.r*.85+14){this.die();return}}
+    for(const g of this.gems){g.y+=g.vy*dt;g.a+=dt*4;if(!g.got&&Math.hypot(g.x-this.x,g.y-sy)<26){g.got=1;this.score+=50;burst(this.parts,g.x,g.y,14,['#ffd23f','#fff'],180)}}
+    this.rocks=this.rocks.filter(k=>k.y<H+50);this.gems=this.gems.filter(g=>g.y<H+30&&!g.got);
+    hud(Math.floor(this.score)+' pts','best '+best('dodge'))
+  },
+  die(){this.dead=true;burst(this.parts,this.x,H-70,40,['#ff4b3e','#ffd23f','#fff'],260);if(navigator.vibrate)navigator.vibrate(200);
+    const s=Math.floor(this.score),b=best('dodge',s);hud(s+' pts','best '+b);
+    setTimeout(()=>{if(G===this)overlay(s>=b?'New best!':'Boom',s+' points · best '+b,'Again',()=>this.reset())},900)},
+  draw(){
+    ctx.fillStyle='#1b1430';ctx.fillRect(0,0,W,H);ctx.fillStyle='#fff';
+    for(const s of this.stars){ctx.globalAlpha=s.z*.8;ctx.fillRect(s.x,s.y,s.z*2,s.z*2)}ctx.globalAlpha=1;
+    for(const g of this.gems){ctx.save();ctx.translate(g.x,g.y);ctx.rotate(Math.sin(g.a)*.3);ctx.fillStyle='#ffd23f';ctx.beginPath();ctx.moveTo(0,-12);ctx.lineTo(10,0);ctx.lineTo(0,12);ctx.lineTo(-10,0);ctx.fill();ctx.fillStyle='#fff8';ctx.beginPath();ctx.moveTo(0,-12);ctx.lineTo(4,0);ctx.lineTo(-10,0);ctx.fill();ctx.restore()}
+    for(const k of this.rocks){ctx.save();ctx.translate(k.x,k.y);ctx.rotate(k.a);ctx.fillStyle='#8a7a70';ctx.beginPath();
+      k.pts.forEach((m,i)=>{const a=i/k.pts.length*Math.PI*2;ctx.lineTo(Math.cos(a)*k.r*m,Math.sin(a)*k.r*m)});ctx.closePath();ctx.fill();
+      ctx.fillStyle='#6b5d55';ctx.beginPath();ctx.arc(k.r*.25,-k.r*.2,k.r*.22,0,7);ctx.arc(-k.r*.3,k.r*.3,k.r*.15,0,7);ctx.fill();ctx.restore()}
+    if(!this.dead){const y=H-70;ctx.save();ctx.translate(this.x,y);ctx.rotate(this.bank*.35);
+      ctx.fillStyle='#ffd23f';ctx.beginPath();ctx.moveTo(-6,16);ctx.lineTo(0,26+Math.random()*10);ctx.lineTo(6,16);ctx.fill();
+      ctx.fillStyle='#ff4b3e';ctx.beginPath();ctx.moveTo(0,-22);ctx.lineTo(16,16);ctx.lineTo(-16,16);ctx.closePath();ctx.fill();
+      ctx.fillStyle='#7fd1ff';ctx.beginPath();ctx.arc(0,0,5,0,7);ctx.fill();ctx.restore()}
+    drawParts(this.parts)
+  }};
+
+Arcade.run(Dodge);
+</script>
+</body>
+</html>
