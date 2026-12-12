@@ -261,7 +261,7 @@ const Field = {
     if (M.id === 'world') { ctx.save(); const cw = M.rows[0].length * T, ch = M.rows.length * T; for (let i = 0; i < 5; i++) { const cx = ((i * 0.37 + this.t * 0.012) % 1.2 - .1) * cw - ox, cy = ((i * 0.53 + .1) % 1) * ch - oy + Math.sin(this.t * .05 + i) * T, rx = T * (3.5 + i % 3), g = ctx.createRadialGradient(cx, cy, 0, cx, cy, rx);
         g.addColorStop(0, 'rgba(10,20,50,.16)'); g.addColorStop(.7, 'rgba(10,20,50,.08)'); g.addColorStop(1, 'rgba(10,20,50,0)'); ctx.fillStyle = g; ctx.setTransform(1, 0, 0, .55, 0, cy * .45); ctx.fillRect(cx - rx, cy - rx, rx * 2, rx * 2); ctx.setTransform(1, 0, 0, 1, 0, 0) } ctx.restore() }
     if (M.dusk) { ctx.fillStyle = 'rgba(40,12,60,.16)'; ctx.fillRect(0, 0, W, H); ctx.save(); ctx.globalCompositeOperation = 'soft-light'; const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(255,150,70,.9)'); g.addColorStop(1, 'rgba(150,70,170,.8)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
-      ctx.globalCompositeOperation = 'lighter'; for (const [lx, ly] of lamps) { const cx = lx * T - ox + T / 2, cy = ly * T - oy + T * .45, g2 = ctx.createRadialGradient(cx, cy, 0, cx, cy, T * 1.9); g2.addColorStop(0, 'rgba(255,180,90,.34)'); g2.addColorStop(1, 'rgba(255,160,80,0)'); ctx.fillStyle = g2; ctx.fillRect(cx - T * 2, cy - T * 2, T * 4, T * 4) } ctx.restore() }
+      ctx.globalCompositeOperation = 'lighter'; const gi = this.glow('255,175,85', T * 1.9, .34); for (const [lx, ly] of lamps) { const cx = lx * T - ox + T / 2, cy = ly * T - oy + T * .45; if (cx > -T * 2 && cy > -T * 2 && cx < W + T * 2 && cy < H + T * 2) ctx.drawImage(gi, cx - gi.width / 2, cy - gi.height / 2) } ctx.restore() }
     if (M.warm) { ctx.save(); ctx.globalCompositeOperation = 'soft-light'; const g = ctx.createLinearGradient(0, 0, W * .6, H); g.addColorStop(0, 'rgba(255,214,140,.9)'); g.addColorStop(1, 'rgba(255,130,60,.6)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); ctx.restore() }
     if (M.ambient) this.ambientFx(ctx, W, H, T, ox, oy, dt);
     if (M.ducks) for (let i = 0; i < M.ducks.length; i++) { const [y0, x0, x1] = M.ducks[i], span = x1 - x0, ph = (this.t * .25 + i * .37) % 2, k = ph < 1 ? ph : 2 - ph, dx = x0 + span * k, q = this.S, sx = Math.round(dx * T - ox), sy = Math.round(y0 * T - oy + T * .45 + Math.sin(this.t * 2 + i) * q), left = ph >= 1;
@@ -280,7 +280,7 @@ const Field = {
   nightFx(ctx, W, H, T, ox, oy, houses, lamps, dt) {
     ctx.fillStyle = 'rgba(8,14,44,0.30)'; ctx.fillRect(0, 0, W, H);
     ctx.globalCompositeOperation = 'lighter';
-    for (const [lx, ly] of lamps) { const cx = lx * T - ox + T / 2, cy = ly * T - oy - T * .35, g = ctx.createRadialGradient(cx, cy, 0, cx, cy, T * 2.4); g.addColorStop(0, 'rgba(255,200,120,.38)'); g.addColorStop(1, 'rgba(255,200,120,0)'); ctx.fillStyle = g; ctx.fillRect(cx - T * 2.4, cy - T * 2.4, T * 4.8, T * 4.8) }
+    { const gi = this.glow('255,200,120', T * 2.4, .38); for (const [lx, ly] of lamps) { const cx = lx * T - ox + T / 2, cy = ly * T - oy - T * .35; ctx.drawImage(gi, cx - gi.width / 2, cy - gi.height / 2) } }
     for (const h of houses.list) { const img = GFX.house(h.w, h.h, h.roof, h.kind, h.door), cx = (h.x0 + h.w / 2) * T - ox, cy = (h.y1 + .3) * T - oy, g = ctx.createRadialGradient(cx, cy, 0, cx, cy, h.w * T * .55); g.addColorStop(0, 'rgba(255,190,110,.16)'); g.addColorStop(1, 'rgba(255,190,110,0)'); ctx.fillStyle = g; ctx.fillRect(cx - h.w * T, cy - h.w * T, h.w * T * 2, h.w * T * 2) }
     ctx.globalCompositeOperation = 'source-over';
     // chimney smoke
@@ -294,13 +294,16 @@ const Field = {
     this.snow = this.snow || Array.from({ length: 60 }, () => ({ x: Math.random(), y: Math.random(), v: rand(.04, .09), w: rand(-.02, .02) }));
     ctx.fillStyle = 'rgba(240,246,255,.85)'; for (const f of this.snow) { f.y += f.v * dt; f.x += f.w * dt + Math.sin(this.t + f.y * 9) * .0006; if (f.y > 1) { f.y = 0; f.x = Math.random() } ctx.fillRect(Math.round(f.x * W), Math.round(f.y * H), this.S, this.S) }
   },
+  glow(rgb, r, a) { // cached radial glow sprite (cheaper than building a gradient per light per frame)
+    const k = rgb + '|' + Math.round(r) + '|' + a; this._glow = this._glow || {}; if (this._glow[k]) return this._glow[k];
+    const c = document.createElement('canvas'), R = Math.max(2, Math.round(r)); c.width = c.height = R * 2; const x = c.getContext('2d'), g = x.createRadialGradient(R, R, 0, R, R, R); g.addColorStop(0, 'rgba(' + rgb + ',' + a + ')'); g.addColorStop(1, 'rgba(' + rgb + ',0)'); x.fillStyle = g; x.fillRect(0, 0, R * 2, R * 2); return this._glow[k] = c },
   dungeonFx(ctx, W, H, T, ox, oy, lamps) {
     const M = this.map, px = this.rx * T - ox + T / 2, py = this.ry * T - oy + T / 2;
     if (M.glow === 'cave') { const g = ctx.createRadialGradient(px, py, T * 1.6, px, py, T * 5.5); g.addColorStop(0, 'rgba(4,4,16,0)'); g.addColorStop(1, 'rgba(4,4,16,.62)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H) }
     if (M.glow === 'ruins') { ctx.save(); ctx.globalCompositeOperation = 'lighter'; for (let i = 0; i < 6; i++) { const cx = (Math.sin(this.t * .13 + i * 1.7) * .5 + .5) * W, cy = (Math.cos(this.t * .11 + i * 2.3) * .5 + .5) * H, r = T * (2.5 + i % 3), g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r); g.addColorStop(0, 'rgba(90,220,200,.07)'); g.addColorStop(1, 'rgba(90,220,200,0)'); ctx.fillStyle = g; ctx.fillRect(cx - r, cy - r, r * 2, r * 2) } ctx.restore() }
     ctx.save(); ctx.globalCompositeOperation = 'lighter';
-    for (const [lx, ly, tl] of lamps) { const cx = lx * T - ox + T / 2, cy = ly * T - oy + T * (tl === 'save' ? .5 : .1), pul = .75 + .25 * Math.sin(this.t * 2.2 + lx * 1.3 + ly), col = tl === 'crystal' ? '120,200,255' : tl === 'save' ? '255,220,120' : (lx + ly) % 2 ? '255,80,60' : '90,170,255', r = T * (tl === 'crystal' ? 2.2 : 1.5), g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
-      g.addColorStop(0, 'rgba(' + col + ',' + (tl === 'crystal' ? .2 : .3) * pul + ')'); g.addColorStop(1, 'rgba(' + col + ',0)'); ctx.fillStyle = g; ctx.fillRect(cx - r, cy - r, r * 2, r * 2) }
+    for (const [lx, ly, tl] of lamps) { const cx = lx * T - ox + T / 2, cy = ly * T - oy + T * (tl === 'save' ? .5 : .1), r = T * (tl === 'crystal' ? 2.2 : 1.5); if (cx < -r || cy < -r || cx > W + r || cy > H + r) continue; const pul = .75 + .25 * Math.sin(this.t * 2.2 + lx * 1.3 + ly), col = tl === 'crystal' ? '120,200,255' : tl === 'save' ? '255,220,120' : (lx + ly) % 2 ? '255,80,60' : '90,170,255';
+      ctx.globalAlpha = pul; ctx.drawImage(this.glow(col, r, tl === 'crystal' ? .2 : .3), cx - r, cy - r); ctx.globalAlpha = 1 }
     ctx.restore();
   },
   ambientFx(ctx, W, H, T, ox, oy, dt) { // butterflies / falling leaves / pollen, in world tile coords
