@@ -32,3 +32,18 @@ Motion sensors need HTTPS, and iPhone asks for permission on the Start tap. They
 ## Version and build tag
 
 The menu shows `v<version> · build <commit> · <deploy time>`. Bump `arcade:version` in `index.html` by hand for each release. On each deploy, Netlify's build step (`netlify.toml`) stamps in the commit and build time. Pages that weren't built by Netlify (local copies, drag-and-drop deploys) show "local build".
+
+## Skyshard (games/6.html)
+
+A short 16-bit RPG that lives in `rpg/` and is loaded by `games/6.html`. It doesn't use `tilt.js`, so the menu finds it through its `arcade:game` meta tag.
+
+| File | What it holds |
+|---|---|
+| `data.js` | Characters, Paths (talent forks), spells, Starshards, gear, enemies, formations, `DB.TUNE` balance knobs |
+| `maptiles.js`, `maps.js` | Tile layouts (generated and connectivity-checked), NPCs, chests, triggers, the story script |
+| `battle.js` | Turn timeline, elemental marks and reactions, telegraphed charges, signature commands, auto-battle AI |
+| `mini.js` | Timed hits, rhythm songs, interval ear test, motion gestures, tilt balance (each with a touch fallback) |
+| `field.js`, `menu.js`, `main.js` | Exploration and the event runner, menus and shops, the title/crawl/ending and main loop |
+| `gfx.js`, `audio.js` | Procedural pixel sprites and tiles, and the chiptune sequencer and soundtrack |
+
+Testing hooks: `games/6.html?autotest` boots without the title screen and auto-advances dialogue. With `Game.autoBattle = true`, battles use the AI. `Battle.start(form, { sim: 1 })` runs a battle instantly with no rendering, which the balance simulator uses.
