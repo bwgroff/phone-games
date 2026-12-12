@@ -605,7 +605,7 @@ const Battle = {
   async lunge(u) { if (this.B.fast || Game.auto) return; this.setPose(u, 'attack', 700); const d = u.side === 'p' ? -1 : 1; for (let i = 0; i <= 8; i++) { u.dx = d * Math.sin(i / 8 * Math.PI) * 30; await sleep(16) } u.dx = 0 },
 
   summonScene(key) { // the spirit swoops in over a darkened field before the summon lands
-    const B = this.B, sh = DB.SHARDS[key], tpl = { emberwing: 'drake', rimefang: 'beast', gaius: 'golem', mareth: 'eel', nyx: 'wisp', thundris: 'dragon' }[key] || 'wisp';
+    const B = this.B, sh = DB.SHARDS[key], tpl = { emberwing: 'bat', rimefang: 'beast', gaius: 'golem', mareth: 'hydrahead', nyx: 'wisp', thundris: 'eel' }[key] || 'wisp';
     const c = sh.col, img = GFX.monster(tpl, { a: c, b: GFX.shade(c, -.45), c: GFX.shade(c, .55), e: '#ffffff' }, 96);
     AUD.sfx('holy'); return new Promise(r => { let fin = false; const done = () => { if (!fin) { fin = true; B.scene = null; r() } }; B.scene = { img, col: c, t: 0, d: 1.6, done }; setTimeout(done, 2600) }) },
   drawScene(ctx, W, H, dt) {
