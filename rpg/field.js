@@ -178,8 +178,8 @@ const Field = {
     const x0 = Math.floor(ox / T), y0 = Math.floor(oy / T) - 1, x1 = Math.ceil((ox + W) / T), y1 = Math.ceil((oy + H) / T) + 1, fr = (this.t * 2 | 0) % 2;
     const WATER = new Set(['sea', 'water', 'murk']), wet = (x, y) => { const c = this.cell(x, y); return !c || WATER.has(c.tile) || c.tile === 'bridge' || c.tile === 'vbridge' || c.tile === 'planks' };
     const tall = [];
-    const GRASSY = new Set(['grass', 'plains', 'hills', 'forest', 'mountain', 'town', 'monastery', 'tower', 'well', 'fence', 'sign', 'bush', 'towntree']);
-    const LANDEDGE = new Set(['grass', 'plains', 'hills', 'forest', 'road', 'mountain', 'snow', 'pine', 'town', 'monastery', 'tower', 'cave']);
+    const GRASSY = new Set(['grass', 'plains', 'hills', 'forest', 'mountain', 'town', 'monastery', 'tower', 'well', 'fence', 'sign', 'bush', 'towntree', 'wtown', 'wtower', 'maple', 'aforest']);
+    const LANDEDGE = new Set(['grass', 'plains', 'hills', 'forest', 'road', 'mountain', 'snow', 'pine', 'town', 'monastery', 'tower', 'cave', 'wtown', 'wtower', 'snowmtn']);
     const houses = this.houses(), lamps = [];
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
       const c = this.cell(x, y); if (!c) continue; const sx = x * T - ox, sy = y * T - oy;
@@ -199,13 +199,15 @@ const Field = {
       if (M.night) { const u4 = this.cell(x, y - 1); if (u4 && u4.tile === 'nface' && c.tile !== 'nface') { ctx.fillStyle = '#0008'; ctx.fillRect(sx, sy, T, this.S * 3); ctx.fillStyle = '#0004'; ctx.fillRect(sx, sy + this.S * 3, T, this.S * 3) } }
       const upc = this.cell(x, y - 1); if (upc && upc.tile === 'cliff' && c.tile !== 'cliff') { ctx.fillStyle = '#0006'; ctx.fillRect(sx, sy, T, this.S * 3); ctx.fillStyle = '#0003'; ctx.fillRect(sx, sy + this.S * 3, T, this.S * 3) }
       const up = this.cell(x, y - 1); if (up && GFX.isWall(up.tile)) { ctx.fillStyle = '#0005'; ctx.fillRect(sx, sy, T, this.S * 3); ctx.fillStyle = '#0003'; ctx.fillRect(sx, sy + this.S * 3, T, this.S * 2) }
-      if (WATER.has(c.tile)) { const S1 = this.S, band = S1 * 5, sh = c.tile === 'sea' ? '#5aa8f0' : '#4a8ae0';
+      if (c.tile === 'water' && M.id === 'world') { const S1 = this.S, edge = (a, b) => { const n = this.cell(a, b); return n && !WATER.has(n.tile) && !['bridge', 'planks'].includes(n.tile) }; ctx.fillStyle = '#1a3a7a';
+        if (edge(x - 1, y)) ctx.fillRect(sx, sy, S1, T); if (edge(x + 1, y)) ctx.fillRect(sx + T - S1, sy, S1, T); if (edge(x, y - 1)) ctx.fillRect(sx, sy, T, S1); ctx.fillStyle = '#ffffff40'; const k = ((this.t * 3 + y * 2) | 0) % 6; ctx.fillRect(sx + T * .3, sy + k * T / 6, S1, S1 * 2) }
+      else if (WATER.has(c.tile)) { const S1 = this.S, band = S1 * 5, sh = c.tile === 'sea' ? '#5aa8f0' : '#4a8ae0';
         const edges = [[!wet(x, y - 1), sx, sy, T, band], [!wet(x, y + 1), sx, sy + T - band, T, band], [!wet(x - 1, y), sx, sy, band, T], [!wet(x + 1, y), sx + T - band, sy, band, T]];
         for (const [on, a, b, w, h] of edges) if (on) { ctx.fillStyle = sh + '88'; ctx.fillRect(a, b, w, h) }
         ctx.fillStyle = '#ffffffcc'; if (edges[0][0]) ctx.fillRect(sx, sy, T, S1); if (edges[1][0]) ctx.fillRect(sx, sy + T - S1, T, S1); if (edges[2][0]) ctx.fillRect(sx, sy, S1, T); if (edges[3][0]) ctx.fillRect(sx + T - S1, sy, S1, T);
         if (((this.t * 1.5 + x * .7 + y * 1.3) | 0) % 4 === 0) { ctx.fillStyle = '#ffffff55'; if (edges[0][0]) ctx.fillRect(sx + S1 * 3, sy + S1 * 2, T - S1 * 6, S1) } }
       else if (M.id === 'world' && LANDEDGE.has(c.tile)) { const S1 = this.S, bw = S1 * 3, sand = '#e0c888', w4 = [[wet(x, y - 1) && this.cell(x, y - 1), sx, sy, T, bw], [wet(x, y + 1) && this.cell(x, y + 1), sx, sy + T - bw, T, bw], [wet(x - 1, y) && this.cell(x - 1, y), sx, sy, bw, T], [wet(x + 1, y) && this.cell(x + 1, y), sx + T - bw, sy, bw, T]];
-        for (const [on, a, b, w, h] of w4) if (on && !['bridge', 'vbridge'].includes(on.tile)) { ctx.fillStyle = sand; ctx.fillRect(a, b, w, h); ctx.fillStyle = '#c8a86a'; ctx.fillRect(a + (w > h ? 0 : (a === sx ? bw - S1 : 0)), b + (w > h ? (b === sy ? bw - S1 : 0) : 0), w > h ? w : S1, w > h ? S1 : h) } }
+        for (const [on, a, b, w, h] of w4) if (on && !['bridge', 'vbridge', 'planks'].includes(on.tile)) { if (on.tile === 'water') { ctx.fillStyle = '#2f6a2a'; ctx.fillRect(w > h ? a : (a === sx ? a + bw - S1 : a), h > w ? b : (b === sy ? b + bw - S1 : b), w > h ? w : S1, h > w ? h : S1); continue } ctx.fillStyle = sand; ctx.fillRect(a, b, w, h); ctx.fillStyle = '#c8a86a'; ctx.fillRect(a + (w > h ? 0 : (a === sx ? bw - S1 : 0)), b + (w > h ? (b === sy ? bw - S1 : 0) : 0), w > h ? w : S1, w > h ? S1 : h) } }
       if (c.tile === 'water' && M.id !== 'world') { const S1 = this.S, h = (x * 73 + y * 151) % 17, up = this.cell(x, y - 1);
         if (up && !WATER.has(up.tile) && up.tile !== 'planks') { ctx.fillStyle = '#1a3a6a'; ctx.fillRect(sx, sy, T, S1 * 3); ctx.fillStyle = '#6a4a2a'; ctx.fillRect(sx, sy, T, S1 * 2); ctx.fillStyle = '#3a8a34'; for (let i = 0; i < 16; i += 3) ctx.fillRect(sx + i * S1, sy + S1 * 2, S1 * 2, S1) }
         if (h === 3 || h === 11) { ctx.fillStyle = '#2f8a3a'; ctx.beginPath(); ctx.ellipse(sx + T * .4, sy + T * .6, S1 * 3, S1 * 2, 0, .4, 6); ctx.lineTo(sx + T * .4, sy + T * .6); ctx.fill(); ctx.fillStyle = '#58b850'; ctx.fillRect(sx + T * .4 - S1 * 2, sy + T * .6 - S1, S1 * 2, S1); if (h === 3) { ctx.fillStyle = '#ffb0d0'; ctx.fillRect(sx + T * .4 + S1, sy + T * .6 - S1, S1 * 2, S1 * 2) } }
@@ -214,7 +216,7 @@ const Field = {
       if (c.tile === 'planks') { const S1 = this.S, side = (a) => { const n = this.cell(a, y); return n && n.tile === 'planks' }; ctx.fillStyle = '#5c3a1a';
         if (!side(x - 1)) { ctx.fillRect(sx, sy, S1 * 2, T); ctx.fillStyle = '#c89050'; ctx.fillRect(sx, sy, S1, T); ctx.fillStyle = '#5c3a1a'; ctx.fillRect(sx, sy + T - S1 * 3, S1 * 3, S1 * 3) }
         if (!side(x + 1)) { ctx.fillStyle = '#5c3a1a'; ctx.fillRect(sx + T - S1 * 2, sy, S1 * 2, T); ctx.fillStyle = '#0005'; ctx.fillRect(sx + T, sy, S1 * 2, T); ctx.fillStyle = '#5c3a1a'; ctx.fillRect(sx + T - S1 * 3, sy + T - S1 * 3, S1 * 3, S1 * 3) } }
-      if (c.tile === 'road') { const S2 = this.S * 2, ok = (xx, yy) => { const n = this.cell(xx, yy); return !n || ['road', 'bridge', 'vbridge', 'town', 'cave', 'monastery', 'ruins', 'tower', 'barricade'].includes(n.tile) || (n.L && n.L.enter) };
+      if (c.tile === 'road') { const S2 = this.S * 2, ok = (xx, yy) => { const n = this.cell(xx, yy); return !n || ['road', 'bridge', 'vbridge', 'planks', 'town', 'cave', 'monastery', 'ruins', 'tower', 'barricade', 'wtown', 'ntown', 'wmonk', 'wruins', 'wtower'].includes(n.tile) || (n.L && n.L.enter) };
         ctx.fillStyle = '#4aa040'; if (!ok(x, y - 1)) ctx.fillRect(sx, sy, T, S2); if (!ok(x, y + 1)) ctx.fillRect(sx, sy + T - S2, T, S2); if (!ok(x - 1, y)) ctx.fillRect(sx, sy, S2, T); if (!ok(x + 1, y)) ctx.fillRect(sx + T - S2, sy, S2, T);
         ctx.fillStyle = '#8a6a3a66'; if (!ok(x, y - 1)) ctx.fillRect(sx, sy + S2, T, this.S); if (!ok(x, y + 1)) ctx.fillRect(sx, sy + T - S2 - this.S, T, this.S) }
       const multi = GFX.MULTI.has(c.tile); let skip = false, cx2 = x, cy2 = y;
@@ -241,6 +243,8 @@ const Field = {
       } catch (e) { console.error(e) } // one bad sprite must never hide the rest of the scene
     }
     if (M.night) this.nightFx(ctx, W, H, T, ox, oy, houses, lamps, dt);
+    if (M.id === 'world') { ctx.save(); const cw = M.rows[0].length * T, ch = M.rows.length * T; for (let i = 0; i < 5; i++) { const cx = ((i * 0.37 + this.t * 0.012) % 1.2 - .1) * cw - ox, cy = ((i * 0.53 + .1) % 1) * ch - oy + Math.sin(this.t * .05 + i) * T, rx = T * (3.5 + i % 3), g = ctx.createRadialGradient(cx, cy, 0, cx, cy, rx);
+        g.addColorStop(0, 'rgba(10,20,50,.16)'); g.addColorStop(.7, 'rgba(10,20,50,.08)'); g.addColorStop(1, 'rgba(10,20,50,0)'); ctx.fillStyle = g; ctx.setTransform(1, 0, 0, .55, 0, cy * .45); ctx.fillRect(cx - rx, cy - rx, rx * 2, rx * 2); ctx.setTransform(1, 0, 0, 1, 0, 0) } ctx.restore() }
     if (M.dusk) { ctx.fillStyle = 'rgba(40,12,60,.16)'; ctx.fillRect(0, 0, W, H); ctx.save(); ctx.globalCompositeOperation = 'soft-light'; const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(255,150,70,.9)'); g.addColorStop(1, 'rgba(150,70,170,.8)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
       ctx.globalCompositeOperation = 'lighter'; for (const [lx, ly] of lamps) { const cx = lx * T - ox + T / 2, cy = ly * T - oy + T * .45, g2 = ctx.createRadialGradient(cx, cy, 0, cx, cy, T * 1.9); g2.addColorStop(0, 'rgba(255,180,90,.34)'); g2.addColorStop(1, 'rgba(255,160,80,0)'); ctx.fillStyle = g2; ctx.fillRect(cx - T * 2, cy - T * 2, T * 4, T * 4) } ctx.restore() }
     if (M.warm) { ctx.save(); ctx.globalCompositeOperation = 'soft-light'; const g = ctx.createLinearGradient(0, 0, W * .6, H); g.addColorStop(0, 'rgba(255,214,140,.9)'); g.addColorStop(1, 'rgba(255,130,60,.6)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); ctx.restore() }
