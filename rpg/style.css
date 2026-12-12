@@ -114,4 +114,4 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
 @keyframes dlgIn{from{opacity:0;transform:translateY(10px)}}
 .opt{transition:background .08s,transform .06s}
 .opt:active{transform:scale(.985)}
-#toast{animation:pop .18s ease-out}
+#toast{animation:fadein .18s ease-out}
