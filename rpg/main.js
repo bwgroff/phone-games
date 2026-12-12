@@ -5,7 +5,9 @@ const Main = {
     UI.root = $('#ui'); this.cv = $('#cv'); this.ctx = this.cv.getContext('2d');
     const ro = new ResizeObserver(() => this.size()); ro.observe(this.cv); this.size();
     this.cv.addEventListener('pointerdown', e => { AUD.unlock(); const r = this.cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
-      if (Game.mode === 'field') Field.tap(x, y); else if (Game.mode === 'battle') Battle.tap(x, y) });
+      if (Game.mode === 'field') { Field.tap(x, y); this.held = { t: performance.now() } } else if (Game.mode === 'battle') Battle.tap(x, y) });
+    this.cv.addEventListener('pointermove', e => { const h = this.held; if (!h || Game.mode !== 'field' || performance.now() - h.t < 140) return; h.t = performance.now(); const r = this.cv.getBoundingClientRect(); Field.steer(e.clientX - r.left, e.clientY - r.top) });
+    const up = () => { this.held = null }; this.cv.addEventListener('pointerup', up); this.cv.addEventListener('pointercancel', up); this.cv.addEventListener('pointerleave', up);
     for (let i = 0; i < 140; i++) this.stars.push({ x: Math.random(), y: Math.random() * .7, s: Math.random() < .15 ? 2 : 1, p: Math.random() * 6 });
     requestAnimationFrame(t => this.frame(t));
     setInterval(() => { if (Game.s && ['field', 'menu', 'battle'].includes(Game.mode)) Game.s.time++ }, 1000);

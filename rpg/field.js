@@ -67,6 +67,11 @@ const Field = {
     const c = this.cell(tx, ty); if (!c) return;
     const p = this.findPath(tx, ty, !c.walk); if (p) { this.path = p; this.pending = null } else this.badTap = { x: tx, y: ty, t: .45 }
   },
+  steer(sx, sy) { // drag to keep walking toward the finger
+    if (this.busy || this.busyFade || Game.mode !== 'field' || this.pending) return;
+    const T = 16 * this.S, cam = this.cam(), tx = Math.floor((sx + cam.x) / T), ty = Math.floor((sy + cam.y) / T), c = this.cell(tx, ty); if (!c) return;
+    const p = this.findPath(tx, ty, !c.walk); if (p) this.path = p;
+  },
   tileLore(tile, x, y) { // flavour for tapping scenery
     const h = (x * 7 + y * 13) % 5, B = ['"Songs of the Sky-Spirits", vol. II. Most pages are about weather.', '"Proper Care of Mining Lamps." Someone has underlined "never".', 'A ledger of debts. Every line ends in "the Empire".', '"A Child\'s Book of Starshards." The pictures are lovely.', 'A cookbook. One page, "Sunplum Tart", is stained and well loved.'];
     if (/^ishelf/.test(tile)) return [['say', '', B[h]]];
@@ -120,6 +125,7 @@ const Field = {
       if (this.blocked(nx, ny)) { this.path = []; return }
       if (this.path.length) this.path.shift();
       this.trail = this.trail || []; this.trail.unshift([this.px, this.py, this.dir]); this.trail.length = Math.min(this.trail.length, 6);
+      { const dc = this.cell(nx, ny); if (dc && /snow/.test(dc.tile)) { this.prints = (this.prints || []).filter(p => p.map === this.map.id).slice(-40); this.prints.push({ map: this.map.id, x: nx, y: ny, dir: this.dir, t: 8, f: this.frame }) } }
       this.from = [this.px, this.py]; this.px = nx; this.py = ny; this.moveT = 0; this.frame ^= 1;
     } else if (this.pending) { const p = this.pending; this.pending = null; this.interact(p) }
   },
@@ -264,6 +270,8 @@ const Field = {
       if ((M.night && c.tile === 'nlamp') || (M.dusk && /lantern$/.test(c.tile)) || (M.glow && (c.tile === 'crystal' || c.tile === 'machine' || c.tile === 'save'))) lamps.push([x, y, c.tile]);
       if (this.chestAt(x, y)) tall.push({ y, x, isChest: 1, open: !!Game.s.flags['chest:' + M.id + ':' + x + ',' + y] });
     }
+    if (this.prints) for (const p of this.prints) { if (p.map !== M.id) continue; p.t -= dt || .016; if (p.t <= 0) continue; const q = this.S, sx = p.x * T - ox, sy = p.y * T - oy, v = p.dir < 2; ctx.fillStyle = 'rgba(90,110,150,' + Math.min(.5, p.t / 8) + ')';
+      if (v) { ctx.fillRect(sx + T * (p.f ? .3 : .55), sy + T * .25, q * 2, q * 3); ctx.fillRect(sx + T * (p.f ? .55 : .3), sy + T * .65, q * 2, q * 3) } else { ctx.fillRect(sx + T * .25, sy + T * (p.f ? .4 : .62), q * 3, q * 2); ctx.fillRect(sx + T * .62, sy + T * (p.f ? .62 : .4), q * 3, q * 2) } }
     for (const h of houses.list) if (h.y1 >= y0 && h.y0 <= y1 + 2) tall.push({ y: h.y1, x: h.x0, img: GFX.house(h.w, h.h, h.roof, h.kind, h.door), house: 1 });
     for (const n of this.npcs()) { const k = n.from ? Math.min(1, n.mt) : 1, nx = n.from ? n.from[0] + (n.x - n.from[0]) * k : n.x, ny = n.from ? n.from[1] + (n.y - n.from[1]) * k : n.y; tall.push({ y: ny, x: nx, img: GFX.person(typeof n.spr === 'string' ? DB.CHARS[n.spr].spr : n.spr, n.dir || 0, n.from ? (k < .5 ? 1 : 0) : ((this.t * 1.2 | 0) % 2 && n.idle ? 1 : 0)), person: 1 }) }
     const lead = Game.s.party[0] || 'sera';
