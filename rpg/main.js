@@ -20,15 +20,29 @@ const Main = {
       if (Game.mode === 'field' || Game.mode === 'menu') Field.draw(c, this.W, this.H, Game.mode === 'menu' ? 0 : dt);
       else if (Game.mode === 'battle') Battle.draw(c, this.W, this.H, dt);
       else this.drawSky(c, dt);
-    } catch (e) { console.error(e) }
+      if (this.trans) this.drawTrans(c, dt);
+    } catch (e) { console.error(e); if (this.trans) { const d = this.trans.done; this.trans = null; d() } }
     requestAnimationFrame(t2 => this.frame(t2));
   },
+  snap() { const c = document.createElement('canvas'); c.width = this.cv.width; c.height = this.cv.height; c.getContext('2d').drawImage(this.cv, 0, 0); return c },
+  shatter(img) { if (Game.auto) return Promise.resolve(); return new Promise(r => { const N = 6, M = 10, pcs = []; for (let j = 0; j < M; j++) for (let i = 0; i < N; i++) { const cx = (i + .5) / N - .5, cy = (j + .5) / M - .5; pcs.push({ i, j, vx: cx * (1.4 + Math.random()), vy: cy * (1.4 + Math.random()) - .2, rot: (Math.random() - .5) * 6, d: Math.random() * .12 }) } this.trans = { img, t: 0, pcs, N, M, done: r } }) },
+  drawTrans(c, dt) { const T = this.trans; T.t += dt; const W = this.W, H = this.H, k = T.t / .7, pw = W / T.N, ph = H / T.M, sw = T.img.width / T.N, sh = T.img.height / T.M;
+    if (T.t < .1) { c.drawImage(T.img, 0, 0, W, H); c.fillStyle = 'rgba(255,255,255,' + (T.t / .1) * .85 + ')'; c.fillRect(0, 0, W, H) }
+    else { for (const p of T.pcs) { const q = Math.max(0, k - p.d), e = q * q; if (e > 1.4) continue; c.save(); c.globalAlpha = Math.max(0, 1 - e); c.translate((p.i + .5) * pw + p.vx * e * W, (p.j + .5) * ph + p.vy * e * H + e * e * H * .3); c.rotate(p.rot * e); const sc = 1 - e * .4; c.drawImage(T.img, p.i * sw, p.j * sh, sw, sh, -pw / 2 * sc, -ph / 2 * sc, pw * sc, ph * sc); c.restore() }
+      if (T.t < .25) { c.fillStyle = 'rgba(255,255,255,' + (1 - (T.t - .1) / .15) * .85 + ')'; c.fillRect(0, 0, W, H) } }
+    if (T.t > 1.0) { this.trans = null; T.done() } },
   drawSky(c, dt) {
     const W = this.W, H = this.H; this.t = (this.t || 0) + dt;
     const g = c.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#03021a'); g.addColorStop(.6, '#141048'); g.addColorStop(1, '#2a1a5a'); c.fillStyle = g; c.fillRect(0, 0, W, H);
     for (const s of this.stars) { c.globalAlpha = .4 + .6 * Math.abs(Math.sin(this.t * .8 + s.p)); c.fillStyle = s.s > 1 ? '#ffe9a8' : '#fff'; c.fillRect(Math.round(s.x * W), Math.round(s.y * H), s.s * 2, s.s * 2) }
     c.globalAlpha = 1;
     const fall = (this.t * .12) % 1.6; if (fall < 1) { const x = W * (.2 + fall * .6), y = H * (.05 + fall * .45); const gr = c.createLinearGradient(x - 80, y - 50, x, y); gr.addColorStop(0, '#8fd3ff00'); gr.addColorStop(1, '#bfe6ff'); c.strokeStyle = gr; c.lineWidth = 3; c.beginPath(); c.moveTo(x - 80, y - 50); c.lineTo(x, y); c.stroke(); c.fillStyle = '#fff'; c.fillRect(x - 2, y - 2, 5, 5) }
+    if (Game.mode === 'title') { // floating starshard emblem
+      const cx = W / 2, cy = H * .12 + Math.sin(this.t * 1.4) * 4, r = Math.min(W, H) * .055, q = Math.max(2, Math.round(r / 9));
+      const g2 = c.createRadialGradient(cx, cy, 0, cx, cy, r * 3.2); g2.addColorStop(0, 'rgba(143,211,255,.45)'); g2.addColorStop(1, 'rgba(143,211,255,0)'); c.fillStyle = g2; c.fillRect(cx - r * 4, cy - r * 4, r * 8, r * 8);
+      const pts = [[0, -1.6], [.7, -.2], [0, 1.6], [-.7, -.2]], sq = Math.abs(Math.cos(this.t * .9));
+      for (let yy = -r * 1.6; yy <= r * 1.6; yy += q) for (let xx = -r * .7; xx <= r * .7; xx += q) { const nx = xx / (r * .7 * Math.max(.25, sq)), ny = yy / (r * 1.6); if (Math.abs(nx) + Math.abs(ny) > 1) continue; const lit = nx < 0; c.fillStyle = Math.abs(nx) + Math.abs(ny) > .82 ? '#e9f6ff' : lit ? '#8fd3ff' : '#4a7ad8'; c.fillRect(Math.round((cx + xx * Math.max(.25, sq)) / q) * q, Math.round((cy + yy) / q) * q, q, q) }
+      const tw = (this.t * 1.7) % 3; if (tw < 1) { const a = Math.sin(tw * Math.PI), sx = cx + r * .3, sy = cy - r * .8; c.fillStyle = 'rgba(255,255,255,' + a + ')'; c.fillRect(sx - q * 3 * a, sy - q / 2, q * 6 * a, q); c.fillRect(sx - q / 2, sy - q * 3 * a, q, q * 6 * a) } }
     const px = Math.max(3, Math.round(W / 160));
     for (const [h, col, seed] of [[.62, '#1d1546', 3], [.7, '#120d30', 7], [.8, '#0a0720', 11]]) {
       c.fillStyle = col; c.beginPath(); c.moveTo(0, H);
@@ -45,6 +59,7 @@ const Main = {
     opt('New Game', () => this.newGame());
     opt('Continue', () => { if (loadGame()) { UI.clear(); Field.enter(Game.s.map, Game.s.x, Game.s.y, Game.s.dir) } }, !hasSave());
     opt('Assist: ' + (Game.opts.assist ? 'ON' : 'off'), () => { Game.opts.assist = !Game.opts.assist; saveOpts(); this.title() });
+    const ver = UI.el('div', 'skip', 'v' + ((document.querySelector('meta[name="skyshard:version"]') || {}).content || '1.9')); ver.style.pointerEvents = 'none'; ver.style.opacity = .6;
     const back = UI.el('a', 'skip', '‹ Arcade'); back.href = '../index.html'; back.style.left = '12px'; back.style.right = 'auto';
   },
   async crawl(lines, music) {

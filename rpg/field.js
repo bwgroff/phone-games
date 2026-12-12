@@ -5,11 +5,12 @@ const Field = {
   enter(id, x, y, dir, quiet) {
     const S = Game.s, M = MAPS[id];
     this.map = M; S.map = id; this.px = S.x = x; this.py = S.y = y; this.dir = S.dir = dir || 0; this.path = []; this.from = null;
-    Game.mode = 'field'; UI.clear(); this.hud();
+    Game.mode = 'field'; UI.clear(); this.hud(); this.fade = Game.auto ? 0 : 1; this.fadeDir = -1;
     AUD.play(M.music);
     if (!quiet) UI.banner(M.name);
     if (M.onEnter && !this.busy) this.run(EVENTS[M.onEnter]);
   },
+  fadeOut() { if (Game.auto) return Promise.resolve(); this.busyFade = true; this.fadeDir = 1; this.fade = Math.max(0, this.fade || 0); return new Promise(r => { const t0 = performance.now(), tick = () => { if (this.fade >= 1 || performance.now() - t0 > 400) { this.busyFade = false; r() } else requestAnimationFrame(tick) }; tick() }) },
   hud() { const b = UI.el('button', 'win fbtn', 'Menu'); b.id = 'menuBtn'; b.onclick = () => { if (!this.busy && Game.mode === 'field') Menu.open() } },
   zoneAt() {
     const M = this.map; if (!M || !M.zones) return M ? M.zone : 'plains';
@@ -50,7 +51,7 @@ const Field = {
     return null;
   },
   tap(sx, sy) {
-    if (this.busy || Game.mode !== 'field') return;
+    if (this.busy || this.busyFade || Game.mode !== 'field') return;
     AUD.unlock();
     const T = 16 * this.S, cam = this.cam(), tx = Math.floor((sx + cam.x) / T), ty = Math.floor((sy + cam.y) / T);
     const npc = this.npcs().find(n => n.x === tx && n.y === ty), chest = this.chestAt(tx, ty), obj = (this.map.objs || []).find(o => o.x === tx && o.y === ty);
@@ -68,9 +69,22 @@ const Field = {
   cam() { const T = 16 * this.S, W = this.vw, H = this.vh, M = this.map; let px = this.rx * T + T / 2 - W / 2, py = this.ry * T + T / 2 - H / 2;
     const mw = M.rows[0].length * T, mh = M.rows.length * T; px = mw < W ? (mw - W) / 2 : clamp(px, 0, mw - W); py = mh < H ? (mh - H) / 2 : clamp(py, 0, mh - H); return { x: Math.round(px), y: Math.round(py) } },
 
+  npcLife(dt) { // idle turns and short wanders make towns feel inhabited
+    for (const n of this.npcs()) {
+      if (n.from) { n.mt += dt / .35; if (n.mt >= 1) n.from = null; continue }
+      n._t = (n._t == null ? 2 + Math.random() * 4 : n._t) - dt; if (n._t > 0) continue; n._t = 2.5 + Math.random() * 4;
+      if (this.isCounterBetween(n.x, n.y)) continue;
+      if (n.hx == null) { n.hx = n.x; n.hy = n.y; n.d0 = n.dir || 0 }
+      if (n.wander && Math.random() < .65) { const [dx, dy] = [[0, 1], [0, -1], [1, 0], [-1, 0]][Math.random() * 4 | 0], nx = n.x + dx, ny = n.y + dy, c = this.cell(nx, ny);
+        const busyCell = (nx === this.px && ny === this.py) || this.path.some(p => p[0] === nx && p[1] === ny) || (this.from && nx === this.from[0] && ny === this.from[1]);
+        if (Math.abs(nx - n.hx) + Math.abs(ny - n.hy) <= n.wander && c && c.walk && !c.L.door && !c.L.exit && !c.L.enter && !c.L.save && !busyCell && !this.blocked(nx, ny)) { n.from = [n.x, n.y]; n.mt = 0; n.x = nx; n.y = ny; n.dir = dy > 0 ? 0 : dy < 0 ? 1 : dx < 0 ? 2 : 3; continue } }
+      if (!n.still) n.dir = Math.random() < .5 ? n.d0 : [0, 2, 3, 1][Math.random() * 4 | 0];
+    }
+  },
   update(dt) {
     this.t += dt;
     if (this.busy || Game.mode !== 'field') return;
+    this.npcLife(dt);
     if (this.from) {
       this.moveT += dt / .15;
       if (this.moveT >= 1) { this.from = null; this.arrive() } return;
@@ -91,9 +105,9 @@ const Field = {
 
   async arrive() {
     const S = Game.s, M = this.map, c = this.cell(this.px, this.py); S.x = this.px; S.y = this.py; S.dir = this.dir;
-    if (c.L.enter) { const d = MAPS.world.doors[c.L.enter]; this.path = []; AUD.sfx('door'); return this.enter(c.L.enter, d[0], d[1], d[2]) }
-    if (c.L.door && M.links) { const l = M.links[this.px + ',' + this.py]; if (l) { this.path = []; AUD.sfx('door'); return this.enter(l[0], l[1], l[2], l[3], true) } }
-    if (c.L.exit) { const e = M.exitTo; this.path = []; AUD.sfx('door'); return this.enter(e[0], e[1], e[2], e[3], e[4]) }
+    if (c.L.enter) { const d = MAPS.world.doors[c.L.enter]; this.path = []; AUD.sfx('door'); await this.fadeOut(); return this.enter(c.L.enter, d[0], d[1], d[2]) }
+    if (c.L.door && M.links) { const l = M.links[this.px + ',' + this.py]; if (l) { this.path = []; AUD.sfx('door'); await this.fadeOut(); return this.enter(l[0], l[1], l[2], l[3], true) } }
+    if (c.L.exit) { const e = M.exitTo; this.path = []; AUD.sfx('door'); await this.fadeOut(); return this.enter(e[0], e[1], e[2], e[3], e[4]) }
     const trg = (M.triggers || []).find(t => t.x === this.px && t.y === this.py && !(t.once && S.flags[t.once]));
     if (trg) { this.path = []; await this.run(typeof trg.steps === 'string' ? EVENTS[trg.steps] : trg.steps); return }
     if (c.L.save && !this.path.length) UI.toast('A save point. Open Menu to save.');
@@ -105,7 +119,7 @@ const Field = {
   },
   async encounter() {
     const z = this.zoneAt(), list = DB.FORMATIONS[z]; if (!list) return;
-    this.busy = true; AUD.sfx('encounter'); await this.flashScreen();
+    this.busy = true; AUD.sfx('encounter');
     const r = await Battle.start(pick(list), { backdropKind: DB.BACKDROP[z] });
     this.busy = false;
     if (r === 'win' || r === 'flee') this.enter(this.map.id, this.px, this.py, this.dir, true);
@@ -154,7 +168,7 @@ const Field = {
         else if (op === 'battle') {
           const r = await Battle.start(a, Object.assign({ backdropKind: DB.BACKDROP[this.map.zone] || (this.map.id === 'monastery' ? 'monastery' : this.map.id === 'spire' ? 'spire' : 'plains') }, b || {}));
           if (r === 'lose') return;
-          Game.mode = 'field'; UI.clear(); this.hud(); AUD.play(b && b.music ? b.music : this.map.music);
+          Game.mode = 'field'; UI.clear(); this.hud(); this.fade = Game.auto ? 0 : 1; this.fadeDir = -1; AUD.play(b && b.music ? b.music : this.map.music);
         }
         else if (op === 'warp') { this.busy = false; this.enter(a, b, c, d, false); this.busy = true }
         else if (op === 'shop') await Menu.shop(a);
@@ -227,14 +241,14 @@ const Field = {
       if (this.chestAt(x, y)) tall.push({ y, x, isChest: 1, open: !!Game.s.flags['chest:' + M.id + ':' + x + ',' + y] });
     }
     for (const h of houses.list) if (h.y1 >= y0 && h.y0 <= y1 + 2) tall.push({ y: h.y1, x: h.x0, img: GFX.house(h.w, h.h, h.roof, h.kind, h.door), house: 1 });
-    for (const n of this.npcs()) tall.push({ y: n.y, x: n.x, img: GFX.person(typeof n.spr === 'string' ? DB.CHARS[n.spr].spr : n.spr, n.dir || 0, (this.t * 1.2 | 0) % 2 && n.idle ? 1 : 0), person: 1 });
+    for (const n of this.npcs()) { const k = n.from ? Math.min(1, n.mt) : 1, nx = n.from ? n.from[0] + (n.x - n.from[0]) * k : n.x, ny = n.from ? n.from[1] + (n.y - n.from[1]) * k : n.y; tall.push({ y: ny, x: nx, img: GFX.person(typeof n.spr === 'string' ? DB.CHARS[n.spr].spr : n.spr, n.dir || 0, n.from ? (k < .5 ? 1 : 0) : ((this.t * 1.2 | 0) % 2 && n.idle ? 1 : 0)), person: 1 }) }
     const lead = Game.s.party[0] || 'sera';
     tall.push({ y: this.ry, x: this.rx, img: GFX.person(DB.CHARS[lead].spr, this.dir, this.from ? (this.moveT < .5 ? this.frame : 0) : 0), person: 1, me: 1 });
     tall.sort((a, b) => a.y - b.y || (a.person ? 1 : 0) - (b.person ? 1 : 0));
     for (const o of tall) {
       const sx = Math.round(o.x * T - ox), sy = Math.round(o.y * T - oy);
       try {
-      if (o.isChest) { this.drawChest(ctx, sx, sy, T, o.open); continue }
+      if (o.isChest) { this.drawChest(ctx, sx, sy, T, o.open); if (!o.open) { const ph = (this.t * 1.3 + o.x * .7) % 2.4; if (ph < .6) { const a = Math.sin(ph / .6 * Math.PI), q = this.S, cx = sx + T * .72, cy = sy + T * .2; ctx.fillStyle = 'rgba(255,248,200,' + a + ')'; ctx.fillRect(cx - q * 2 * a, cy, q * 4 * a + q, q); ctx.fillRect(cx, cy - q * 2 * a, q, q * 4 * a + q) } } continue }
       if (!o.img) continue;
       if (o.person) { ctx.fillStyle = '#0004'; ctx.beginPath(); ctx.ellipse(sx + T / 2, sy + T - this.S * 1.5, T * .34, this.S * 2, 0, 0, 7); ctx.fill(); ctx.drawImage(o.img, sx, sy - T / 2 - this.S, T, T * 1.5); continue }
       if (o.sails) { const pw = o.img.width / 16 * T; ctx.drawImage(o.img, Math.round(sx + T / 2 - pw / 2), Math.round(sy + T - 44 / 16 * T - pw / 2), pw, pw); continue }
@@ -250,8 +264,12 @@ const Field = {
     if (M.warm) { ctx.save(); ctx.globalCompositeOperation = 'soft-light'; const g = ctx.createLinearGradient(0, 0, W * .6, H); g.addColorStop(0, 'rgba(255,214,140,.9)'); g.addColorStop(1, 'rgba(255,130,60,.6)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); ctx.restore() }
     if (M.ambient) this.ambientFx(ctx, W, H, T, ox, oy, dt);
     if (M.inside) this.insideFx(ctx, W, H, ox, oy);
+    if (M.id === 'world') { const NAMES = { F: 'Frosthollow', W: 'Thornwick', M: 'Monastery', R: 'Sunken Ruins', I: 'Ironspire' }; ctx.font = '600 12px system-ui,sans-serif'; ctx.textAlign = 'center';
+      for (let yy = Math.max(0, this.py - 4); yy <= this.py + 4; yy++) for (let xx = this.px - 4; xx <= this.px + 4; xx++) { const ch = (M.rows[yy] || '')[xx]; if (!NAMES[ch]) continue; const d = Math.abs(xx - this.rx) + Math.abs(yy - this.ry), a = Math.max(0, Math.min(1, (4.5 - d) / 1.5)); if (a <= 0) continue;
+        const tx = xx * T - ox + T / 2, ty = yy * T - oy - T * .95, tw = ctx.measureText(NAMES[ch]).width + 12; ctx.globalAlpha = a; ctx.fillStyle = '#0d1452e0'; ctx.fillRect(tx - tw / 2, ty - 10, tw, 17); ctx.strokeStyle = '#e9ecff'; ctx.lineWidth = 1; ctx.strokeRect(tx - tw / 2 + .5, ty - 9.5, tw - 1, 16); ctx.fillStyle = '#fff'; ctx.fillText(NAMES[ch], tx, ty + 3); ctx.globalAlpha = 1 } ctx.textAlign = 'left' }
     if (this.path.length) { const [gx, gy] = this.path[this.path.length - 1]; ctx.strokeStyle = '#ffd86bcc'; ctx.lineWidth = 2; ctx.strokeRect(gx * T - ox + 3, gy * T - oy + 3, T - 6, T - 6) }
     if (M.id !== 'town' && !M.night) { const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .4, W / 2, H / 2, Math.max(W, H) * .78); g.addColorStop(0, '#0000'); g.addColorStop(1, M.id === 'world' ? '#0002' : '#0008'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H) }
+    if (this.fade > 0 || this.fadeDir > 0) { this.fade = Math.max(0, Math.min(1, (this.fade || 0) + (this.fadeDir || -1) * (dt || .016) * (this.fadeDir > 0 ? 6 : 3.2))); if (this.fade > 0) { ctx.fillStyle = 'rgba(0,0,0,' + this.fade + ')'; ctx.fillRect(0, 0, W, H) } }
   },
   nightFx(ctx, W, H, T, ox, oy, houses, lamps, dt) {
     ctx.fillStyle = 'rgba(8,14,44,0.30)'; ctx.fillRect(0, 0, W, H);

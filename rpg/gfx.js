@@ -343,6 +343,7 @@ const GFX = (() => {
       for (let X = 0; X < W; X++) P(x, X, y, 1, 1, f > BAY[(y & 3) * 4 + (X & 3)] / 16 ? cols[i + 1] : cols[i]) } }
   function ridge(x, W, base, amp, freq, seed, col, H) { for (let X = 0; X < W; X++) { const y = Math.round(base - Math.abs(Math.sin(X * freq + seed) * amp + Math.sin(X * freq * 2.7 + seed * 2) * amp * .35)); P(x, X, y, 1, H - y, col) } }
   function backdrop(kind, w, h) {
+    if (!['cave', 'monastery', 'plains', 'ruins', 'snow', 'spire', 'summit', 'hills', 'lake'].includes(kind)) kind = 'plains';
     const k = kind + w + 'x' + h; if (bcache[k]) return bcache[k];
     const W = 256, H = Math.max(120, Math.round(256 * h / w)), [c, x] = canvas(W, H), r = rng(kind.length * 99), gy = Math.round(H * HORIZON);
     if (kind === 'cave') {
@@ -365,6 +366,23 @@ const GFX = (() => {
       grad(x, W, gy, H, ['#5ab04a', '#4aa040', '#3e9036', '#32782c']);
       for (let i = 0; i < 160; i++) { const X = r() * W, Y = gy + 4 + r() * (H - gy); P(x, X, Y, 1, 2, R('#4aa040', 1)); P(x, X + 1, Y - 1, 1, 1, R('#4aa040', 4)) }
       for (let i = 0; i < 14; i++) P(x, r() * W, gy + 6 + r() * (H - gy - 6), 2, 2, ['#ffe27a', '#ff9ec7', '#ffffff'][i % 3]);
+    } else if (kind === 'hills') {
+      grad(x, W, 0, gy, ['#3a6ad0', '#6a96e8', '#a8c4f0', '#f0d8a8']);
+      for (let i = 0; i < 4; i++) { const X = r() * W, Y = 10 + r() * gy * .35; ell(x, X, Y, 20 + r() * 12, 4, '#fff4e0'); ell(x, X + 6, Y - 3, 10, 4, '#ffffff') }
+      ridge(x, W, gy - 26, 16, .025, 5, R('#7a6a9a', 3), H); ridge(x, W, gy - 14, 12, .04, 9, R('#b8783a', 2), H); ridge(x, W, gy - 6, 8, .06, 2, R('#8a9a3a', 2), H);
+      for (let i = 0; i < 9; i++) { const X = r() * W, Y = gy - 10 + r() * 8; ell(x, X, Y, 5, 4, R(['#d8582a', '#e8862a', '#c83a2a'][i % 3], 2)); ell(x, X - 1, Y - 1, 3, 2, R(['#d8582a', '#e8862a', '#c83a2a'][i % 3], 4)) }
+      grad(x, W, gy, H, ['#8aa848', '#7a9a3e', '#6a8a36', '#5a7a2e']);
+      for (let i = 0; i < 140; i++) { const X = r() * W, Y = gy + 4 + r() * (H - gy); P(x, X, Y, 1, 2, R('#7a9a3e', 1)); P(x, X + 1, Y - 1, 1, 1, R('#d8a040', 3)) }
+      for (let i = 0; i < 26; i++) P(x, r() * W, gy + 4 + r() * (H - gy - 4), 2, 1, ['#e8742a', '#d84a2a', '#e8b030'][i % 3]);
+    } else if (kind === 'lake') {
+      grad(x, W, 0, gy, ['#4a86e0', '#7aaaf0', '#a8ccf8', '#d8ecff']);
+      for (let i = 0; i < 5; i++) { const X = r() * W, Y = 8 + r() * gy * .4; ell(x, X, Y, 18 + r() * 14, 4, '#ffffff'); ell(x, X - 6, Y - 3, 10, 4, '#ffffff') }
+      ridge(x, W, gy - 18, 10, .03, 4, R('#7a8ab8', 3), H);
+      grad(x, W, gy - 8, gy + 10, ['#3a7ad0', '#4a8ae0', '#5a9af0']); for (let i = 0; i < 40; i++) P(x, r() * W, gy - 7 + r() * 16, 3 + r() * 6 | 0, 1, '#bfe0ff');
+      grad(x, W, gy + 10, H, ['#e0c888', '#d8bc7a', '#ccb06e', '#bca060']);
+      for (let i = 0; i < 120; i++) P(x, r() * W, gy + 12 + r() * (H - gy - 12), 1, 1, R('#ccb06e', r() < .5 ? 1 : 4));
+      for (let i = 0; i < 8; i++) { const X = r() * W, Y = gy + 14 + r() * (H - gy - 18); ell(x, X, Y, 3, 2, R('#8a8a9a', 3)); P(x, X - 1, Y - 1, 1, 1, R('#8a8a9a', 5)) }
+      for (let i = 0; i < 10; i++) { const X = r() * W; for (let k = 0; k < 3; k++) P(x, X + k * 2, gy + 9 - k, 1, 4 + k, R('#4a8a3a', 2 + k % 2)) }
     } else if (kind === 'monastery') {
       grad(x, W, 0, gy, ['#d86a3a', '#f08a4a', '#f8b06a', '#ffe0a0']);
       ridge(x, W, gy - 10, 8, .05, 2, R('#a86a4a', 2), H);
@@ -391,6 +409,9 @@ const GFX = (() => {
     }
     return bcache[k] = c;
   }
+  const _tint = new WeakMap();
+  function tinted(img, col) { let m = _tint.get(img); if (!m) _tint.set(img, m = {}); if (m[col]) return m[col]; const [c, x] = canvas(img.width, img.height); x.drawImage(img, 0, 0); x.globalCompositeOperation = 'source-atop'; x.fillStyle = col; x.fillRect(0, 0, c.width, c.height); return m[col] = c }
+  function face(spec) { const [c, x] = canvas(16, 14); x.drawImage(person(spec, 0, 0), 0, -1); return c }
   function portrait(spec, size) { const [c, x] = canvas(size || 20, size || 30); x.drawImage(person(spec, 0, 0), 2, 2); return c }
-  return { MULTI, windmillSails, HORIZON: .4, T, tile, prop, house, wallTile, isWall, ANIM, person, battler, monster, backdrop, portrait, canvas, rng, shade, hex, PROPOF };
+  return { tinted, face, MULTI, windmillSails, HORIZON: .4, T, tile, prop, house, wallTile, isWall, ANIM, person, battler, monster, backdrop, portrait, canvas, rng, shade, hex, PROPOF };
 })();

@@ -115,6 +115,7 @@ const UI = {
       const w = UI.el('div', 'win', null); w.id = 'dlg';
       if (tip) w.style.borderColor = '#ffd86b';
       w.innerHTML = (name ? '<div class="nm">' + esc(name) + '</div>' : '') + '<div class="tx"></div><div class="more">▼</div>';
+      const who = name && Object.keys(DB.CHARS).find(k => DB.CHARS[k].name === name); if (who && UI.pfURL) { w.classList.add('pt'); const im = document.createElement('img'); im.className = 'pf'; im.src = UI.pfURL(who); w.prepend(im) }
       const tx = w.querySelector('.tx'), more = w.querySelector('.more'); more.style.visibility = 'hidden';
       let i = 0, done = false; const full = text;
       const speed = Game.opts.textSpeed >= 2 ? 0 : 16;
@@ -146,6 +147,7 @@ const UI = {
       if (Game.auto && items.length) setTimeout(() => { const f = items.find(i => !i.disabled); w.remove(); res(f ? (f.value !== undefined ? f.value : f.label) : null) }, 5);
     });
   },
+  pfURL(id) { UI._pf = UI._pf || {}; if (UI._pf[id]) return UI._pf[id]; const [c, x] = GFX.canvas(16, 18); x.drawImage(GFX.person(DB.CHARS[id].spr, 0, 0), 0, 1); return UI._pf[id] = c.toDataURL() },
   toast(text, ms) { const old = document.getElementById('toast'); if (old) old.remove(); const t = UI.el('div', 'win', esc(text)); t.id = 'toast'; setTimeout(() => t.remove(), ms || 1800) },
   banner(text) { const b = UI.el('div', 'win', esc(text)); b.id = 'areaName'; setTimeout(() => b.remove(), 2700) },
 };

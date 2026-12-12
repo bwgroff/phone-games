@@ -255,4 +255,4 @@ DB.FORMATIONS = {
 };
 /* global tuning (set from the balance simulator) */
 DB.TUNE = { hp: 1.6, dmg: 1.5, bossHp: 1.0, bossDmg: 1.85, gold: .65 };
-DB.BACKDROP = { mine: 'cave', snow: 'snow', plains: 'plains', hills: 'plains', ruins: 'ruins', lake: 'ruins', west: 'plains', spire: 'spire' };
+DB.BACKDROP = { mine: 'cave', snow: 'snow', plains: 'plains', hills: 'hills', ruins: 'ruins', lake: 'lake', west: 'plains', spire: 'spire' };

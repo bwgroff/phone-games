@@ -30,10 +30,11 @@ const Battle = {
     for (const u of B.units) u.next = rand(.15, 1) * this.wait(u);
     if (opts.preempt) for (const u of B.party) u.next *= .3;
     if (!B.fast) {
+      const snap = Game.auto ? null : Main.snap();
       Game.mode = 'battle'; const mb = document.getElementById('menuBtn'); if (mb) mb.remove(); const dl = document.getElementById('dlg'); B.backdrop = opts.backdrop || DB.BACKDROP[Field.zoneAt ? Field.zoneAt() : 'plains'] || 'plains';
       if (opts.backdropKind) B.backdrop = opts.backdropKind;
       AUD.play(opts.music || (opts.boss ? 'boss' : 'battle'));
-      this.buildUI(); this.layout();
+      this.layout(); if (snap) await Main.shatter(snap); this.buildUI(); this.layout();
       await this.say(ids.length > 1 ? 'Foes appear!' : B.foes[0].name + ' appears!', 700);
     }
     return this.loop();
@@ -474,8 +475,8 @@ const Battle = {
   },
   results(msgs) {
     return new Promise(res => {
-      this.clearCmd(); const w = UI.el('div', 'win', '<h3>Victory!</h3>' + msgs.map(m => '<div>' + esc(m) + '</div>').join(''));
-      Object.assign(w.style, { position: 'absolute', left: '8px', right: '8px', top: '22%' });
+      this.clearCmd(); const fmt = m => /level|learned|Path/i.test(m) ? '<div class="vline up">' + esc(m) + '</div>' : '<div class="vline">' + esc(m) + '</div>';
+      const w = UI.el('div', 'win', '<h3 class="vic">Victory!</h3>' + msgs.map(fmt).join('') + '<div class="small dim" style="text-align:right;margin-top:6px">Tap to continue ▸</div>'); w.id = 'victory';
       if (msgs.some(m => m.includes('level'))) AUD.sfx('level');
       const go = () => { w.remove(); res() }; w.onclick = go; if (Game.auto) setTimeout(go, 5);
     });
@@ -513,8 +514,10 @@ const Battle = {
     const B = this.B; if (B.fast) return; const el = document.getElementById('tl'); if (!el) return;
     const sim = this.alive().map(u => ({ u, n: u.next })), out = [];
     for (let i = 0; i < 8 && sim.length; i++) { sim.sort((a, b) => a.n - b.n); const s = sim[0]; out.push(s.u); s.n += this.wait(s.u) }
-    el.innerHTML = out.map(u => '<div class="t ' + (u.side === 'p' ? 'p' : 'e') + (u.charge ? ' c' : '') + '">' + esc(u.side === 'p' ? u.name : u.name.replace(/^(Imperial|Magitek|General) /, '')) + (u.charge ? ' !' + u.charge.t : '') + '</div>').join('');
+    const short = u => { const n = u.name.replace(/^(Imperial|Magitek|General|Plains|Frost|Ruin|Sunken|Iron|Mine|Cave|Hill|Snow) /, ''); const m = n.match(/^(.*?)( [A-D])?$/); return (m[1].length > 6 ? m[1].slice(0, 5) + '.' : m[1]) + (m[2] || '') };
+    el.innerHTML = out.map(u => '<div class="t ' + (u.side === 'p' ? 'p' : 'e') + (u.charge ? ' c' : '') + '">' + (u.side === 'p' ? '<img src="' + this.faceURL(u.id) + '" alt="' + esc(u.name) + '">' : esc(short(u))) + (u.charge ? '<b>!' + u.charge.t + '</b>' : '') + '</div>').join('');
   },
+  faceURL(id) { this._faces = this._faces || {}; return this._faces[id] || (this._faces[id] = GFX.face(DB.CHARS[id].spr).toDataURL()) },
   clearCmd() { const w = document.getElementById('bcmd'); if (w) w.innerHTML = '<div class="dim small" style="padding:6px">' + (this.B && this.B.auto ? 'Auto-battle is on.' : '&nbsp;') + '</div>' },
   menu(u) {
     return new Promise(res => {
@@ -613,9 +616,8 @@ const Battle = {
       if (u.side === 'e') {
         const img = GFX.monster(u.E.tpl, u.E.pal, foeArt(u)), s = img.width * B.S;
         const bob = u.E.tpl === 'bat' || u.E.tpl === 'wisp' || u.E.tpl === 'dragon' || u.E.tpl === 'core' ? Math.round(Math.sin(B.t * 3 + u.slot) * 3) * B.S / 2 : 0;
-        if (u.ko) ctx.filter = 'sepia(1) saturate(4) hue-rotate(-50deg) brightness(.8)';
-        if (u.flash > 0 && (u.flash * 20 | 0) % 2) ctx.filter = 'brightness(2.2)';
-        ctx.drawImage(img, Math.round(x - s / 2), Math.round(y - s + bob), s, s); ctx.filter = 'none';
+        const fl = u.flash > 0 && (u.flash * 20 | 0) % 2; ctx.drawImage(fl ? GFX.tinted(img, '#ffffff') : img, Math.round(x - s / 2), Math.round(y - s + bob), s, s);
+        if (u.ko && !fl) { ctx.globalAlpha *= .55; ctx.drawImage(GFX.tinted(img, '#a0204a'), Math.round(x - s / 2), Math.round(y - s + bob), s, s); ctx.globalAlpha = u.alpha }
         if (u.charge) { const tx = '! ' + DB.ESKILL[u.charge.sk].name + ' in ' + u.charge.t; ctx.font = 'bold 13px system-ui,sans-serif'; const tw = ctx.measureText(tx).width + 10; ctx.fillStyle = '#5a1010ee'; ctx.fillRect(x - tw / 2, y - s - 6 + bob, tw, 18); ctx.fillStyle = '#ffd86b'; ctx.textAlign = 'center'; ctx.fillText(tx, x, y - s + 7 + bob) }
         let bx = x - s / 2 + 4;
         if (u.aura) { this.badge(ctx, bx, y - s + 26, DB.AURA[u.aura.k].name, DB.AURA[u.aura.k].col); bx += 70 }
@@ -631,7 +633,7 @@ const Battle = {
         const PS = B.S + 1, spec = DB.CHARS[u.id].spr, img = GFX.battler(spec, pose, pose === 'idle' && B.actor === u ? (B.t * 3 | 0) % 2 : 0), sw = img.width * PS, sh = img.height * PS;
         ctx.save(); ctx.translate(Math.round(x), Math.round(y));
         if (u.ko) { ctx.rotate(-Math.PI / 2); ctx.globalAlpha = .75; ctx.drawImage(img, -sh + 4 * PS, -sw / 2, sw, sh) }
-        else { if (u.flash > 0 && (u.flash * 20 | 0) % 2) ctx.filter = 'brightness(2.2)'; if (pose === 'cast') { ctx.fillStyle = '#ffffff22'; ctx.beginPath(); ctx.arc(0, -12 * PS, 16 * PS, 0, 7); ctx.fill() } ctx.drawImage(img, -16 * PS, -25 * PS, sw, sh); ctx.filter = 'none' }
+        else { const fl = u.flash > 0 && (u.flash * 20 | 0) % 2; if (pose === 'cast') { ctx.fillStyle = '#ffffff22'; ctx.beginPath(); ctx.arc(0, -12 * PS, 16 * PS, 0, 7); ctx.fill() } ctx.drawImage(fl ? GFX.tinted(img, '#ffffff') : img, -16 * PS, -25 * PS, sw, sh) }
         ctx.restore();
         if (B.actor === u && !u.ko) { const t = y - 27 * (B.S + 1); ctx.fillStyle = '#ffd86b'; ctx.beginPath(); ctx.moveTo(x, t); ctx.lineTo(x - 6, t - 8); ctx.lineTo(x + 6, t - 8); ctx.fill() }
       }
