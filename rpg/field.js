@@ -94,7 +94,7 @@ const Field = {
   isCounterBetween(x, y) { const c = this.cell(x, y + 1); return c && /counter$/.test(c.tile) },
   acrossSpot(x, y) { return [x, y + 2] },
   cam() { const T = 16 * this.S, W = this.vw, H = this.vh, M = this.map; let px = this.rx * T + T / 2 - W / 2, py = this.ry * T + T / 2 - H / 2;
-    const mw = M.rows[0].length * T, mh = M.rows.length * T; px = mw < W ? (mw - W) / 2 : clamp(px, 0, mw - W); py = mh < H ? (mh - H) / 2 : clamp(py, 0, mh - H); return { x: Math.round(px), y: Math.round(py) } },
+    const mw = M.rows[0].length * T, mh = M.rows.length * T; px = mw < W ? (mw - W) / 2 : clamp(px, 0, mw - W); py = mh < H ? (mh - H) / 2 : clamp(py, 0, mh - H + Math.round(T * .75)); return { x: Math.round(px), y: Math.round(py) } },
 
   npcLife(dt) { // idle turns and short wanders make towns feel inhabited
     for (const n of this.npcs()) {

@@ -3,6 +3,9 @@ const Main = {
   cv: null, ctx: null, W: 0, H: 0, last: 0, stars: [],
   boot() {
     UI.root = $('#ui'); this.cv = $('#cv'); try { applyTextSize() } catch (e) {} this.ctx = this.cv.getContext('2d');
+    // size the game to the visible area so browser toolbars never cover the bottom of the screen
+    const fit = () => { const vv = window.visualViewport, h = Math.round(Math.min(window.innerHeight, vv ? vv.height : 1e9)); document.documentElement.style.setProperty('--appH', h + 'px') };
+    fit(); addEventListener('resize', fit); addEventListener('orientationchange', () => setTimeout(fit, 300)); if (window.visualViewport) visualViewport.addEventListener('resize', fit);
     const ro = new ResizeObserver(() => this.size()); ro.observe(this.cv); this.size();
     this.cv.addEventListener('pointerdown', e => { AUD.unlock(); const r = this.cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
       if (Game.mode === 'field') { Field.tap(x, y); this.held = { t: performance.now() } } else if (Game.mode === 'battle') Battle.tap(x, y) });

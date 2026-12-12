@@ -4,7 +4,7 @@
 html,body{height:100%;margin:0;background:#000;color:var(--ink);overflow:hidden;overscroll-behavior:none;-webkit-user-select:none;user-select:none;touch-action:manipulation}
 body{font:17px/1.35 system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;-webkit-font-smoothing:antialiased}
 .px{font-family:"Pixelify Sans",ui-monospace,monospace}
-#stage{position:fixed;inset:0;display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);max-width:760px;margin:0 auto}
+#stage{position:fixed;top:0;left:0;right:0;height:var(--appH,100dvh);display:flex;flex-direction:column;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);max-width:760px;margin:0 auto}
 #cv{display:block;width:100%;flex:1;image-rendering:pixelated;touch-action:none}
 #ui{position:absolute;inset:0;pointer-events:none}
 #ui>*{pointer-events:auto}
