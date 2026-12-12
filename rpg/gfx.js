@@ -146,7 +146,18 @@ const GFX = (() => {
     outline(c, '#1a1424'); return c;
   }
   const bldCache = {};
-  function house(w, h, roof, kind, doorCol) { const k = [w, h, roof, kind, doorCol].join(); return bldCache[k] || (bldCache[k] = building(w, h, roof, kind, doorCol)) }
+  function handHouse(w, h, roof, kind, doorCol) { // assembled from hand-pixelled tiles (pixels.js)
+    const TOP = 12, W = w * 16, H = h * 16 + TOP, [c, x] = canvas(W, H), sw = roof === 'blue' ? 'blue' : roof === 'green' ? 'green' : roof === 'slate' ? 'slate' : null, roofRows = h - 2;
+    for (let ty = 0; ty < h; ty++) for (let tx = 0; tx < w; tx++) {
+      let n; if (ty < roofRows) n = ty === 0 ? 'ridge' : ty === roofRows - 1 ? 'eave' : 'roof'; else if (ty === h - 2) n = tx === doorCol && kind !== 'elder' ? 'wallup' : 'window'; else n = tx === doorCol ? 'door' : 'wall';
+      x.drawImage(PIX.get(n, ty < roofRows ? sw : null), tx * 16, TOP + ty * 16);
+    }
+    x.fillStyle = '#120c18'; x.fillRect(0, TOP, 1, roofRows * 16); x.fillRect(W - 1, TOP, 1, roofRows * 16); x.fillStyle = '#0005'; x.fillRect(W - 3, TOP, 2, roofRows * 16); x.fillStyle = '#ffffff30'; x.fillRect(1, TOP, 2, roofRows * 16);
+    const ch = PIX.get('chimney'), cx = kind === 'elder' ? W - 26 : 12; x.drawImage(ch, cx, 2);
+    if (kind === 'inn' || kind === 'items' || kind === 'gear') { const sg = PIX.get('sign'), sx = doorCol * 16 + 2, sy = TOP + (h - 2) * 16 + 2; x.drawImage(sg, sx, sy); x.fillStyle = '#3a200e'; x.font = 'bold 6px monospace'; x.textBaseline = 'top'; x.fillText({ inn: 'INN', items: 'ITEM', gear: 'ARMS' }[kind], sx + 2, sy + 3) }
+    return c;
+  }
+  function house(w, h, roof, kind, doorCol) { const k = [w, h, roof, kind, doorCol].join(); return bldCache[k] || (bldCache[k] = handHouse(w, h, roof, kind, doorCol)) }
   /* which tile names get which prop, and what ground they stand on */
   const PROPOF = { forest: ['forest', 'darkgrass'], pine: ['pine', 'snow'], mountain: ['mountain', 'grass'], snowmtn: ['snowmtn', 'snow'], hills: ['hill', 'grass'], rocks: ['rocks', 'sand'], barricade: ['barricade', 'road'],
     town: ['town', 'grass'], cave: ['cave', 'snow'], monastery: ['monastery', 'grass'], ruins: ['ruins', 'sand'], tower: ['tower', 'grass'], crystal: ['crystal', 'cavefloor'], pillar: ['pillar', 'stone'],
@@ -155,12 +166,17 @@ const GFX = (() => {
   const tileCache = {};
   function tile(name, variant, frame) {
     if (PROPOF[name]) name = PROPOF[name][1];
+    if ((name === 'cliff' || name === 'stairs') && PIX.has(name)) return PIX.get(name);
     const k = name + variant + '|' + (frame || 0); if (tileCache[k]) return tileCache[k];
     const [c, x] = canvas(T, T); (TILE[name] || TILE.void)(x, rng(name.length * 977 + variant * 131 + 7), frame || 0, variant % 3);
     return tileCache[k] = c;
   }
   function prop(name, variant, frame) {
     const p = PROPOF[name]; if (!p) return null; const k = 'P' + name + variant + '|' + (frame || 0); if (tileCache[k]) return tileCache[k];
+    const hand = { towntree: 'tree', bush: 'bush', barrel: 'barrel', crate: 'crate', lamp: 'lamp', stall: 'stall', counter: 'counter', well: 'well', fence: 'fence' }[name];
+    if (hand && PIX.has(hand)) return tileCache[k] = PIX.get(hand);
+    if (name === 'mountain' || name === 'snowmtn') return tileCache[k] = PIX.get(variant % 3 === 1 ? 'mountain2' : 'mountain', name === 'snowmtn' ? 'snow' : null);
+    if (name === 'forest') { const [c, x] = canvas(24, 24), st = PIX.get('smalltree'), r = rng(variant * 11 + 3); x.drawImage(st, 1 + (r() * 2 | 0), 2); x.drawImage(st, 11 + (r() * 2 | 0), 1 + (r() * 2 | 0)); x.drawImage(st, 6 + (r() * 3 | 0), 10); return tileCache[k] = c }
     const sz = { forest: [24, 26], mountain: [28, 28], snowmtn: [28, 28] }[p[0]] || [T, 24];
     const [c, x] = canvas(sz[0], sz[1]); PROP[p[0]](x, rng(name.length * 7 + variant * 3), frame || 0, variant);
     if (!['hill'].includes(p[0])) outline(c, '#1a1424');

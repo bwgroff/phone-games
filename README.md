@@ -45,6 +45,7 @@ A short 16-bit RPG that lives in `rpg/` and is loaded by `games/6.html`. It does
 | `mini.js` | Timed hits, rhythm songs, interval ear test, motion gestures, tilt balance (each with a touch fallback) |
 | `field.js`, `menu.js`, `main.js` | Exploration and the event runner, menus and shops, the title/crawl/ending and main loop |
 | `sprite3d.js` | Monster renderer: 3D primitives, lit and quantized to colour ramps with dithering and outlines |
+| `pixels.js` | Hand-pixelled art as palette-letter grids: roofs, walls, windows, doors, trees, props, cliffs, stairs, mountains |
 | `people.js` | 16×24 chibi character sprites with shading, four facings and battle poses |
 | `gfx.js`, `audio.js` | Tiles, wall faces, tall props and battle backdrops, plus the chiptune sequencer and soundtrack |
 

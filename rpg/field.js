@@ -185,6 +185,9 @@ const Field = {
       if (houses.cells.has(x + ',' + y)) { ctx.drawImage(GFX.tile('grass', 1), sx, sy, T, T); continue }
       if (GFX.isWall(c.tile)) { const below = this.cell(x, y + 1); ctx.drawImage(GFX.wallTile(c.tile, !below || GFX.isWall(below.tile), v), sx, sy, T, T); continue }
       ctx.drawImage(GFX.tile(c.tile, v, GFX.ANIM.has(c.tile) ? fr : 0), sx, sy, T, T);
+      const dn = this.cell(x, y + 1); if (dn && dn.tile === 'cliff' && c.tile !== 'cliff' && c.tile !== 'stairs') { const S1 = this.S; ctx.fillStyle = '#120c18'; ctx.fillRect(sx, sy + T - S1, T, S1); ctx.fillStyle = '#285a24'; for (let i = 0; i < 16; i += 3) ctx.fillRect(sx + i * S1, sy + T - S1 * 2, S1 * 2, S1); ctx.fillStyle = '#7cc254'; for (let i = 1; i < 16; i += 5) ctx.fillRect(sx + i * S1, sy + T - S1 * 3, S1, S1) }
+      if (c.tile === 'cliff' || c.tile === 'stairs') { const up2 = this.cell(x, y - 1); if (c.tile === 'stairs' && up2 && up2.tile !== 'stairs') {} }
+      const upc = this.cell(x, y - 1); if (upc && upc.tile === 'cliff' && c.tile !== 'cliff') { ctx.fillStyle = '#0006'; ctx.fillRect(sx, sy, T, this.S * 3); ctx.fillStyle = '#0003'; ctx.fillRect(sx, sy + this.S * 3, T, this.S * 3) }
       const up = this.cell(x, y - 1); if (up && GFX.isWall(up.tile)) { ctx.fillStyle = '#0005'; ctx.fillRect(sx, sy, T, this.S * 3); ctx.fillStyle = '#0003'; ctx.fillRect(sx, sy + this.S * 3, T, this.S * 2) }
       if (WATER.has(c.tile)) { const S1 = this.S, band = S1 * 5, sh = c.tile === 'sea' ? '#5aa8f0' : '#4a8ae0';
         const edges = [[!wet(x, y - 1), sx, sy, T, band], [!wet(x, y + 1), sx, sy + T - band, T, band], [!wet(x - 1, y), sx, sy, band, T], [!wet(x + 1, y), sx + T - band, sy, band, T]];
