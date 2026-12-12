@@ -63,7 +63,7 @@ const Field = {
     const c = this.cell(tx, ty); if (!c) return;
     const p = this.findPath(tx, ty, !c.walk); if (p) { this.path = p; this.pending = null }
   },
-  isCounterBetween(x, y) { const c = this.cell(x, y + 1); return c && /^i?counter/.test(c.tile) },
+  isCounterBetween(x, y) { const c = this.cell(x, y + 1); return c && /counter$/.test(c.tile) },
   acrossSpot(x, y) { return [x, y + 2] },
   cam() { const T = 16 * this.S, W = this.vw, H = this.vh, M = this.map; let px = this.rx * T + T / 2 - W / 2, py = this.ry * T + T / 2 - H / 2;
     const mw = M.rows[0].length * T, mh = M.rows.length * T; px = mw < W ? (mw - W) / 2 : clamp(px, 0, mw - W); py = mh < H ? (mh - H) / 2 : clamp(py, 0, mh - H); return { x: Math.round(px), y: Math.round(py) } },
@@ -176,7 +176,7 @@ const Field = {
     if (this.shakeT > 0) { this.shakeT -= dt; ox += rand(-6, 6); oy += rand(-6, 6) }
     ctx.imageSmoothingEnabled = false; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
     const x0 = Math.floor(ox / T), y0 = Math.floor(oy / T) - 1, x1 = Math.ceil((ox + W) / T), y1 = Math.ceil((oy + H) / T) + 1, fr = (this.t * 2 | 0) % 2;
-    const WATER = new Set(['sea', 'water', 'murk']), wet = (x, y) => { const c = this.cell(x, y); return !c || WATER.has(c.tile) || c.tile === 'bridge' || c.tile === 'vbridge' };
+    const WATER = new Set(['sea', 'water', 'murk']), wet = (x, y) => { const c = this.cell(x, y); return !c || WATER.has(c.tile) || c.tile === 'bridge' || c.tile === 'vbridge' || c.tile === 'planks' };
     const tall = [];
     const GRASSY = new Set(['grass', 'plains', 'hills', 'forest', 'mountain', 'town', 'monastery', 'tower', 'well', 'fence', 'sign', 'bush', 'towntree']);
     const LANDEDGE = new Set(['grass', 'plains', 'hills', 'forest', 'road', 'mountain', 'snow', 'pine', 'town', 'monastery', 'tower', 'cave']);
@@ -206,12 +206,20 @@ const Field = {
         if (((this.t * 1.5 + x * .7 + y * 1.3) | 0) % 4 === 0) { ctx.fillStyle = '#ffffff55'; if (edges[0][0]) ctx.fillRect(sx + S1 * 3, sy + S1 * 2, T - S1 * 6, S1) } }
       else if (M.id === 'world' && LANDEDGE.has(c.tile)) { const S1 = this.S, bw = S1 * 3, sand = '#e0c888', w4 = [[wet(x, y - 1) && this.cell(x, y - 1), sx, sy, T, bw], [wet(x, y + 1) && this.cell(x, y + 1), sx, sy + T - bw, T, bw], [wet(x - 1, y) && this.cell(x - 1, y), sx, sy, bw, T], [wet(x + 1, y) && this.cell(x + 1, y), sx + T - bw, sy, bw, T]];
         for (const [on, a, b, w, h] of w4) if (on && !['bridge', 'vbridge'].includes(on.tile)) { ctx.fillStyle = sand; ctx.fillRect(a, b, w, h); ctx.fillStyle = '#c8a86a'; ctx.fillRect(a + (w > h ? 0 : (a === sx ? bw - S1 : 0)), b + (w > h ? (b === sy ? bw - S1 : 0) : 0), w > h ? w : S1, w > h ? S1 : h) } }
+      if (c.tile === 'water' && M.id !== 'world') { const S1 = this.S, h = (x * 73 + y * 151) % 17, up = this.cell(x, y - 1);
+        if (up && !WATER.has(up.tile) && up.tile !== 'planks') { ctx.fillStyle = '#1a3a6a'; ctx.fillRect(sx, sy, T, S1 * 3); ctx.fillStyle = '#6a4a2a'; ctx.fillRect(sx, sy, T, S1 * 2); ctx.fillStyle = '#3a8a34'; for (let i = 0; i < 16; i += 3) ctx.fillRect(sx + i * S1, sy + S1 * 2, S1 * 2, S1) }
+        if (h === 3 || h === 11) { ctx.fillStyle = '#2f8a3a'; ctx.beginPath(); ctx.ellipse(sx + T * .4, sy + T * .6, S1 * 3, S1 * 2, 0, .4, 6); ctx.lineTo(sx + T * .4, sy + T * .6); ctx.fill(); ctx.fillStyle = '#58b850'; ctx.fillRect(sx + T * .4 - S1 * 2, sy + T * .6 - S1, S1 * 2, S1); if (h === 3) { ctx.fillStyle = '#ffb0d0'; ctx.fillRect(sx + T * .4 + S1, sy + T * .6 - S1, S1 * 2, S1 * 2) } }
+        if (h === 7) { ctx.fillStyle = '#3a8a34'; for (const k of [2, 5, 8]) { ctx.fillRect(sx + k * S1, sy + T - S1 * 7, S1, S1 * 6) } ctx.fillStyle = '#6a4a2a'; ctx.fillRect(sx + 5 * S1, sy + T - S1 * 8, S1, S1 * 2) } }
+      if (c.tile === 'planks') { const S1 = this.S, side = (a) => { const n = this.cell(a, y); return n && n.tile === 'planks' }; ctx.fillStyle = '#5c3a1a';
+        if (!side(x - 1)) { ctx.fillRect(sx, sy, S1 * 2, T); ctx.fillStyle = '#c89050'; ctx.fillRect(sx, sy, S1, T); ctx.fillStyle = '#5c3a1a'; ctx.fillRect(sx, sy + T - S1 * 3, S1 * 3, S1 * 3) }
+        if (!side(x + 1)) { ctx.fillStyle = '#5c3a1a'; ctx.fillRect(sx + T - S1 * 2, sy, S1 * 2, T); ctx.fillStyle = '#0005'; ctx.fillRect(sx + T, sy, S1 * 2, T); ctx.fillStyle = '#5c3a1a'; ctx.fillRect(sx + T - S1 * 3, sy + T - S1 * 3, S1 * 3, S1 * 3) } }
       if (c.tile === 'road') { const S2 = this.S * 2, ok = (xx, yy) => { const n = this.cell(xx, yy); return !n || ['road', 'bridge', 'vbridge', 'town', 'cave', 'monastery', 'ruins', 'tower', 'barricade'].includes(n.tile) || (n.L && n.L.enter) };
         ctx.fillStyle = '#4aa040'; if (!ok(x, y - 1)) ctx.fillRect(sx, sy, T, S2); if (!ok(x, y + 1)) ctx.fillRect(sx, sy + T - S2, T, S2); if (!ok(x - 1, y)) ctx.fillRect(sx, sy, S2, T); if (!ok(x + 1, y)) ctx.fillRect(sx + T - S2, sy, S2, T);
         ctx.fillStyle = '#8a6a3a66'; if (!ok(x, y - 1)) ctx.fillRect(sx, sy + S2, T, this.S); if (!ok(x, y + 1)) ctx.fillRect(sx, sy + T - S2 - this.S, T, this.S) }
-      const multi = ['boiler', 'minemouth', 'watertower', 'gate'].includes(c.tile); let skip = false, cx2 = x, cy2 = y;
+      const multi = GFX.MULTI.has(c.tile); let skip = false, cx2 = x, cy2 = y;
       if (multi) { const same = (a, b) => { const n = this.cell(a, b); return n && n.tile === c.tile }; if (same(x - 1, y) || same(x, y + 1)) skip = true; let w = 1; while (same(x + w, y)) w++; if (c.tile === 'gate') { w = 6; cx2 = x + 2.5 } else cx2 = x + (w - 1) / 2 }
       const pr = skip ? null : GFX.prop(c.tile, v, GFX.ANIM.has(c.tile) ? fr : 0); if (pr) tall.push({ y: cy2, x: cx2, img: pr, prop: 1 });
+      if (pr && c.tile === 'windmill') tall.push({ y: cy2 + .01, x: cx2, img: GFX.windmillSails((this.t * 5 | 0) % 8), sails: 1 });
       if (M.night && c.tile === 'nlamp') lamps.push([x, y]);
       if (this.chestAt(x, y)) tall.push({ y, x, isChest: 1, open: !!Game.s.flags['chest:' + M.id + ':' + x + ',' + y] });
     }
@@ -226,11 +234,14 @@ const Field = {
       if (o.isChest) { this.drawChest(ctx, sx, sy, T, o.open); continue }
       if (!o.img) continue;
       if (o.person) { ctx.fillStyle = '#0004'; ctx.beginPath(); ctx.ellipse(sx + T / 2, sy + T - this.S * 1.5, T * .34, this.S * 2, 0, 0, 7); ctx.fill(); ctx.drawImage(o.img, sx, sy - T / 2 - this.S, T, T * 1.5); continue }
+      if (o.sails) { const pw = o.img.width / 16 * T; ctx.drawImage(o.img, Math.round(sx + T / 2 - pw / 2), Math.round(sy + T - 44 / 16 * T - pw / 2), pw, pw); continue }
       if (o.house) { const hh = o.img.height / 16 * T; ctx.drawImage(o.img, sx, sy + T - hh, o.img.width / 16 * T, hh); continue }
       const pw = o.img.width / 16 * T, ph = o.img.height / 16 * T; ctx.drawImage(o.img, Math.round(sx - (pw - T) / 2), Math.round(sy + T - ph), pw, ph);
       } catch (e) { console.error(e) } // one bad sprite must never hide the rest of the scene
     }
     if (M.night) this.nightFx(ctx, W, H, T, ox, oy, houses, lamps, dt);
+    if (M.warm) { ctx.save(); ctx.globalCompositeOperation = 'soft-light'; const g = ctx.createLinearGradient(0, 0, W * .6, H); g.addColorStop(0, 'rgba(255,214,140,.9)'); g.addColorStop(1, 'rgba(255,130,60,.6)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); ctx.restore() }
+    if (M.ambient) this.ambientFx(ctx, W, H, T, ox, oy, dt);
     if (M.inside) this.insideFx(ctx, W, H, ox, oy);
     if (this.path.length) { const [gx, gy] = this.path[this.path.length - 1]; ctx.strokeStyle = '#ffd86bcc'; ctx.lineWidth = 2; ctx.strokeRect(gx * T - ox + 3, gy * T - oy + 3, T - 6, T - 6) }
     if (M.id !== 'town' && !M.night) { const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .4, W / 2, H / 2, Math.max(W, H) * .78); g.addColorStop(0, '#0000'); g.addColorStop(1, M.id === 'world' ? '#0002' : '#0008'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H) }
@@ -252,9 +263,21 @@ const Field = {
     this.snow = this.snow || Array.from({ length: 60 }, () => ({ x: Math.random(), y: Math.random(), v: rand(.04, .09), w: rand(-.02, .02) }));
     ctx.fillStyle = 'rgba(240,246,255,.85)'; for (const f of this.snow) { f.y += f.v * dt; f.x += f.w * dt + Math.sin(this.t + f.y * 9) * .0006; if (f.y > 1) { f.y = 0; f.x = Math.random() } ctx.fillRect(Math.round(f.x * W), Math.round(f.y * H), this.S, this.S) }
   },
+  ambientFx(ctx, W, H, T, ox, oy, dt) { // butterflies / falling leaves / pollen, in world tile coords
+    const M = this.map, kind = M.ambient, P = this.amb && this.amb.map === M.id ? this.amb : (this.amb = { map: M.id, list: [] }), cols = M.rows[0].length, rows = M.rows.length, S = this.S;
+    const want = kind === 'butterfly' ? 9 : 22;
+    while (P.list.length < want) P.list.push({ x: Math.random() * cols, y: kind === 'leaf' ? -Math.random() * rows : Math.random() * rows, ph: Math.random() * 7, c: kind === 'leaf' ? ['#e8742a', '#d84a2a', '#e8b030', '#b8582a'][Math.random() * 4 | 0] : ['#ffffff', '#ffe060', '#ff90c0', '#a0d0ff'][Math.random() * 4 | 0], vx: (Math.random() - .5) * .6, vy: 0 });
+    for (const p of P.list) { p.ph += dt * (kind === 'butterfly' ? 14 : 3);
+      if (kind === 'butterfly') { p.vx += (Math.random() - .5) * dt * 3; p.vy += (Math.random() - .5) * dt * 3; p.vx *= .98; p.vy *= .98; p.x += p.vx * dt; p.y += p.vy * dt; if (p.x < 1 || p.x > cols - 1) p.vx *= -1; if (p.y < 1 || p.y > rows - 1) p.vy *= -1 }
+      else { p.x += (Math.sin(p.ph) * .9 + .5) * dt; p.y += .9 * dt; if (p.y > rows + 1 || p.x > cols + 1) { p.y = -1; p.x = Math.random() * cols } }
+      const sx = Math.round(p.x * T - ox), sy = Math.round(p.y * T - oy - (kind === 'butterfly' ? T * .6 : 0)); if (sx < -8 || sy < -8 || sx > W + 8 || sy > H + 8) continue;
+      ctx.fillStyle = p.c;
+      if (kind === 'butterfly') { const open = Math.sin(p.ph) > 0; ctx.fillRect(sx - (open ? 2 : 1) * S, sy, (open ? 2 : 1) * S, S * (open ? 2 : 1)); ctx.fillRect(sx + S, sy, (open ? 2 : 1) * S, S * (open ? 2 : 1)); ctx.fillStyle = '#3a2a1a'; ctx.fillRect(sx, sy, S, S * 2) }
+      else { const w = Math.abs(Math.sin(p.ph)) > .5 ? 2 : 1; ctx.fillRect(sx, sy, w * S, (3 - w) * S) } }
+  },
   insideFx(ctx, W, H, ox, oy) {
     const M = this.map, T = 16 * this.S; ctx.save(); ctx.globalCompositeOperation = 'lighter';
-    for (let y = 0; y < M.rows.length; y++) for (let x = 0; x < M.rows[y].length; x++) { const c = this.cell(x, y); if (c.tile !== 'fireplace') continue;
+    for (let y = 0; y < M.rows.length; y++) for (let x = 0; x < M.rows[y].length; x++) { const c = this.cell(x, y); if (c.tile !== 'fireplace' && c.tile !== 'forge') continue;
       const cx = x * T - ox + T / 2, cy = y * T - oy + T, R0 = T * (3.2 + Math.sin(this.t * 7) * .12 + Math.sin(this.t * 13.3) * .08), g = ctx.createRadialGradient(cx, cy, 0, cx, cy, R0);
       g.addColorStop(0, 'rgba(255,150,60,.30)'); g.addColorStop(.5, 'rgba(255,120,40,.10)'); g.addColorStop(1, 'rgba(255,100,30,0)'); ctx.fillStyle = g; ctx.fillRect(cx - R0, cy - R0, R0 * 2, R0 * 2) }
     ctx.restore(); const w = M.rows[0].length * T, h = M.rows.length * T, cx = w / 2 - ox, cy = h / 2 - oy, g = ctx.createRadialGradient(cx, cy, Math.min(w, h) * .35, cx, cy, Math.max(w, h) * .75);

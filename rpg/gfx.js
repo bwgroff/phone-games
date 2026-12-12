@@ -44,6 +44,7 @@ const GFX = (() => {
     water(x, r, f) { const B = '#2a62c8'; tex(x, 16, 16, B, r, 1.8, 3, .8); for (let i = 0; i < 3; i++) P(x, (r() * 12 + f * 4) % 13 | 0, r() * 15 | 0, 3, 1, R(B, 4)) },
     murk(x, r, f) { const B = '#2a7a72'; tex(x, 16, 16, B, r, 1.6, 2.8, .8); for (let i = 0; i < 3; i++) P(x, (r() * 12 + f * 3) % 13 | 0, r() * 15 | 0, 3, 1, R(B, 4)) },
     bridge(x, r) { TILE.water(x, r, 0); P(x, 0, 2, 16, 12, R('#a87040', 3)); for (let i = 0; i < 16; i += 4) { P(x, i, 2, 1, 12, R('#a87040', 1)); P(x, i + 1, 3, 2, 1, R('#a87040', 4)) } P(x, 0, 2, 16, 1, R('#a87040', 5)); P(x, 0, 13, 16, 1, R('#a87040', 0)); P(x, 0, 14, 16, 1, '#0004') },
+    planks(x, r) { const B = '#a87040'; P(x, 0, 0, 16, 16, R(B, 3)); for (let i = 0; i < 16; i += 4) { P(x, 0, i, 16, 1, R(B, 1)); P(x, 0, i + 1, 16, 1, R(B, 4)); if (r() < .5) P(x, r() * 12 | 0, i + 2, 2, 1, R(B, 2)) } for (let i = 3; i < 16; i += 8) P(x, i, 0, 1, 16, R(B, 2)) },
     vbridge(x, r) { TILE.sea(x, r, 0); P(x, 2, 0, 12, 16, R('#a87040', 3)); for (let i = 0; i < 16; i += 4) { P(x, 2, i, 12, 1, R('#a87040', 1)); P(x, 3, i + 1, 1, 2, R('#a87040', 4)) } P(x, 2, 0, 1, 16, R('#a87040', 5)); P(x, 13, 0, 1, 16, R('#a87040', 0)); P(x, 14, 0, 1, 16, '#0004') },
     cavefloor(x, r) { const B = '#5e6488'; tex(x, 16, 16, B, r, 2.2, 3.4, .9); speck(x, r, 6, [R(B, 1), R(B, 4)]) },
     ice(x, r) { const B = '#9fd0ff'; tex(x, 16, 16, B, r, 2.6, 3.8, .4); P(x, 2, 3, 6, 1, R(B, 5)); P(x, 9, 10, 5, 1, R(B, 5)) },
@@ -65,6 +66,9 @@ const GFX = (() => {
     iup_d(x, r, f, v) { const B = '#ecdcbc'; tex(x, 16, 16, B, r, 2.6, 3.6, .7); P(x, 0, 0, 16, 4, R('#8a5a2c', 2)); P(x, 0, 3, 16, 1, R('#8a5a2c', 0)); P(x, 0, 0, 16, 1, R('#8a5a2c', 4));
       if (v === 0) { P(x, 4, 6, 8, 7, R('#8a5a2c', 1)); P(x, 5, 7, 6, 5, '#7ab8ec'); P(x, 5, 10, 6, 2, '#5aa84a'); P(x, 8, 8, 2, 2, '#ffe48a') } else if (v === 1) { P(x, 1, 10, 14, 1, R('#8a5a2c', 3)); P(x, 3, 7, 3, 3, '#e8e8f0'); P(x, 4, 8, 1, 1, '#c8384a'); P(x, 9, 6, 2, 4, '#4a8a4a'); P(x, 12, 8, 2, 2, '#e8c84a') } },
     ihood(x, r) { const S = '#7e7e94'; P(x, 2, 0, 12, 16, R(S, 2)); for (let y = 0; y < 16; y += 4) for (let bx = (y % 8 ? -1 : 2); bx < 14; bx += 6) { P(x, Math.max(2, bx), y, 6, 4, R(S, 3)); P(x, Math.max(2, bx), y, 6, 1, R(S, 4)); P(x, Math.min(13, bx + 5), y, 1, 4, R(S, 1)) } P(x, 0, 0, 2, 16, '#0006'); P(x, 14, 0, 2, 16, '#0006'); P(x, 5, 8, 6, 4, R('#c8a040', 3)); P(x, 6, 9, 4, 2, R('#c8a040', 5)) },
+    crops(x, r, f, v) { const B = '#7a5230'; P(x, 0, 0, 16, 16, R(B, 2)); for (let y = 0; y < 16; y += 4) { P(x, 0, y + 2, 16, 2, R(B, 1)); P(x, 0, y, 16, 1, R(B, 3));
+        for (let X = 1 + (y / 4 % 2) * 2; X < 16; X += 4) { const g = v === 2 ? '#d8b040' : '#4aa040'; P(x, X, y - 1 < 0 ? 0 : y - 1, 2, 2, R(g, 2)); P(x, X, y - 1 < 0 ? 0 : y - 1, 1, 1, R(g, 4)); if (v === 2) P(x, X + 1, y, 1, 1, R(g, 1)) } } },
+    plaza(x, r, f, v) { const B = '#c8b898'; P(x, 0, 0, 16, 16, R(B, 1)); for (const [a, b, w, h] of [[0, 0, 7, 7], [8, 0, 8, 4], [8, 5, 8, 6], [0, 8, 7, 8], [8, 12, 8, 4]]) { P(x, a, b, w, h, R(B, 3)); P(x, a, b, w, 1, R(B, 4)); P(x, a, b + h - 1, w, 1, R(B, 2)); if (r() < .3) P(x, a + 2, b + 2, 1, 1, R(B, 2)) } },
     irug(x) { const B = '#8a2a3a'; P(x, 0, 0, 16, 16, R(B, 2)); P(x, 0, 2, 16, 12, R(B, 3)); for (let i = 1; i < 16; i += 4) { P(x, i, 4, 2, 2, R('#d8b04a', 3)); P(x, i + 2, 10, 2, 2, R('#d8b04a', 3)) } P(x, 0, 2, 16, 1, R('#d8b04a', 4)); P(x, 0, 13, 16, 1, R('#d8b04a', 2)); P(x, 6, 7, 4, 2, R('#3a6ac8', 3)) },
     void(x) { P(x, 0, 0, 16, 16, '#000') },
   };
@@ -80,6 +84,7 @@ const GFX = (() => {
     iwall_s: { top: '#2a2a36', face(x, r) { WALL.wall.face(x, r) } },
     iwin_n: { top: '#140e0a', face(x, r) { WALL.iwall_n.face(x, r); P(x, 3, 1, 10, 9, '#24180f'); P(x, 4, 2, 8, 7, '#1e3c6a'); P(x, 4, 2, 8, 2, '#2e5c9a'); for (const [a, b] of [[5, 4], [9, 3], [6, 7], [10, 7], [5, 7]]) P(x, a, b, 1, 1, '#dce6f2'); P(x, 4, 8, 8, 1, '#e8eef8'); P(x, 7, 2, 1, 7, '#24180f'); P(x, 4, 5, 8, 1, '#24180f'); P(x, 2, 10, 12, 1, '#80603c') } },
     iwin_d: { top: '#5a3a22', face(x, r) { WALL.iwall_d.face(x, r); P(x, 3, 1, 10, 9, '#6a4422'); P(x, 4, 2, 8, 7, '#7ab8ec'); P(x, 4, 2, 8, 2, '#c4e8ff'); P(x, 5, 5, 3, 1, '#ffffff'); P(x, 7, 2, 1, 7, '#6a4422'); P(x, 4, 5, 8, 1, '#6a4422'); P(x, 2, 10, 12, 1, '#c48a4a'); P(x, 3, 9, 3, 1, '#d84a6a'); P(x, 10, 9, 3, 1, '#e8c84a') } },
+    forge: { top: '#2a2030', face(x, r) { WALL.fireplace.face(x, r); P(x, 1, 4, 14, 2, R('#3a3a48', 3)); P(x, 3, 6, 10, 10, '#1a0a08'); P(x, 4, 10, 8, 6, '#ff5a1a'); P(x, 5, 11, 6, 4, '#ffb030'); P(x, 6, 12, 4, 2, '#fff0a0'); P(x, 3, 15, 10, 1, R('#3a3a48', 2)) } },
     fireplace: { top: '#2a2030', face(x, r) { const S = '#7e7e94'; P(x, 0, 0, 16, 16, R(S, 2)); for (let y = 0; y < 16; y += 4) for (let bx = (y % 8 ? -3 : 0); bx < 16; bx += 6) { P(x, bx, y, 6, 4, R(S, 3)); P(x, bx, y, 6, 1, R(S, 4)); P(x, bx + 5, y, 1, 4, R(S, 1)) }
       P(x, 3, 6, 10, 10, '#120c18'); P(x, 1, 4, 14, 2, R('#5c4028', 3)); P(x, 1, 4, 14, 1, R('#5c4028', 5)); P(x, 4, 2, 2, 2, R('#c8a040', 4)); P(x, 10, 1, 2, 3, R('#3a6ac8', 3));
       for (const [a, b, h] of [[5, 11, 5], [7, 8, 8], [9, 10, 6]]) { P(x, a, b, 2, h, '#ff6a2a'); P(x, a, b + 2, 2, h - 3, '#ffc840') } P(x, 4, 14, 8, 2, R('#5c4028', 2)); P(x, 6, 13, 4, 1, '#ffe890') } },
@@ -125,6 +130,9 @@ const GFX = (() => {
     counter(x) { const B = '#8a5a2a'; P(x, 0, 6, 16, 12, R(B, 2)); P(x, 0, 6, 16, 3, R(B, 4)); P(x, 0, 17, 16, 1, '#0004') },
     table(x) { const B = '#8a5a2a'; P(x, 3, 15, 2, 6, R(B, 1)); P(x, 11, 15, 2, 6, R(B, 1)); P(x, 1, 9, 14, 7, R(B, 2)); P(x, 1, 9, 14, 5, R(B, 3)); P(x, 1, 9, 14, 1, R(B, 5)); P(x, 5, 10, 3, 2, '#f4f0e8'); P(x, 10, 10, 2, 3, R('#c8384a', 3)); P(x, 6, 7, 1, 3, '#ffe48a'); P(x, 1, 21, 14, 1, '#0004') },
     bed(x) { const W = '#7a4a22', Q = '#3a6ac8'; P(x, 1, 2, 14, 20, R(W, 1)); P(x, 1, 2, 14, 3, R(W, 3)); P(x, 1, 2, 14, 1, R(W, 5)); P(x, 2, 5, 12, 5, '#f4f0e8'); P(x, 3, 6, 10, 3, '#ffffff'); P(x, 2, 10, 12, 10, R(Q, 3)); P(x, 2, 10, 12, 2, R(Q, 5)); for (let i = 3; i < 14; i += 3) P(x, i, 13, 1, 6, R(Q, 2)); P(x, 2, 19, 12, 1, R(Q, 1)); P(x, 1, 22, 14, 1, '#0004') },
+    anvil(x) { const M = '#6a6f80'; P(x, 6, 16, 4, 5, R('#5c4028', 2)); P(x, 4, 20, 8, 2, R('#5c4028', 1)); P(x, 2, 12, 12, 4, R(M, 2)); P(x, 2, 12, 12, 1, R(M, 4)); P(x, 0, 12, 3, 2, R(M, 3)); P(x, 11, 14, 4, 1, R(M, 1)); P(x, 1, 22, 14, 1, '#0004') },
+    rack(x) { const W = '#6a4422'; P(x, 1, 6, 14, 2, R(W, 3)); P(x, 1, 18, 14, 3, R(W, 2)); P(x, 1, 6, 1, 15, R(W, 1)); P(x, 14, 6, 1, 15, R(W, 1));
+      for (const [X, c] of [[3, '#c8d0e0'], [6, '#a8b0c0'], [9, '#d8c070'], [12, '#c8d0e0']]) { P(x, X, 2, 1, 16, R(c, 3)); P(x, X, 2, 1, 1, R(c, 5)); P(x, X - 1, 13, 3, 1, R('#6a4422', 3)) } P(x, 1, 22, 14, 1, '#0004') },
     plant(x) { const L = '#3a8a3a'; P(x, 4, 15, 8, 7, R('#b0603a', 2)); P(x, 4, 15, 8, 2, R('#b0603a', 4)); ell(x, 8, 10, 6, 5, R(L, 1)); ell(x, 7, 9, 5, 4, R(L, 3)); ell(x, 6, 7, 2, 2, R(L, 4)); P(x, 4, 22, 8, 1, '#0004') },
     fence(x) { const B = '#a8743f'; P(x, 0, 10, 16, 2, R(B, 3)); P(x, 0, 14, 16, 2, R(B, 2)); for (const X of [2, 12]) { P(x, X, 7, 2, 11, R(B, 2)); P(x, X, 7, 1, 11, R(B, 4)) } },
     sign(x) { P(x, 7, 12, 2, 8, R('#6a4422', 2)); P(x, 2, 5, 12, 7, R('#a8743f', 3)); P(x, 2, 5, 12, 1, R('#a8743f', 5)); P(x, 4, 8, 8, 1, R('#a8743f', 0)) },
@@ -217,13 +225,35 @@ const GFX = (() => {
     x.fillStyle = '#3a200e'; x.font = 'bold 6px monospace'; x.textBaseline = 'top'; x.fillText('FROST', 23, 18);
     x.fillStyle = '#ffd040'; x.fillRect(4, 20, 2, 3); x.fillRect(58, 20, 2, 3); outline(c, '#120c18'); return c }
   let _boiler, _mouth, _tower, _gate;
-  function special(name) { if (name === 'watertower') return _tower || (_tower = waterTower()); if (name === 'gate') return _gate || (_gate = gate()); if (name === 'boiler') return _boiler || (_boiler = boiler()); if (name === 'minemouth') return _mouth || (_mouth = mineMouth()); return null }
+  function windmill() { const [c, x] = canvas(32, 60), st = '#c8b898';
+    poly(x, [[9, 22], [23, 22], [27, 60], [5, 60]], R(st, 3)); poly(x, [[16, 22], [23, 22], [27, 60], [17, 60]], R(st, 2)); poly(x, [[9, 22], [12, 22], [9, 60], [5, 60]], R(st, 4));
+    for (let y = 28; y < 60; y += 5) { x.fillStyle = R(st, 1); x.fillRect(6 + (60 - y) * 4 / 38 | 0, y, 20 - ((60 - y) * 8 / 38 | 0), 1) }
+    x.fillStyle = R('#5c4028', 1); x.fillRect(13, 49, 6, 11); x.fillStyle = R('#5c4028', 3); x.fillRect(14, 50, 4, 10); x.fillStyle = '#ffd040'; x.fillRect(17, 55, 1, 1);
+    x.fillStyle = '#2c2214'; x.fillRect(14, 34, 4, 5); x.fillStyle = '#e8c070'; x.fillRect(15, 35, 2, 3);
+    poly(x, [[16, 10], [27, 24], [5, 24]], R('#8a3a2a', 3)); poly(x, [[16, 10], [27, 24], [16, 24]], R('#8a3a2a', 2)); x.fillStyle = R('#8a3a2a', 1); x.fillRect(5, 23, 22, 2);
+    outline(c, '#1a1424'); return c }
+  let _mill = null; const _sails = [];
+  function windmillSails(f) { if (_sails[f]) return _sails[f]; const N = 44, [c, x] = canvas(N, N), a0 = f * Math.PI / 2 / 8, d = x.createImageData(N, N), h = N / 2;
+    for (let py = 0; py < N; py++) for (let px = 0; px < N; px++) { const dx = px - h + .5, dy = py - h + .5, r = Math.hypot(dx, dy); if (r > h - 1 || r < 2) continue;
+      let ang = Math.atan2(dy, dx) - a0; ang = ((ang % (Math.PI / 2)) + Math.PI / 2) % (Math.PI / 2); const off = r * Math.sin(ang), along = r * Math.cos(ang); let col = null;
+      if (Math.abs(off) < 1) col = [92, 64, 40]; else if (off > 1 && off < 7 && r > 6) { const lat = ((r | 0) % 4 === 0) || off > 6; col = lat ? [120, 84, 52] : (off < 3 ? [236, 226, 204] : [208, 196, 170]) }
+      if (col) { const i = (py * N + px) * 4; d.data[i] = col[0]; d.data[i + 1] = col[1]; d.data[i + 2] = col[2]; d.data[i + 3] = 255 } }
+    x.putImageData(d, 0, 0); x.fillStyle = '#3a2814'; x.fillRect(h - 2, h - 2, 4, 4); x.fillStyle = '#a07a40'; x.fillRect(h - 1, h - 1, 2, 2); outline(c, '#1a1424'); return _sails[f] = c }
+  const _fount = [];
+  function fountain(f) { if (_fount[f]) return _fount[f]; const [c, x] = canvas(32, 34), S = '#a8a8b8';
+    ell(x, 16, 24, 15, 8, R(S, 1)); ell(x, 16, 23, 15, 8, R(S, 3)); ell(x, 16, 23, 13, 6, R(S, 4)); ell(x, 16, 23, 11, 5, '#3a7ad0'); ell(x, 16, 22, 10, 4, '#5aa0f0');
+    x.fillStyle = R(S, 2); x.fillRect(1, 24, 30, 4); x.fillStyle = R(S, 3); x.fillRect(1, 24, 30, 1); x.fillStyle = R(S, 1); x.fillRect(1, 28, 30, 1);
+    x.fillStyle = R(S, 2); x.fillRect(14, 10, 4, 13); x.fillStyle = R(S, 4); x.fillRect(14, 10, 1, 13); ell(x, 16, 11, 6, 2, R(S, 3)); ell(x, 16, 10, 5, 1, '#5aa0f0');
+    const W = ['#dff2ff', '#9ad0ff']; for (let i = 0; i < 6; i++) { const ox = [-5, -3, -1, 1, 3, 5][i], ph = (i + f) % 2; x.fillStyle = W[ph]; x.fillRect(16 + ox, 5 + Math.abs(ox) + ph, 1, 2); x.fillRect(16 + ox * 1.6 | 0, 13 + Math.abs(ox) + ph, 1, 2) }
+    x.fillStyle = '#ffffff'; x.fillRect(15, 3 + f, 2, 3); for (let i = 0; i < 5; i++) { x.fillStyle = '#c8e8ff'; x.fillRect(7 + i * 4 + f, 21 + (i + f) % 2, 2, 1) }
+    outline(c, '#1a1424'); return _fount[f] = c }
+  function special(name, f) { if (name === 'windmill') return _mill || (_mill = windmill()); if (name === 'fountain') return fountain(f || 0); if (name === 'watertower') return _tower || (_tower = waterTower()); if (name === 'gate') return _gate || (_gate = gate()); if (name === 'boiler') return _boiler || (_boiler = boiler()); if (name === 'minemouth') return _mouth || (_mouth = mineMouth()); return null }
   function house(w, h, roof, kind, doorCol) { if (roof === 'night') { const k = ['N', w, h, kind, doorCol].join(); return bldCache[k] || (bldCache[k] = nightHouse(w, h, kind, doorCol)) } const k = [w, h, roof, kind, doorCol].join(); return bldCache[k] || (bldCache[k] = handHouse(w, h, roof, kind, doorCol)) }
   /* which tile names get which prop, and what ground they stand on */
   const PROPOF = { forest: ['forest', 'darkgrass'], pine: ['pine', 'snow'], mountain: ['mountain', 'grass'], snowmtn: ['snowmtn', 'snow'], hills: ['hill', 'grass'], rocks: ['rocks', 'sand'], barricade: ['barricade', 'road'],
     town: ['town', 'grass'], cave: ['cave', 'snow'], monastery: ['monastery', 'grass'], ruins: ['ruins', 'sand'], tower: ['tower', 'grass'], crystal: ['crystal', 'cavefloor'], pillar: ['pillar', 'stone'],
     statue: ['statue', 'stone'], shelf: ['shelf', 'wood'], machine: ['machine', 'metal'], altar: ['altar', 'stone'], well: ['well', 'grass'], counter: ['counter', 'wood'], table: ['table', 'wood'], bed: ['bed', 'wood'],
-    fence: ['fence', 'grass'], sign: ['sign', 'grass'], stall: ['stall', 'cobble'], boiler: ['boiler', 'ncobble'], minemouth: ['minemouth', 'ncobble'], coal: ['coal', 'ncobble'], snowbarrel: ['snowbarrel', 'ncobble'], nlamp: ['lamp', 'ncobble'], ncrate: ['ncrate', 'ncobble'], nfence: ['fence', 'ncobble'], ibed_n: ['bed', 'ifloor_n'], ibed_d: ['bed', 'ifloor_d'], itable_n: ['table', 'ifloor_n'], itable_d: ['table', 'ifloor_d'], ishelf_n: ['shelf', 'ifloor_n'], ishelf_d: ['shelf', 'ifloor_d'], icounter_n: ['counter', 'ifloor_n'], icounter_d: ['counter', 'ifloor_d'], ibarrel_n: ['barrel', 'ifloor_n'], ibarrel_d: ['barrel', 'ifloor_d'], icrate_n: ['crate', 'ifloor_n'], icrate_d: ['crate', 'ifloor_d'], iplant_n: ['plant', 'ifloor_n'], iplant_d: ['plant', 'ifloor_d'], ibed_s: ['bed', 'stone'], itable_s: ['table', 'stone'], ishelf_s: ['shelf', 'stone'], icounter_s: ['counter', 'stone'], ibarrel_s: ['barrel', 'stone'], icrate_s: ['crate', 'stone'], iplant_s: ['plant', 'stone'], cart: ['cart', 'nrail'], pipe: ['pipe', 'ncobble'], watertower: ['watertower', 'ncobble'], gate: ['gate', 'ncobble'], barrel: ['barrel', 'cobble'], crate: ['crate', 'cobble'], lamp: ['lamp', 'cobble'], bush: ['bush', 'grass'], towntree: ['tree', 'grass'], door: ['door', 'dirt'], lever: ['leverup', 'ruinfloor'], leverdown: ['leverdn', 'ruinfloor'] };
+    fence: ['fence', 'grass'], sign: ['sign', 'grass'], stall: ['stall', 'cobble'], boiler: ['boiler', 'ncobble'], minemouth: ['minemouth', 'ncobble'], coal: ['coal', 'ncobble'], snowbarrel: ['snowbarrel', 'ncobble'], nlamp: ['lamp', 'ncobble'], windmill: ['windmill', 'grass'], fountain: ['fountain', 'plaza'], fbed: ['flowerbed', 'grass'], post: ['sign', 'grass'], ianvil_s: ['anvil', 'stone'], irack_s: ['rack', 'stone'], ianvil_d: ['anvil', 'ifloor_d'], irack_d: ['rack', 'ifloor_d'], pstall: ['stall', 'plaza'], pcounter: ['counter', 'plaza'], pbarrel: ['barrel', 'plaza'], pcrate: ['crate', 'plaza'], plamp: ['lamp', 'plaza'], ncrate: ['ncrate', 'ncobble'], nfence: ['fence', 'ncobble'], ibed_n: ['bed', 'ifloor_n'], ibed_d: ['bed', 'ifloor_d'], itable_n: ['table', 'ifloor_n'], itable_d: ['table', 'ifloor_d'], ishelf_n: ['shelf', 'ifloor_n'], ishelf_d: ['shelf', 'ifloor_d'], icounter_n: ['counter', 'ifloor_n'], icounter_d: ['counter', 'ifloor_d'], ibarrel_n: ['barrel', 'ifloor_n'], ibarrel_d: ['barrel', 'ifloor_d'], icrate_n: ['crate', 'ifloor_n'], icrate_d: ['crate', 'ifloor_d'], iplant_n: ['plant', 'ifloor_n'], iplant_d: ['plant', 'ifloor_d'], ibed_s: ['bed', 'stone'], itable_s: ['table', 'stone'], ishelf_s: ['shelf', 'stone'], icounter_s: ['counter', 'stone'], ibarrel_s: ['barrel', 'stone'], icrate_s: ['crate', 'stone'], iplant_s: ['plant', 'stone'], cart: ['cart', 'nrail'], pipe: ['pipe', 'ncobble'], watertower: ['watertower', 'ncobble'], gate: ['gate', 'ncobble'], barrel: ['barrel', 'cobble'], crate: ['crate', 'cobble'], lamp: ['lamp', 'cobble'], bush: ['bush', 'grass'], towntree: ['tree', 'grass'], door: ['door', 'dirt'], lever: ['leverup', 'ruinfloor'], leverdown: ['leverdn', 'ruinfloor'] };
   const tileCache = {};
   function tile(name, variant, frame) {
     if (PROPOF[name]) name = PROPOF[name][1];
@@ -234,8 +264,8 @@ const GFX = (() => {
   }
   function prop(name, variant, frame) {
     const p = PROPOF[name]; if (!p) return null; const k = 'P' + name + variant + '|' + (frame || 0); if (tileCache[k]) return tileCache[k];
-    if (['boiler', 'minemouth', 'watertower', 'gate'].includes(name)) return tileCache[k] = special(name);
-    const hand = { towntree: 'tree', bush: 'bush', barrel: 'barrel', crate: 'crate', lamp: 'lamp', stall: 'stall', counter: 'counter', well: 'well', fence: 'fence', coal: 'ncoal', snowbarrel: 'nbarrel', nlamp: 'lamp', ncrate: 'ncrate', cart: 'cart', pipe: 'pipe', nfence: 'fence', icounter_n: 'counter', icounter_d: 'counter', icounter_s: 'counter', ibarrel_n: 'barrel', ibarrel_d: 'barrel', ibarrel_s: 'barrel', icrate_n: 'crate', icrate_d: 'crate', icrate_s: 'crate' }[name];
+    if (MULTI.has(name)) return tileCache[k] = special(name, frame);
+    const hand = { towntree: 'tree', bush: 'bush', barrel: 'barrel', crate: 'crate', lamp: 'lamp', stall: 'stall', counter: 'counter', well: 'well', fence: 'fence', coal: 'ncoal', snowbarrel: 'nbarrel', nlamp: 'lamp', ncrate: 'ncrate', cart: 'cart', pipe: 'pipe', nfence: 'fence', fbed: 'flowerbed', pstall: 'stall', pcounter: 'counter', pbarrel: 'barrel', pcrate: 'crate', plamp: 'lamp', icounter_n: 'counter', icounter_d: 'counter', icounter_s: 'counter', ibarrel_n: 'barrel', ibarrel_d: 'barrel', ibarrel_s: 'barrel', icrate_n: 'crate', icrate_d: 'crate', icrate_s: 'crate' }[name];
     if (hand && PIX.has(hand)) return tileCache[k] = PIX.get(hand);
     if (name === 'mountain' || name === 'snowmtn') return tileCache[k] = PIX.get(variant % 3 === 1 ? 'mountain2' : 'mountain', name === 'snowmtn' ? 'snow' : null);
     if (name === 'forest') { const [c, x] = canvas(24, 24), st = PIX.get('smalltree'), r = rng(variant * 11 + 3); x.drawImage(st, 1 + (r() * 2 | 0), 2); x.drawImage(st, 11 + (r() * 2 | 0), 1 + (r() * 2 | 0)); x.drawImage(st, 6 + (r() * 3 | 0), 10); return tileCache[k] = c }
@@ -244,7 +274,8 @@ const GFX = (() => {
     if (!['hill'].includes(p[0])) outline(c, '#1a1424');
     return tileCache[k] = c;
   }
-  const ANIM = new Set(['sea', 'water', 'murk', 'save', 'machine']);
+  const ANIM = new Set(['sea', 'water', 'murk', 'save', 'machine', 'fountain']);
+  const MULTI = new Set(['boiler', 'minemouth', 'watertower', 'gate', 'windmill', 'fountain']);
   const isWall = n => !!WALL[n];
 
   /* ---------------- people & monsters (delegated) ---------------- */
@@ -308,5 +339,5 @@ const GFX = (() => {
     return bcache[k] = c;
   }
   function portrait(spec, size) { const [c, x] = canvas(size || 20, size || 30); x.drawImage(person(spec, 0, 0), 2, 2); return c }
-  return { HORIZON: .4, T, tile, prop, house, wallTile, isWall, ANIM, person, battler, monster, backdrop, portrait, canvas, rng, shade, hex, PROPOF };
+  return { MULTI, windmillSails, HORIZON: .4, T, tile, prop, house, wallTile, isWall, ANIM, person, battler, monster, backdrop, portrait, canvas, rng, shade, hex, PROPOF };
 })();

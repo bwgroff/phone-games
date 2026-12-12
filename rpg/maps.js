@@ -2,14 +2,14 @@
    Event steps are plain arrays run by Field.run(): ['say', who, text], ['battle', formation, opts], ... */
 const L = (tile, walk, extra) => Object.assign({ tile, walk: !!walk }, extra || {});
 const ILEG = st => ({ U: L(st === 's' ? 'iwall_s' : 'iup_' + st), H: L(st === 's' ? 'iwall_s' : 'ihood'), '#': L('iwall_' + st), w: L(st === 's' ? 'iwall_s' : 'iwin_' + st), h: L(st === 's' ? 'iwall_s' : 'fireplace'), ',': L(st === 's' ? 'stone' : 'ifloor_' + st, 1), r: L(st === 's' ? 'carpet' : 'irug', 1), C: L(st === 's' ? 'stone' : 'ifloor_' + st, 1),
-  B: L('ibed_' + st), t: L('itable_' + st), S: L('ishelf_' + st), k: L('icounter_' + st), b: L('ibarrel_' + st), x: L('icrate_' + st), o: L('iplant_' + st), P: L('save', 1, { save: 1 }), '+': L(st === 's' ? 'stone' : 'ifloor_' + st, 1, { exit: 1 }) });
+  B: L('ibed_' + st), t: L('itable_' + st), S: L('ishelf_' + st), k: L('icounter_' + st), b: L('ibarrel_' + st), x: L('icrate_' + st), o: L('iplant_' + st), P: L('save', 1, { save: 1 }), F: L('forge'), A: L('ianvil_d'), R: L('irack_d'), '+': L(st === 's' ? 'stone' : 'ifloor_' + st, 1, { exit: 1 }) });
 const LEG = {
   world: { '.': L('grass', 1, { enc: 1 }), ',': L('plains', 1, { enc: 1 }), T: L('forest', 1, { enc: 1 }), '^': L('mountain'), A: L('snowmtn'), '~': L('sea'), '*': L('snow', 1, { enc: 1 }), Y: L('pine', 1, { enc: 1 }),
-    '-': L('road', 1, { enc: .5 }), s: L('sand', 1, { enc: 1 }), '|': L('vbridge', 1), '=': L('bridge', 1), h: L('hills', 1, { enc: 1 }),
+    '-': L('road', 1, { enc: .5 }), s: L('sand', 1, { enc: 1 }), '|': L('planks', 1), '=': L('bridge', 1), h: L('hills', 1, { enc: 1 }),
     X: L('rocks', 0, { flag: 'rocks_cleared', alt: 'sand' }), B: L('barricade', 0, { flag: 'barricade_open', alt: 'road' }),
     F: L('cave', 1, { enter: 'frost' }), W: L('town', 1, { enter: 'town' }), M: L('monastery', 1, { enter: 'monastery' }), R: L('ruins', 1, { enter: 'ruins' }), I: L('tower', 1, { enter: 'spire' }) },
   mine: { '#': L('cavewall'), '.': L('cavefloor', 1, { enc: 1 }), '+': L('exit', 1, { exit: 1 }), P: L('save', 1, { save: 1 }), C: L('cavefloor', 1), c: L('crystal'), R: L('crystal') },
-  town: { H: L('hedge'), C: L('cliff'), '=': L('stairs', 1), t: L('towntree'), b: L('barrel'), x: L('crate'), l: L('lamp'), o: L('bush'), g: L('grass', 1), d: L('cobble', 1), W: L('woodwall'), D: L('door', 0, { door: 1 }), S: L('stall'), k: L('counter'), f: L('fence'), '"': L('flowers', 1), u: L('well'), P: L('save', 1, { save: 1 }), '+': L('cobble', 1, { exit: 1 }) },
+  town: { H: L('hedge'), C: L('cliff'), '=': L('stairs', 1), t: L('towntree'), b: L('barrel'), x: L('crate'), l: L('lamp'), o: L('bush'), g: L('grass', 1), d: L('cobble', 1), W: L('woodwall'), D: L('door', 0, { door: 1 }), S: L('stall'), k: L('counter'), f: L('fence'), '"': L('flowers', 1), u: L('well'), P: L('save', 1, { save: 1 }), '+': L('cobble', 1, { exit: 1 }), '~': L('water'), '|': L('planks', 1), M: L('windmill'), Q: L('fountain'), ':': L('crops'), e: L('fbed'), y: L('post'), _: L('plaza', 1), s: L('pstall'), n: L('pcounter'), i: L('plamp'), j: L('pbarrel') },
   monastery: { '#': L('wall'), '.': L('stone', 1), ',': L('carpet', 1), a: L('altar'), o: L('pillar'), g: L('grass', 1), '"': L('flowers', 1), s: L('statue'), P: L('save', 1, { save: 1 }), k: L('counter'), S: L('shelf'), '+': L('stone', 1, { exit: 1 }) },
   frost: { '#': L('ncliff'), D: L('ndoor', 0, { door: 1 }), F: L('nface'), r: L('nrail', 1), s: L('nstair', 1), k: L('cart'), T: L('watertower'), p: L('pipe'), f: L('nfence'), G: L('gate'), q: L('ncobble'), m: L('minemouth', 1, { enter: 'mine' }), '.': L('ncobble', 1), '=': L('ngrate', 1), '*': L('nsnow', 1), W: L('nwall'), b: L('snowbarrel'), c: L('coal'), B: L('boiler'), l: L('nlamp'), x: L('ncrate'), P: L('save', 1, { save: 1 }), '+': L('ncobble', 1, { exit: 1 }) },
   ruins: { '#': L('ruinwall'), '.': L('ruinfloor', 1, { enc: 1 }), w: L('water'), v: L('murk', 0, { flag: 'ruins_lever', alt: 'ruinfloor' }), L: L('lever', 0, { flagTile: 'ruins_lever', alt: 'leverdown' }), '(': L('ruinfloor', 1, { enc: 1 }), C: L('ruinfloor', 1), P: L('save', 1, { save: 1 }), '+': L('ruinfloor', 1, { exit: 1 }) },
@@ -19,7 +19,7 @@ const LEG = {
 const MAPS = {
   world: { name: 'The Shardlands', music: 'world', canSave: true,
     zones: [[1, 1, 13, 9, 'snow'], [24, 4, 33, 11, 'hills'], [1, 20, 12, 26, 'west'], [14, 17, 31, 25, 'lake']], zone: 'plains', rate: [12, 22],
-    doors: { frost: [12, 21, 1], mine: [8, 2, 0], town: [11, 16, 1], monastery: [9, 14, 1], ruins: [11, 26, 1], spire: [10, 28, 1] } },
+    doors: { frost: [12, 21, 1], mine: [8, 2, 0], town: [14, 22, 1], monastery: [9, 14, 1], ruins: [11, 26, 1], spire: [10, 28, 1] } },
   mine: { name: 'Frosthollow Mines', music: 'dungeon', zone: 'mine', rate: [11, 20], back: 'cave', exitTo: ['frost', 13, 2, 0],
     chests: { '3,15': { item: 'potion', n: 3 }, '8,9': { item: 'icegem', n: 2 }, '18,4': { item: 'ether', n: 1, gold: 120 } },
     npcs: [{ id: 'kaelnpc', x: 13, y: 18, spr: 'kael', dir: 3, if: 'kael_npc' }],
@@ -37,17 +37,19 @@ const MAPS = {
       { id: 'kidf', x: 6, y: 19, spr: { hair: '#e8c84a', cloth: '#8a3a3a', pants: '#3a3048' }, dir: 1, talk: [['say', 'Kid', 'Are you the girl from the mine? The soldiers are looking for a girl from the mine.'], ['say', 'Kid', '...I didn\'t see anything.']] },
       { id: 'hoodf', x: 24, y: 15, spr: { hood: '#5a6a84', cloth: '#3a4a62', pants: '#2a3044', boot: '#1e1e2a' }, dir: 2, talk: [['say', 'Off-duty Guard', 'Between you and me, half of us signed up for the warm coats.']] },
     ] },
-  town: { name: 'Thornwick', music: 'town', canSave: true, exitTo: ['world', 13, 13, 0], onEnter: 'thornwick', houses: { '2,1': { kind: 'inn', roof: 'red' }, '15,10': { kind: 'elder', roof: 'blue' } },
+  town: { name: 'Thornwick', music: 'town', canSave: true, exitTo: ['world', 13, 13, 0], onEnter: 'thornwick', warm: 1, ambient: 'butterfly', houses: { '2,2': { kind: 'inn', roof: 'red' }, '2,8': { kind: 'house', roof: 'green' }, '20,8': { kind: 'gear', roof: 'slate' }, '2,16': { kind: 'house', roof: 'red' }, '19,16': { kind: 'elder', roof: 'blue' } },
     npcs: [
       { id: 'inn', x: 5, y: 6, spr: { hair: '#8a5a2a', cloth: '#a8743f', pants: '#5a3a1c' }, dir: 0, talk: [['say', 'Innkeeper', 'A warm bed and a hot stew. 30 crowns for the lot of you?'], ['inn', 30]] },
-      { id: 'items', x: 16, y: 2, spr: { hair: '#c8c8c8', cloth: '#3a8a6a', beard: '#c8c8c8' }, dir: 0, talk: [['say', 'Grocer', 'Potions, feathers, gems that go bang. Take a look.'], ['shop', 'thornItems']] },
+      { id: 'items', x: 11, y: 2, spr: { hair: '#c8c8c8', cloth: '#3a8a6a', beard: '#c8c8c8' }, dir: 0, talk: [['say', 'Grocer', 'Potions, feathers, gems that go bang. Take a look.'], ['shop', 'thornItems']] },
       { id: 'gear', x: 20, y: 2, spr: { hair: '#2a1a10', cloth: '#6a6f7a', helm: '#8a8f9a' }, dir: 0, talk: [['say', 'Smith', 'Each blade here fights a different way. Pick the one that fits your hand, not the biggest number.'], ['shop', 'thornGear']] },
-      { id: 'quarter', x: 9, y: 3, spr: { hair: '#c84a2a', cloth: '#2a5a3a', cape: '#1a3a2a' }, dir: 0, if: 'ruins_boss', talk: [['say', 'Rebel Quartermaster', 'The Empire\'s on the run to Ironspire. We brought the good stuff. Arm up.'], ['shop', 'camp']] },
+      { id: 'quarter', x: 12, y: 5, spr: { hair: '#c84a2a', cloth: '#2a5a3a', cape: '#1a3a2a' }, dir: 0, if: 'ruins_boss', talk: [['say', 'Rebel Quartermaster', 'The Empire\'s on the run to Ironspire. We brought the good stuff. Arm up.'], ['shop', 'camp']] },
+      { id: 'fruit', x: 18, y: 2, spr: { hair: '#c8742a', cloth: '#c84a6a', pants: '#5a3a1c' }, dir: 0, talk: [['say', 'Fruit Seller', 'Sunplums from the lake orchards! Last crop before the Empire\'s tithe-men come.'], ['say', 'Fruit Seller', 'Eat one before a fight. Or don\'t. They\'re just plums.']] },
+      { id: 'fisher', x: 6, y: 15, spr: { hair: '#5a4a3a', cloth: '#4a6a8a', pants: '#3a3048', band: 1, accent: '#c8a040' }, dir: 1, talk: [['say', 'Fisherman', 'River\'s running warm this year. Fish keep swimming upstream, away from the lake.'], ['say', 'Fisherman', 'Fish know things.']] },
       { id: 'elder', x: 18, y: 14, spr: { hair: '#e8e8e8', cloth: '#6a3a8a', robe: 1, beard: '#e8e8e8' }, dir: 0, talk: 'elder' },
-      { id: 'kid', x: 9, y: 11, spr: { hair: '#e8c84a', cloth: '#c84a4a' }, dir: 2, talk: [['say', 'Kid', 'Mom says the shards are angels. Then why do the Imperial machines scream when they burn them?']] },
-      { id: 'miner', x: 13, y: 4, spr: { hair: '#5a3a2a', cloth: '#7a6a4a', beard: '#5a3a2a' }, dir: 0, talk: [['say', 'Old Miner', 'Burned things shatter if you freeze \'em quick, and frozen things shatter if you burn \'em. Learned that in the mines.'], ['say', 'Old Miner', 'Wet things and lightning? Stuns \'em cold. Wind spreads whatever\'s on \'em.']] },
-      { id: 'bard', x: 14, y: 12, spr: { hair: '#8a2a5a', cloth: '#4a3a8a', cape: '#2a1a5a' }, dir: 2, talk: [['say', 'Bard', 'You hear them too, don\'t you? The shards hum in intervals. Fifths for fire, thirds for frost...'], ['say', 'Bard', 'Sing on the beat and the world listens. Sing off it and... well. It\'s still singing.']] },
-      { id: 'vet', x: 3, y: 9, spr: { hair: '#5a5a5a', cloth: '#4a5a6a', helm: '#5a5f6a' }, dir: 3, talk: [['say', 'Veteran', 'Watch the timeline up top in a fight. When a brute starts winding up, hit it with a stun or brace for it.'], ['say', 'Veteran', 'Ward halves the hurt. A Surge or a Stunning Palm breaks the windup entirely.']] },
+      { id: 'kid', x: 12, y: 18, spr: { hair: '#e8c84a', cloth: '#c84a4a' }, dir: 2, talk: [['say', 'Kid', 'Mom says the shards are angels. Then why do the Imperial machines scream when they burn them?']] },
+      { id: 'miner', x: 17, y: 9, spr: { hair: '#5a3a2a', cloth: '#7a6a4a', beard: '#5a3a2a' }, dir: 0, talk: [['say', 'Old Miner', 'Burned things shatter if you freeze \'em quick, and frozen things shatter if you burn \'em. Learned that in the mines.'], ['say', 'Old Miner', 'Wet things and lightning? Stuns \'em cold. Wind spreads whatever\'s on \'em.']] },
+      { id: 'bard', x: 16, y: 5, spr: { hair: '#8a2a5a', cloth: '#4a3a8a', cape: '#2a1a5a' }, dir: 2, talk: [['say', 'Bard', 'You hear them too, don\'t you? The shards hum in intervals. Fifths for fire, thirds for frost...'], ['say', 'Bard', 'Sing on the beat and the world listens. Sing off it and... well. It\'s still singing.']] },
+      { id: 'vet', x: 9, y: 10, spr: { hair: '#5a5a5a', cloth: '#4a5a6a', helm: '#5a5f6a' }, dir: 3, talk: [['say', 'Veteran', 'Watch the timeline up top in a fight. When a brute starts winding up, hit it with a stun or brace for it.'], ['say', 'Veteran', 'Ward halves the hurt. A Surge or a Stunning Palm breaks the windup entirely.']] },
     ] },
   monastery: { name: 'Monastery of Dawn', music: 'town', canSave: true, exitTo: ['world', 29, 7, 0], onEnter: 'raid',
     npcs: [
@@ -80,18 +82,27 @@ Object.assign(MAPS, {
     { id: 'fmom', x: 5, y: 3, spr: { hair: '#8a3a2a', cloth: '#4a5a3a', pants: '#3a3048' }, dir: 0, talk: [['say', 'Mother', 'My husband\'s on the night seam. They doubled shifts the day the frozen thing was found.'], ['say', 'Mother', 'If you\'re going down there... bring him home, would you?']] }],
     { '1,4': { item: 'potion', n: 3 } }),
   frost_shack: INSIDE('frost', 'n', 'Tool Shack', [21, 19], [], { '1,3': { item: 'remedy', n: 2, gold: 60 } }),
-  town_inn: INSIDE('town', 'd', 'The Thorn & Kettle', [5, 4], [
+  town_inn: INSIDE('town', 'd', 'The Thorn & Kettle', [5, 5], [
     { id: 'inn', x: 2, y: 3, spr: { hair: '#8a5a2a', cloth: '#a8743f', pants: '#5a3a1c' }, dir: 0, talk: [['say', 'Innkeeper', 'A warm bed and a hot stew. 30 crowns for the lot of you?'], ['inn', 30]] },
     { id: 'tguest', x: 9, y: 6, spr: { hair: '#2a3a6a', cloth: '#8a6a3a', cape: '#5a3a1a' }, dir: 2, talk: [['say', 'Traveler', 'I came up from the lake road. Something big lives in those ruins now. The water\'s gone green.']] }]),
-  town_elder: INSIDE('town', 'd', 'Elder Wynn\'s House', [18, 13], [
+  town_smithy: INSIDE('town', 'd', 'Brannoc\'s Forge', [22, 11], [
+    { id: 'gear', x: 2, y: 3, spr: { hair: '#2a1a10', cloth: '#6a6f7a', helm: '#8a8f9a' }, dir: 0, talk: [['say', 'Smith', 'Each blade here fights a different way. Pick the one that fits your hand, not the biggest number.'], ['shop', 'thornGear']] }],
+    {}, { legx: { ',': L('stone', 1), C: L('stone', 1), '+': L('stone', 1, { exit: 1 }) } }),
+  town_cotA: INSIDE('town', 'd', 'Weaver\'s Cottage', [4, 11], [
+    { id: 'weaver', x: 4, y: 4, spr: { hair: '#a8a8a8', cloth: '#5a7a4a', robe: 1 }, dir: 0, talk: [['say', 'Weaver', 'My daughter left for the Monastery to learn the old songs. The Empire burned the songbooks first.'], ['say', 'Weaver', 'The songs, though, they can\'t burn. Here, take this for the road.']] }],
+    { '7,2': { item: 'feather', n: 1 } }),
+  town_cotB: INSIDE('town', 'd', 'The Millers\' Home', [4, 19], [
+    { id: 'miller', x: 5, y: 4, spr: { hair: '#c8a040', cloth: '#a87a4a', pants: '#5a3a1c', beard: '#c8a040' }, dir: 0, talk: [['say', 'Miller', 'Mill turns, river runs, bread rises. Empire or no Empire, folk need bread.'], ['say', 'Miller', 'My boy says the windmill hums at night now. Same note as the shards.']] }],
+    { '1,4': { item: 'potion', n: 2, gold: 80 } }),
+  town_elder: INSIDE('town', 'd', 'Elder Wynn\'s House', [22, 19], [
     { id: 'elder', x: 4, y: 3, spr: { hair: '#e8e8e8', cloth: '#6a3a8a', robe: 1, beard: '#e8e8e8' }, dir: 0, talk: 'elder' }],
     { '7,2': { item: 'hipotion', n: 2 } }),
 });
 MAPS.frost.links = { '6,6': ['frost_inn', 6, 7, 1], '21,6': ['frost_shop', 5, 6, 1], '4,14': ['frost_house1', 4, 5, 1], '21,14': ['frost_house2', 4, 5, 1], '21,19': ['frost_shack', 3, 4, 1] };
-MAPS.town.links = { '5,4': ['town_inn', 6, 7, 1], '18,13': ['town_elder', 4, 5, 1] };
+MAPS.town.links = { '5,5': ['town_inn', 6, 7, 1], '4,11': ['town_cotA', 4, 5, 1], '22,11': ['town_smithy', 5, 6, 1], '4,19': ['town_cotB', 4, 5, 1], '22,19': ['town_elder', 4, 5, 1] };
 MAPS.frost.npcs = MAPS.frost.npcs.filter(n => !['finn', 'fshop'].includes(n.id));
-MAPS.town.npcs = MAPS.town.npcs.filter(n => !['inn', 'elder'].includes(n.id));
-for (const k in MAPS) if (MAPS[k].inside) LEG[k] = ILEG(MAPS[k].inside);
+MAPS.town.npcs = MAPS.town.npcs.filter(n => !['inn', 'elder', 'gear'].includes(n.id));
+for (const k in MAPS) if (MAPS[k].inside) LEG[k] = Object.assign(ILEG(MAPS[k].inside), MAPS[k].legx || {});
 for (const k in MAPS) { MAPS[k].id = k; MAPS[k].rows = MAPTILES[k]; MAPS[k].leg = LEG[k] }
 
 const EVENTS = {
