@@ -62,6 +62,7 @@ const MAPS = {
     ] },
   ruins: { name: 'Sunken Ruins', music: 'dungeon', amb: 'drip', glow: 'ruins', zone: 'ruins', rate: [10, 18], exitTo: ['world', 25, 24, 1], onEnter: 'ruinsin',
     chests: { '1,7': { mimic: 1 }, '22,13': { shard: 'nyx' } },
+    npcs: [{ id: 'miranpc', x: 12, y: 15, spr: 'mira', dir: 0, still: 1, if: 'mira_on' }],
     objs: [{ x: 1, y: 18, steps: 'lever' }],
     triggers: [{ x: 12, y: 17, once: 'met_mira', steps: 'mira' }, { x: 10, y: 2, once: 'ruins_boss', steps: 'hydra' }, { x: 11, y: 2, once: 'ruins_boss', steps: 'hydra' }, { x: 12, y: 2, once: 'ruins_boss', steps: 'hydra' }] },
   spire: { name: 'Ironspire', music: 'dungeon', glow: 'spire', zone: 'spire', rate: [10, 18], exitTo: ['world', 8, 27, 1], onEnter: 'spirein',
@@ -106,6 +107,12 @@ MAPS.monastery_dorm = INSIDE('monastery', 's', 'Monks\' Quarters', [19, 15], MAP
 MAPS.monastery.npcs = MAPS.monastery.npcs.filter(n => !['abbot', 'mshop'].includes(n.id)).concat([
   { id: 'bellmonk', x: 20, y: 6, spr: { hair: '#2a2a2a', cloth: '#d88a2a', robe: 1, hairStyle: 'bald' }, dir: 3, if: 'monastery_done', talk: [['say', 'Bell-ringer', 'We ring at dusk so the shards know we are still listening.'], ['say', 'Bell-ringer', 'The Empire rings nothing. It only drills.']] },
   { id: 'sweeper', x: 6, y: 20, wander: 2, spr: { hair: '#2a2a2a', cloth: '#a85a2a', robe: 1, hairStyle: 'bald' }, dir: 0, if: 'monastery_done', talk: [['say', 'Novice', 'Every autumn I sweep, and every autumn the maples win.'], ['say', 'Novice', 'Abbot says that is the lesson. I think it is just leaves.']] }]);
+MAPS.monastery.npcs.push(
+  { id: 'rs1', x: 11, y: 17, spr: { hood: '#5a6a84', cloth: '#3a4a62', pants: '#2a3044', boot: '#1e1e2a' }, dir: 0, still: 1, if: 'raid_on' }, { id: 'rs2', x: 14, y: 17, spr: { hood: '#5a6a84', cloth: '#3a4a62', pants: '#2a3044', boot: '#1e1e2a' }, dir: 0, still: 1, if: 'raid_on' }, { id: 'rs3', x: 13, y: 16, spr: { hood: '#5a6a84', cloth: '#3a4a62', pants: '#2a3044', boot: '#1e1e2a' }, dir: 0, still: 1, if: 'raid_on' },
+  { id: 'rmonk', x: 13, y: 20, spr: { hair: '#2a2a2a', cloth: '#d88a2a', robe: 1, hairStyle: 'bald' }, dir: 0, still: 1, if: 'raid_on' },
+  { id: 'rbrann', x: 12, y: 19, spr: 'brann', dir: 1, still: 1, if: 'raid_on', unless: 'brann_joined' },
+  { id: 'rourke', x: 12, y: 16, spr: { hair: '#8a2a2a', cloth: '#6a2a2a', pants: '#2a2030', helm: '#8a8f9a', cape: '#4a1a1a' }, dir: 0, still: 1, if: 'rourke_on' },
+  { id: 'abbot2', x: 13, y: 20, spr: { hair: '#e8e8e8', cloth: '#e8d8b0', robe: 1, beard: '#e8e8e8', hairStyle: 'bald' }, dir: 1, still: 1, if: 'abbot_out' });
 MAPS.monastery.links = { '12,6': ['monastery_hall', 6, 7, 1], '19,15': ['monastery_dorm', 5, 6, 1] };
 MAPS.town.links = { '5,5': ['town_inn', 6, 7, 1], '4,11': ['town_cotA', 4, 5, 1], '22,11': ['town_smithy', 5, 6, 1], '4,19': ['town_cotB', 4, 5, 1], '22,19': ['town_elder', 4, 5, 1] };
 MAPS.frost.npcs = MAPS.frost.npcs.filter(n => !['finn', 'fshop'].includes(n.id));
@@ -149,31 +156,31 @@ const EVENTS = {
     [['if', 'monastery_done', [['say', 'Elder Wynn', 'The Sunken Ruins lie south across the lake. The Empire is dredging something enormous from the water.']],
       [['say', 'Elder Wynn', 'A shardsinger. I had thought them only stories.'], ['say', 'Elder Wynn', 'Go to the Monastery of Dawn in the eastern hills. The Empire hunts its titan.']]]]]],
   raid: [['if', 'monastery_done', [], [
-    ['banner', 'Monastery of Dawn'], ['music', 'battle'],
+    ['flag', 'raid_on'], ['banner', 'Monastery of Dawn'], ['music', 'battle'],
     ['say', 'Monk', 'Help us! They\'re tearing Gaius from the altar!'],
     ['say', 'Brann', 'Two more guests? Good. I was running out of soldiers to fold.'],
-    ['join', 'brann'],
+    ['join', 'brann'], ['flag', 'brann_joined'],
     ['tip', 'Brann\'s Forms are performed with motion. Jab the phone forward for a palm strike, twist it for a kick. Without sensors, swipe instead.'],
     ['battle', 'raid1', { noflee: 1 }],
     ['say', 'Brann', 'Breathe. More are coming.'], ['heal'],
     ['battle', 'raid2', { noflee: 1 }],
-    ['say', 'Captain Rourke', 'Deserter Kael. The General will mount your head over the Spire gate.'],
+    ['flag', 'rourke_on'], ['say', 'Captain Rourke', 'Deserter Kael. The General will mount your head over the Spire gate.'],
     ['say', 'Kael', 'He can try. He always did prefer other people\'s hands.'],
-    ['battle', 'rourke', { boss: 1, noflee: 1 }],
+    ['battle', 'rourke', { boss: 1, noflee: 1 }], ['unflag', 'raid_on'], ['unflag', 'rourke_on'], ['flag', 'abbot_out'],
     ['say', 'Abbot Hale', 'You have our thanks. Gaius has chosen to go with you, child. He has waited a long time for a voice like yours.'],
     ['shard', 'gaius'],
     ['say', 'Brann', 'The Empire\'s dredging the Sunken Ruins, south across the lake. A rockslide blocks the causeway.'],
     ['say', 'Brann', 'I\'ll punch it. Rocks always lose eventually.'],
-    ['flag', 'monastery_done'], ['flag', 'rocks_cleared'], ['music', 'temple'], ['objective']]]],
+    ['unflag', 'abbot_out'], ['flag', 'monastery_done'], ['flag', 'rocks_cleared'], ['music', 'temple'], ['objective']]]],
   ruinsin: [['if', 'ruins_seen', [], [['banner', 'Sunken Ruins'], ['flag', 'ruins_seen']]]],
   mira: [
-    ['say', '???', 'Back! Back, you overgrown paperweights! I have a bomb! Probably!'],
+    ['flag', 'mira_on'], ['say', '???', 'Back! Back, you overgrown paperweights! I have a bomb! Probably!'],
     ['say', 'Brann', 'She has a bomb. Probably.'],
     ['battle', 'mira', { noflee: 1 }],
     ['say', 'Mira', 'I had them right where I wanted them. Mira. Tinker, treasure hunter, occasional thief.'],
     ['say', 'Mira', 'There\'s a lever in the west hall that drains these channels. And something\'s glowing behind the east water.'],
     ['say', 'Mira', 'You\'re after the Empire\'s machine? It\'s got a Starshard inside. I\'m in.'],
-    ['join', 'mira'],
+    ['join', 'mira'], ['unflag', 'mira_on'],
     ['tip', 'Your party now has 4 people but only 3 can fight. Choose who sits out. Benched allies earn half XP. You can switch at save points, in town or on the world map.'],
     ['party'], ['objective']],
   lever: [['if', 'ruins_lever', [['say', '', 'The lever is jammed in place. The channels stay drained.']], [['sfx', 'water'], ['shake'], ['flag', 'ruins_lever'], ['say', '', 'Somewhere, ancient sluices groan open. The east channel drains away.']]]],
