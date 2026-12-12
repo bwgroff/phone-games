@@ -652,6 +652,9 @@ const Battle = {
     ctx.imageSmoothingEnabled = false;
     ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
     const bg = GFX.backdrop(B.backdrop, W, B.H); ctx.drawImage(bg, 0, 0, W, B.H + 40);
+    if (['plains', 'hills', 'lake', 'snow'].includes(B.backdrop)) { const q = Math.max(2, B.S), sky = B.H * GFX.HORIZON; for (let i = 0; i < 4; i++) { const w = (40 + i * 13) * q / 2, x = ((B.t * (6 + i * 3) + i * 157) % (W + w * 2)) - w, y = sky * (.12 + i * .17); ctx.globalAlpha = .55; ctx.fillStyle = '#ffffff'; ctx.fillRect(Math.round(x / q) * q, Math.round(y / q) * q, Math.round(w / q) * q, q * 3); ctx.fillRect(Math.round((x + w * .2) / q) * q, Math.round((y - q * 2) / q) * q, Math.round(w * .45 / q) * q, q * 2); ctx.fillStyle = '#dce8ff'; ctx.fillRect(Math.round((x + w * .1) / q) * q, Math.round((y + q * 3) / q) * q, Math.round(w * .8 / q) * q, q) } ctx.globalAlpha = 1 }
+    if (B.backdrop === 'snow') { const q = Math.max(2, B.S); ctx.fillStyle = 'rgba(255,255,255,.8)'; for (let i = 0; i < 40; i++) { const x = (i * 97 + B.t * (12 + i % 5 * 4)) % W, y = (i * 53 + B.t * (30 + i % 7 * 6)) % B.H; ctx.fillRect(Math.round(x), Math.round(y), q, q) } }
+    if (B.backdrop === 'cave') { ctx.fillStyle = 'rgba(160,210,255,.5)'; for (let i = 0; i < 14; i++) { const x = (i * 131) % W, y = ((i * 67 + B.t * 18 * (1 + i % 3)) % (B.H * .5)), a = Math.abs(Math.sin(B.t * 1.5 + i)); ctx.globalAlpha = a * .7; ctx.fillRect(Math.round(x), Math.round(y), 2, 2) } ctx.globalAlpha = 1 }
     ctx.fillStyle = '#000a'; ctx.fillRect(0, B.H + 40, W, H);
     // units
     const all = [...B.foes, ...B.party].sort((a, b) => a.py - b.py);
