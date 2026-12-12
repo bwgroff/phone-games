@@ -472,7 +472,7 @@ const Battle = {
         const i = c.pendingPath.shift(); if (c.paths[i]) continue;
         const [a, b] = DB.PATHS[c.id][i];
         let v = null;
-        while (!v) v = await UI.choose(cname(c.id) + ' · Path (Lv ' + DB.PATH_LV[i] + ')', [{ label: a.name, value: a.id, info: a.desc }, { label: b.name, value: b.id, info: b.desc }], { back: false, info: true, desc: 'Choose one. This is permanent (a costly rite at the monastery can undo it).\n• ' + a.name + ': ' + a.desc + '\n• ' + b.name + ': ' + b.desc, style: { position: 'absolute', left: '8px', right: '8px', top: '18%', whiteSpace: 'pre-line' } });
+        const [pf] = Menu.frame(); pf.style.justifyContent = 'center'; while (!v) v = await UI.choose('✦ ' + cname(c.id) + ' · Path (Lv ' + DB.PATH_LV[i] + ')', [{ label: a.name, value: a.id, info: a.desc }, { label: b.name, value: b.id, info: b.desc }], { back: false, info: true, parent: pf, desc: 'Choose one. This is permanent (a costly rite at the monastery can undo it).' }); pf.remove();
         c.paths[i] = v; if (v === 'supernova') c.spells.starfall = 100; AUD.sfx('level');
       }
     }

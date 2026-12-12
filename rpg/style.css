@@ -107,3 +107,11 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
 #autosave{position:absolute;left:10px;top:calc(14px + env(safe-area-inset-top));color:#dfe6ff;text-shadow:1px 1px 0 #000;opacity:.85;animation:fadeout 1.6s forwards;pointer-events:none}
 .stathead{display:grid;grid-template-columns:64px minmax(0,1fr);gap:12px;align-items:center}
 .stathead canvas{width:64px;height:96px;image-rendering:pixelated;background:#0004;border-radius:6px;border:1px solid #ffffff33}
+/* UI juice: quick open animations and press feedback */
+.full{animation:menuIn .14s ease-out}
+@keyframes menuIn{from{opacity:0;transform:translateY(6px)}}
+#dlg{animation:dlgIn .16s ease-out}
+@keyframes dlgIn{from{opacity:0;transform:translateY(10px)}}
+.opt{transition:background .08s,transform .06s}
+.opt:active{transform:scale(.985)}
+#toast{animation:pop .18s ease-out}
