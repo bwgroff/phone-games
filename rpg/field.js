@@ -274,6 +274,7 @@ const Field = {
     if (this.prints) for (const p of this.prints) { if (p.map !== M.id) continue; p.t -= dt || .016; if (p.t <= 0) continue; const q = this.S, sx = p.x * T - ox, sy = p.y * T - oy, v = p.dir < 2; ctx.fillStyle = 'rgba(90,110,150,' + Math.min(.5, p.t / 8) + ')';
       if (v) { ctx.fillRect(sx + T * (p.f ? .3 : .55), sy + T * .25, q * 2, q * 3); ctx.fillRect(sx + T * (p.f ? .55 : .3), sy + T * .65, q * 2, q * 3) } else { ctx.fillRect(sx + T * .25, sy + T * (p.f ? .4 : .62), q * 3, q * 2); ctx.fillRect(sx + T * .62, sy + T * (p.f ? .62 : .4), q * 3, q * 2) } }
     for (const h of houses.list) if (h.y1 >= y0 && h.y0 <= y1 + 2) tall.push({ y: h.y1, x: h.x0, img: GFX.house(h.w, h.h, h.roof, h.kind, h.door), house: 1 });
+    for (const ba of (M.bossArt || [])) { if (Game.s.flags[ba.unless] || !DB.ENEMIES[ba.id]) continue; const E = DB.ENEMIES[ba.id]; tall.push({ y: ba.y, x: ba.x, boss: ba, img: GFX.monster(E.tpl, E.pal, 64) }) }
     for (const n of this.npcs()) { const k = n.from ? Math.min(1, n.mt) : 1, nx = n.from ? n.from[0] + (n.x - n.from[0]) * k : n.x, ny = n.from ? n.from[1] + (n.y - n.from[1]) * k : n.y; tall.push({ npc: n, y: ny, x: nx, img: GFX.person(typeof n.spr === 'string' ? DB.CHARS[n.spr].spr : n.spr, n.dir || 0, n.from ? (k < .5 ? 1 : 0) : ((this.t * 1.2 | 0) % 2 && n.idle ? 1 : 0)), person: 1 }) }
     const lead = Game.s.party[0] || 'sera';
     if (M.id !== 'world') for (let i = 1; i < Math.min(3, Game.s.party.length); i++) { // party followers trail the leader
@@ -285,6 +286,7 @@ const Field = {
     for (const o of tall) {
       const sx = Math.round(o.x * T - ox), sy = Math.round(o.y * T - oy);
       try {
+      if (o.boss) { const w = o.boss.w * T, bob = Math.round(Math.sin(this.t * 2 + o.x) * this.S * 1.5); ctx.fillStyle = '#0006'; ctx.beginPath(); ctx.ellipse(sx + T / 2, sy + T * .9, w * .35, T * .18, 0, 0, 7); ctx.fill(); ctx.drawImage(o.img, Math.round(sx + T / 2 - w / 2), Math.round(sy + T - w + bob), w, w); continue }
       if (o.isChest) { this.drawChest(ctx, sx, sy, T, o.open); if (!o.open) { const ph = (this.t * 1.3 + o.x * .7) % 2.4; if (ph < .6) { const a = Math.sin(ph / .6 * Math.PI), q = this.S, cx = sx + T * .72, cy = sy + T * .2; ctx.fillStyle = 'rgba(255,248,200,' + a + ')'; ctx.fillRect(cx - q * 2 * a, cy, q * 4 * a + q, q); ctx.fillRect(cx, cy - q * 2 * a, q, q * 4 * a + q) } } continue }
       if (!o.img) continue;
       if (o.person) { const gc = o.me && this.cell(this.px, this.py), deep = gc && (gc.tile === 'forest' || gc.tile === 'pine' || gc.tile === 'aforest');

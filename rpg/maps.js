@@ -26,7 +26,7 @@ const MAPS = {
       { id: 'trp1', x: 12, y: 17, spr: { hood: '#5a6a84', cloth: '#3a4a62', pants: '#2a3044', boot: '#1e1e2a' }, dir: 0, still: 1, if: 'troopers' },
       { id: 'trp2', x: 17, y: 17, spr: { hood: '#5a6a84', cloth: '#3a4a62', pants: '#2a3044', boot: '#1e1e2a' }, dir: 0, still: 1, if: 'troopers' }],
     objs: [{ x: 14, y: 20, steps: [['say', 'Sera', 'The crystal is quiet now. The wolf is with me.']] }],
-    triggers: [{ x: 8, y: 2, once: 'mine_boss', steps: 'ironmaw' }] },
+    triggers: [{ x: 8, y: 2, once: 'mine_boss', steps: 'ironmaw' }], bossArt: [{ x: 8, y: 1, id: 'ironmaw', unless: 'mine_boss', w: 3 }] },
   frost: { name: 'Frosthollow', music: 'frost', amb: 'wind', canSave: true, night: 1, exitTo: ['world', 7, 6, 0], onEnter: 'frostin',
     houses: { '2,3': { kind: 'inn', roof: 'night' }, '18,3': { kind: 'shop', roof: 'night' }, '2,11': { kind: 'house', roof: 'night' }, '18,11': { kind: 'house', roof: 'night' }, '20,17': { kind: 'shack', roof: 'night' } },
     npcs: [
@@ -64,11 +64,11 @@ const MAPS = {
     chests: { '1,7': { mimic: 1 }, '22,13': { shard: 'nyx' } },
     npcs: [{ id: 'miranpc', x: 12, y: 15, spr: 'mira', dir: 0, still: 1, if: 'mira_on' }],
     objs: [{ x: 1, y: 18, steps: 'lever' }],
-    triggers: [{ x: 12, y: 17, once: 'met_mira', steps: 'mira' }, { x: 10, y: 2, once: 'ruins_boss', steps: 'hydra' }, { x: 11, y: 2, once: 'ruins_boss', steps: 'hydra' }, { x: 12, y: 2, once: 'ruins_boss', steps: 'hydra' }] },
+    triggers: [{ x: 12, y: 17, once: 'met_mira', steps: 'mira' }, { x: 10, y: 2, once: 'ruins_boss', steps: 'hydra' }, { x: 11, y: 2, once: 'ruins_boss', steps: 'hydra' }, { x: 12, y: 2, once: 'ruins_boss', steps: 'hydra' }], bossArt: [{ x: 11, y: 1, id: 'hcore', unless: 'ruins_boss', w: 3 }, { x: 10, y: 1.2, id: 'pyre', unless: 'ruins_boss', w: 2 }, { x: 12, y: 1.2, id: 'rime', unless: 'ruins_boss', w: 2 }] },
   spire: { name: 'Ironspire', music: 'dungeon', glow: 'spire', zone: 'spire', rate: [10, 18], exitTo: ['world', 8, 27, 1], onEnter: 'spirein',
     chests: { '5,10': { item: 'hipotion', n: 3 }, '4,17': { item: 'starplate', n: 1 }, '15,17': { item: 'aurora', n: 1, gold: 800 } },
     objs: [{ x: 9, y: 9, steps: 'generator' }, { x: 10, y: 9, steps: 'generator' }, { x: 9, y: 10, steps: 'generator' }, { x: 10, y: 10, steps: 'generator' }],
-    triggers: [{ x: 9, y: 4, once: 'vorn_done', steps: 'vorn' }, { x: 10, y: 4, once: 'vorn_done', steps: 'vorn' }] },
+    triggers: [{ x: 9, y: 4, once: 'vorn_done', steps: 'vorn' }, { x: 10, y: 4, once: 'vorn_done', steps: 'vorn' }], bossArt: [{ x: 9.5, y: 2, id: 'vorn', unless: 'vorn_done', w: 2.2 }] },
 };
 /* building interiors: [map, style, name, exit-to, npcs, chests] */
 const INSIDE = (town, style, name, back, npcs, chests, extra) => Object.assign({ name, music: 'town', canSave: false, inside: style, exitTo: [town, back[0], back[1] + 1, 0, true], npcs: npcs || [], chests: chests || {} }, extra || {});
