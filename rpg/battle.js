@@ -609,7 +609,7 @@ const Battle = {
     // units
     const all = [...B.foes, ...B.party].sort((a, b) => a.py - b.py);
     for (const u of all) {
-      if (u.side === 'e' && u.ko) { u.alpha = Math.max(0, (u.alpha || 1) - dt * 2); if (u.alpha <= 0) continue }
+      if (u.side === 'e' && u.ko) { u.alpha = Math.max(0, (u.alpha || 1) - dt * 1.25); if (u.alpha <= 0) continue }
       const p = this.pos(u); let x = p.x, y = p.y;
       if (u.shake > 0) { u.shake -= dt; x += rand(-4, 4) }
       if (u.flash > 0) u.flash -= dt;
@@ -618,8 +618,12 @@ const Battle = {
       if (u.side === 'e') {
         const img = GFX.monster(u.E.tpl, u.E.pal, foeArt(u)), s = img.width * B.S;
         const bob = u.E.tpl === 'bat' || u.E.tpl === 'wisp' || u.E.tpl === 'dragon' || u.E.tpl === 'core' ? Math.round(Math.sin(B.t * 3 + u.slot) * 3) * B.S / 2 : (u.ko ? 0 : Math.round(Math.sin(B.t * 2.2 + u.slot * 1.7)) * B.S / 2);
-        const fl = u.flash > 0 && (u.flash * 20 | 0) % 2; ctx.drawImage(fl ? GFX.tinted(img, '#ffffff') : img, Math.round(x - s / 2), Math.round(y - s + bob), s, s);
-        if (u.ko && !fl) { ctx.globalAlpha *= .55; ctx.drawImage(GFX.tinted(img, '#a0204a'), Math.round(x - s / 2), Math.round(y - s + bob), s, s); ctx.globalAlpha = u.alpha }
+        const fl = u.flash > 0 && (u.flash * 20 | 0) % 2, X0 = Math.round(x - s / 2), Y0 = Math.round(y - s + bob);
+        if (u.ko) { // FF-style dissolve: tint, then melt away from the top with sparks at the edge
+          const k = 1 - u.alpha, cut = Y0 + Math.round(s * k * 1.05), q = B.S; ctx.globalAlpha = 1; ctx.save(); ctx.beginPath(); ctx.rect(X0 - 4, cut, s + 8, s); ctx.clip();
+          ctx.drawImage(img, X0, Y0, s, s); ctx.globalAlpha = Math.min(1, k * 3) * .8; ctx.drawImage(GFX.tinted(img, '#b03a8a'), X0, Y0, s, s); ctx.restore(); ctx.globalAlpha = 1;
+          for (let i = 0; i < 10; i++) { const sx = X0 + ((i * 37 + (B.t * 60 | 0) * 7) % s), sy = cut - ((i * 13 + (B.t * 90 | 0)) % (s * .25)); ctx.fillStyle = i % 2 ? '#ffd0f0' : '#c86ad8'; ctx.fillRect(sx, sy, q, q) } ctx.globalAlpha = u.alpha * u.alpha
+        } else ctx.drawImage(fl ? GFX.tinted(img, '#ffffff') : img, X0, Y0, s, s);
         if (u.charge) { const tx = '! ' + DB.ESKILL[u.charge.sk].name + ' in ' + u.charge.t; ctx.font = 'bold 13px system-ui,sans-serif'; const tw = ctx.measureText(tx).width + 10; ctx.fillStyle = '#5a1010ee'; ctx.fillRect(x - tw / 2, y - s - 6 + bob, tw, 18); ctx.fillStyle = '#ffd86b'; ctx.textAlign = 'center'; ctx.fillText(tx, x, y - s + 7 + bob) }
         let bx = x - s / 2 + 4;
         if (u.aura) { this.badge(ctx, bx, y - s + 26, DB.AURA[u.aura.k].name, DB.AURA[u.aura.k].col); bx += 70 }
