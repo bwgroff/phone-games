@@ -17,6 +17,7 @@ const Main = {
   size() { const r = this.cv.getBoundingClientRect(), d = Math.min(devicePixelRatio || 1, 2); this.W = r.width; this.H = r.height; this.cv.width = Math.round(r.width * d); this.cv.height = Math.round(r.height * d); this.dpr = d; if (Battle.B && !Battle.B.fast) Battle.layout() },
   frame(t) {
     const dt = Math.min(.05, (t - this.last) / 1000 || 0); this.last = t;
+    if (dt > 0) { this.avg = (this.avg || .016) * .97 + dt * .03; if (!Game.lowfx && this.avg > .028 && t > 5000 && !document.hidden) { Game.lowfx = true; console.log('Skyshard: lighter effects for smoother play') } }
     const c = this.ctx; c.setTransform(this.dpr, 0, 0, this.dpr, 0, 0); c.imageSmoothingEnabled = false;
     try {
       if (Game.mode === 'field' || Game.mode === 'menu') Field.draw(c, this.W, this.H, Game.mode === 'menu' ? 0 : dt);
