@@ -201,6 +201,7 @@ const GFX = (() => {
     for (let ty = 0; ty < h; ty++) for (let tx = 0; tx < w; tx++) {
       let n; if (ty < roofRows) n = ty === 0 ? 'ridge' : ty === roofRows - 1 ? 'eave' : 'roof'; else if (ty === h - 2) n = tx === doorCol && kind !== 'elder' ? 'wallup' : 'window'; else n = tx === doorCol ? 'door' : 'wall';
       x.drawImage(PIX.get(n, ty < roofRows ? sw : null), tx * 16, TOP + ty * 16);
+      if (n === 'window' && kind !== 'gear' && (tx + ty) % 2 === 0) { const bx = tx * 16 + 3, by = TOP + ty * 16 + 12; x.fillStyle = '#6a3a1a'; x.fillRect(bx, by, 10, 3); x.fillStyle = '#8a5a2a'; x.fillRect(bx, by, 10, 1); const fc = ['#e84a6a', '#f0d040', '#ffffff', '#b060e0'][(tx * 3 + w) % 4]; for (let i = 0; i < 5; i++) { x.fillStyle = i % 2 ? '#3a8a3a' : fc; x.fillRect(bx + 1 + i * 2, by - 2 + (i % 2), 2, 2) } }
     }
     x.fillStyle = '#120c18'; x.fillRect(0, TOP, 1, roofRows * 16); x.fillRect(W - 1, TOP, 1, roofRows * 16); x.fillStyle = '#0005'; x.fillRect(W - 3, TOP, 2, roofRows * 16); x.fillStyle = '#ffffff30'; x.fillRect(1, TOP, 2, roofRows * 16);
     const ch = PIX.get('chimney'), cx = kind === 'elder' ? W - 26 : 12; x.drawImage(ch, cx, 2);
@@ -215,6 +216,7 @@ const GFX = (() => {
       x.drawImage(PIX.get(n), tx * 16, TOP + ty * 16);
     }
     x.fillStyle = '#161a28'; x.fillRect(0, TOP, 1, roofRows * 16); x.fillRect(W - 1, TOP, 1, roofRows * 16); x.fillStyle = '#0006'; x.fillRect(W - 4, TOP, 3, roofRows * 16);
+    { const ey = TOP + roofRows * 16, rr = rng(w * 13 + h * 7 + doorCol); for (let X = 2; X < W - 2; X += 2 + (rr() * 3 | 0)) { const L = 1 + (rr() * 5 | 0); x.fillStyle = '#dce6f2'; x.fillRect(X, ey, 1, L); x.fillStyle = '#9ab8e0'; x.fillRect(X + 1, ey, 1, Math.max(1, L - 2)) } }
     for (let rx = 40; rx < W - 8; rx += 40) { x.fillStyle = '#4e5c7c'; x.fillRect(rx, TOP + 3, 2, roofRows * 16 - 9); x.fillStyle = '#dce6f2'; for (let ry = TOP + 4; ry < TOP + roofRows * 16 - 8; ry += 4) x.fillRect(rx - 2, ry, 1, 2) }
     if (kind === 'house' && w >= 5) { // front gable with timber and a lit window
       const gx = doorCol * 16 + 8, gy = TOP + (roofRows - 1) * 16 + 10, gw = 26; poly(x, [[gx, gy - 22], [gx + gw / 2, gy], [gx - gw / 2, gy]], '#3e2a1a'); poly(x, [[gx, gy - 22], [gx + gw / 2, gy], [gx, gy]], '#24180f');

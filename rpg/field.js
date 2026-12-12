@@ -263,6 +263,9 @@ const Field = {
       ctx.globalCompositeOperation = 'lighter'; for (const [lx, ly] of lamps) { const cx = lx * T - ox + T / 2, cy = ly * T - oy + T * .45, g2 = ctx.createRadialGradient(cx, cy, 0, cx, cy, T * 1.9); g2.addColorStop(0, 'rgba(255,180,90,.34)'); g2.addColorStop(1, 'rgba(255,160,80,0)'); ctx.fillStyle = g2; ctx.fillRect(cx - T * 2, cy - T * 2, T * 4, T * 4) } ctx.restore() }
     if (M.warm) { ctx.save(); ctx.globalCompositeOperation = 'soft-light'; const g = ctx.createLinearGradient(0, 0, W * .6, H); g.addColorStop(0, 'rgba(255,214,140,.9)'); g.addColorStop(1, 'rgba(255,130,60,.6)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); ctx.restore() }
     if (M.ambient) this.ambientFx(ctx, W, H, T, ox, oy, dt);
+    if (M.ducks) for (let i = 0; i < M.ducks.length; i++) { const [y0, x0, x1] = M.ducks[i], span = x1 - x0, ph = (this.t * .25 + i * .37) % 2, k = ph < 1 ? ph : 2 - ph, dx = x0 + span * k, q = this.S, sx = Math.round(dx * T - ox), sy = Math.round(y0 * T - oy + T * .45 + Math.sin(this.t * 2 + i) * q), left = ph >= 1;
+      for (let d = 0; d < (i % 2 ? 1 : 3); d++) { const bx = sx + (left ? 1 : -1) * d * 7 * q, sz = d ? .7 : 1, R = (a, b, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(bx + (left ? -a - w : a) * q * sz, sy + b * q * sz, w * q * sz, h * q * sz) };
+        R(-3, 0, 7, 3, '#f4f0e8'); R(-3, 2, 7, 1, '#c8c0b0'); R(2, -3, 3, 3, i % 2 ? '#f4f0e8' : '#2a7a4a'); R(5, -2, 2, 1, '#f0a020'); R(3, -2, 1, 1, '#1a1424'); ctx.fillStyle = '#ffffff40'; ctx.fillRect(bx - 4 * q, sy + 3 * q, 9 * q * sz, q) } }
     if (M.glow) this.dungeonFx(ctx, W, H, T, ox, oy, lamps);
     if (M.inside) this.insideFx(ctx, W, H, ox, oy);
     if (M.id === 'world') { const NAMES = { F: 'Frosthollow', W: 'Thornwick', M: 'Monastery', R: 'Sunken Ruins', I: 'Ironspire' }; ctx.font = '600 12px system-ui,sans-serif'; ctx.textAlign = 'center';

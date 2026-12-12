@@ -37,7 +37,7 @@ const MAPS = {
       { id: 'kidf', x: 6, y: 19, wander: 2, spr: { hair: '#e8c84a', cloth: '#8a3a3a', pants: '#3a3048' }, dir: 1, talk: [['say', 'Kid', 'Are you the girl from the mine? The soldiers are looking for a girl from the mine.'], ['say', 'Kid', '...I didn\'t see anything.']] },
       { id: 'hoodf', x: 24, y: 15, wander: 2, spr: { hood: '#5a6a84', cloth: '#3a4a62', pants: '#2a3044', boot: '#1e1e2a' }, dir: 2, talk: [['say', 'Off-duty Guard', 'Between you and me, half of us signed up for the warm coats.']] },
     ] },
-  town: { name: 'Thornwick', music: 'town', amb: 'birds', canSave: true, exitTo: ['world', 17, 15, 0], onEnter: 'thornwick', warm: 1, ambient: 'butterfly', houses: { '2,2': { kind: 'inn', roof: 'red' }, '2,8': { kind: 'house', roof: 'green' }, '20,8': { kind: 'gear', roof: 'slate' }, '2,16': { kind: 'house', roof: 'red' }, '19,16': { kind: 'elder', roof: 'blue' } },
+  town: { name: 'Thornwick', music: 'town', amb: 'birds', canSave: true, exitTo: ['world', 17, 15, 0], onEnter: 'thornwick', warm: 1, ambient: 'butterfly', ducks: [[13, 3, 11], [14, 18, 26]], houses: { '2,2': { kind: 'inn', roof: 'red' }, '2,8': { kind: 'house', roof: 'green' }, '20,8': { kind: 'gear', roof: 'slate' }, '2,16': { kind: 'house', roof: 'red' }, '19,16': { kind: 'elder', roof: 'blue' } },
     npcs: [
       { id: 'inn', x: 5, y: 6, spr: { hair: '#8a5a2a', cloth: '#a8743f', pants: '#5a3a1c' }, dir: 0, talk: [['say', 'Innkeeper', 'A warm bed and a hot stew. 30 crowns for the lot of you?'], ['inn', 30]] },
       { id: 'items', x: 11, y: 2, spr: { hair: '#c8c8c8', cloth: '#3a8a6a', beard: '#c8c8c8' }, dir: 0, talk: [['say', 'Grocer', 'Potions, feathers, gems that go bang. Take a look.'], ['shop', 'thornItems']] },
