@@ -96,3 +96,11 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
 @keyframes pop{from{transform:scale(.85);opacity:0}}
 #dlg.pt{padding-left:84px}
 #dlg .pf{position:absolute;left:10px;top:12px;width:64px;height:72px;image-rendering:pixelated;background:#0006;border:1px solid #ffffff44;border-radius:4px}
+.vparty{margin-top:8px;display:grid;gap:4px}
+.vrow{display:grid;grid-template-columns:30px 8em minmax(0,1fr);align-items:center;gap:6px;font-size:15px}
+.vrow img{width:26px;height:23px;image-rendering:pixelated}
+.vrow .bar{height:6px}
+#bosscard{position:absolute;left:0;right:0;top:28%;text-align:center;pointer-events:none;animation:boss 1.5s ease-out forwards}
+#bosscard .bk{font-size:13px;letter-spacing:6px;color:#ffb0a0;text-transform:uppercase;text-shadow:1px 1px 0 #000}
+#bosscard .bn{font-family:"Pixelify Sans",monospace;font-size:clamp(30px,10vw,46px);font-weight:700;color:#fff;letter-spacing:3px;text-shadow:0 0 16px #ff4a3a,3px 3px 0 #3a0a0a}
+@keyframes boss{0%{opacity:0;transform:scale(1.6)}15%{opacity:1;transform:scale(1)}80%{opacity:1}100%{opacity:0}}
