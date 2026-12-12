@@ -8,7 +8,7 @@ const Battle = {
   async start(form, opts) {
     opts = opts || {};
     const ids = Array.isArray(form) ? form : DB.FORMATIONS[form];
-    const S = Game.s, B = this.B = { opts, units: [], foes: [], party: [], fx: [], nums: [], banners: [], used: { summon: {}, gadget: {} }, result: null, fast: !!opts.sim, auto: !!opts.sim || Game.autoBattle || false, turns: 0, aegisEl: 'fire', aegisN: 0, runeward: false, oath: false, unbroken: {}, reactions: 0, t: 0 };
+    const S = Game.s, B = this.B = { opts, units: [], foes: [], party: [], fx: [], spx: [], nums: [], banners: [], used: { summon: {}, gadget: {} }, result: null, fast: !!opts.sim, auto: !!opts.sim || Game.autoBattle || false, turns: 0, aegisEl: 'fire', aegisN: 0, runeward: false, oath: false, unbroken: {}, reactions: 0, t: 0 };
     B.snapshot = JSON.stringify(S); B.formIds = ids;
     for (const id of S.party) {
       const c = S.roster[id], st = stats(c);
@@ -592,12 +592,41 @@ const Battle = {
   bigText(text, col) { if (this.B.fast) return; this.B.banners.push({ text, col, life: 1.3 }) },
   hitFx(t, el, phys) { const B = this.B; if (B.fast) return; t.flash = .25; t.shake = .25; const p = this.pos(t), col = el === 'heal' ? '#7dffa8' : el ? DB.EL[el].col : '#ffffff';
     const n = el === 'heal' ? 14 : 18; for (let i = 0; i < n; i++) B.fx.push({ x: p.x, y: p.y - p.h * .45, vx: rand(-90, 90), vy: el === 'heal' ? rand(-120, -40) : el === 'earth' ? rand(-40, 120) : rand(-140, 60), life: rand(.35, .7), col, s: rand(2, 5), kind: el });
-    if (phys) B.fx.push({ x: p.x, y: p.y - p.h * .45, life: .25, slash: true, col: '#fff', r: p.h * .4 });
+    if (phys) { B.fx.push({ x: p.x, y: p.y - p.h * .45, life: .25, slash: true, col: '#fff', r: p.h * .4 }); B.spx.push({ k: 'star', x: p.x + rand(-8, 8), y: p.y - p.h * .5 + rand(-8, 8), t: 0, d: .22 }) }
+    if (el && el !== 'heal') B.spx.push({ k: el, x: p.x, y: p.y, h: p.h, t: 0, d: { fire: .75, ice: .7, bolt: .35, water: .65, earth: .7, wind: .7, holy: .8, dark: .75 }[el] || .6, seed: Math.random() * 99 });
+    if (el === 'heal') B.spx.push({ k: 'heal', x: p.x, y: p.y, h: p.h, t: 0, d: .9, seed: Math.random() * 99 });
+    if (el === 'bolt') B.whiteT = .09;
     if (el === 'bolt') B.fx.push({ x: p.x, y: p.y - p.h * .45, life: .3, bolt: true, col }); if (!el && phys && !B.fast) AUD.sfx('hit') },
   castFx(u, el) { const B = this.B; if (B.fast) return; this.setPose(u, 'cast', 800); const p = this.pos(u), col = el ? DB.EL[el].col : '#fff6c8'; for (let i = 0; i < 16; i++) { const a = i / 16 * 6.28; B.fx.push({ x: p.x + Math.cos(a) * 30, y: p.y - p.h * .5 + Math.sin(a) * 30, vx: -Math.cos(a) * 60, vy: -Math.sin(a) * 60, life: .45, col, s: 3 }) } },
   setPose(u, p, ms) { const B = this.B; if (B.fast || u.side !== 'p') return; B.poses = B.poses || {}; B.poses[u.id] = p; clearTimeout(u.poseT); u.poseT = setTimeout(() => { if (B.poses[u.id] === p) delete B.poses[u.id] }, ms || 600) },
   async lunge(u) { if (this.B.fast || Game.auto) return; this.setPose(u, 'attack', 700); const d = u.side === 'p' ? -1 : 1; for (let i = 0; i <= 8; i++) { u.dx = d * Math.sin(i / 8 * Math.PI) * 30; await sleep(16) } u.dx = 0 },
 
+  drawSpx(ctx, dt) {
+    const B = this.B, q = Math.max(2, B.S), sq = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x / q) * q, Math.round(y / q) * q, Math.max(q, Math.round(w / q) * q), Math.max(q, Math.round(h / q) * q)) };
+    for (const e of B.spx) {
+      e.t += dt; const k = e.t / e.d; if (k >= 1) continue; const cx = e.x, by = e.y, top = e.y - e.h, mid = e.y - e.h * .5, r0 = Math.max(e.h * .5, 30);
+      ctx.save();
+      if (e.k === 'star') { const a = 1 - k, R = 4 + k * 22; ctx.globalAlpha = a; sq(cx - R, e.y - q / 2, R * 2, q, '#ffffff'); sq(cx - q / 2, e.y - R, q, R * 2, '#ffffff'); sq(cx - R * .5, e.y - R * .5, q, q, '#fff6c8'); sq(cx + R * .5, e.y + R * .5, q, q, '#fff6c8') }
+      else if (e.k === 'fire') { ctx.globalAlpha = k < .8 ? 1 : (1 - k) * 5; ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha *= .35; ctx.fillStyle = '#ff5a10'; ctx.beginPath(); ctx.arc(cx, by - r0 * .5, r0 * 1.1, 0, 7); ctx.fill(); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = k < .8 ? 1 : (1 - k) * 5;
+        for (let i = 0; i < 6; i++) { const fx = cx + (i - 2.5) * r0 * .32 + Math.sin(e.seed + i) * 3, h = r0 * (1.1 + .9 * Math.abs(Math.sin(e.seed * 3 + i * 1.7))) * Math.sin(Math.min(1, k * 1.5) * Math.PI) * (1 + .18 * Math.sin(e.t * 28 + i * 2)), w = r0 * .42;
+          for (let y = 0; y < h; y += q) { const f = y / h, ww = w * Math.pow(1 - f, .7), sway = Math.sin(e.t * 18 + i + f * 4) * f * 4; sq(fx - ww / 2 + sway, by - y - q, ww, q, f > .72 ? '#c8281a' : '#ff6a1a'); if (f < .62) sq(fx - ww * .25 + sway, by - y - q, ww * .5, q, f < .3 ? '#fff4a0' : '#ffc030') } } }
+      else if (e.k === 'ice') { const conv = Math.min(1, k / .4), form = k > .4 && k < .75, br = k >= .75; for (let i = 0; i < 8; i++) { const a = i / 8 * 6.28 + e.seed, R = r0 * 1.8 * (1 - conv) + (br ? (k - .75) * r0 * 6 : 0), x = cx + Math.cos(a) * R, y = mid + Math.sin(a) * R * .8, s2 = r0 * .22;
+          ctx.globalAlpha = br ? 1 - (k - .75) * 4 : 1; sq(x - s2 / 2, y - s2, s2, s2 * 2, '#bff0ff'); sq(x - s2 / 4, y - s2, s2 / 2, s2 * 2, '#ffffff') }
+        if (form) { const s3 = r0 * 1.5; ctx.globalAlpha = .9; for (let j = 0; j < s3; j += q) { const w = (1 - Math.abs(j - s3 / 2) / (s3 / 2)) * s3 * .55; sq(cx - w / 2, mid - s3 / 2 + j, w, q, j < s3 / 2 ? '#dff8ff' : '#8fd8f8') } } }
+      else if (e.k === 'bolt') { ctx.globalAlpha = 1 - k; ctx.globalCompositeOperation = 'lighter'; ctx.fillStyle = '#fff4a0'; ctx.beginPath(); ctx.arc(cx, mid, r0 * (1 + k * 1.5), 0, 7); ctx.globalAlpha = .18 * (1 - k); ctx.fill() }
+      else if (e.k === 'water') { const R = r0 * (.4 + k * 1.6); ctx.globalAlpha = 1 - k * .8; const col = Math.min(1, k * 3) * (1 - k); sq(cx - r0 * .3, by - r0 * 2.2 * col, r0 * .6, r0 * 2.2 * col, '#4a8aff'); sq(cx - r0 * .15, by - r0 * 2.2 * col, r0 * .3, r0 * 2.2 * col, '#cfe4ff'); for (let a = 0; a < 6.28; a += .3) sq(cx + Math.cos(a) * R, by - 4 + Math.sin(a) * R * .35, q * 3, q * 2, '#8fc0ff');
+        for (let i = 0; i < 8; i++) { const a = -Math.PI * (.15 + .7 * (i / 7)), v = r0 * 3, t = k * 1.2; sq(cx + Math.cos(a) * v * t, by - r0 * .4 + Math.sin(a) * v * t + 300 * t * t * .5, q * 3, q * 3, i % 2 ? '#4a8aff' : '#cfe4ff') } }
+      else if (e.k === 'earth') { for (let i = 0; i < 5; i++) { const t0 = i * .08, kk = clamp((k - t0) / .45, 0, 1); if (kk <= 0) continue; const x = cx + (i - 2) * r0 * .35, y = top - e.h * .6 + (e.h * 1.5) * Math.min(1, kk * kk), s2 = r0 * (.25 + (i % 2) * .1), bounce = kk >= 1 ? -Math.sin(clamp((k - t0 - .45) / .2, 0, 1) * Math.PI) * 8 : 0;
+          ctx.globalAlpha = k > .85 ? (1 - k) * 6 : 1; sq(x - s2 / 2, y + bounce - s2, s2, s2, '#8a6a3a'); sq(x - s2 / 2, y + bounce - s2, s2 * .6, s2 * .4, '#c89a5a'); sq(x, y + bounce - s2 * .4, s2 * .4, s2 * .4, '#5a4020') } }
+      else if (e.k === 'wind') { ctx.globalAlpha = Math.sin(k * Math.PI); for (let i = 0; i < 3; i++) { const a0 = e.t * 9 + i * 2.1; for (let j = 0; j < 9; j++) { const a = a0 + j * .16, R = r0 * (.8 + i * .35); sq(cx + Math.cos(a) * R, mid + Math.sin(a) * R * .45 - i * 10, q * 3, q * 2, j > 5 ? '#ffffff' : '#9dffcf') } } }
+      else if (e.k === 'holy') { const a = Math.sin(k * Math.PI), w = r0 * (.5 + .3 * Math.sin(e.t * 20)); ctx.globalAlpha = a * .8; sq(cx - w / 2, 0, w, by, '#fff6c8'); sq(cx - w / 5, 0, w / 2.5, by, '#ffffff'); for (let i = 0; i < 8; i++) sq(cx + Math.sin(e.seed + i * 2.3) * r0, by - ((e.t * 160 + i * 30) % e.h), q, q * 2, '#ffe890') }
+      else if (e.k === 'dark') { const R = r0 * 1.6 * (1 - k); ctx.globalAlpha = Math.sin(k * Math.PI); ctx.globalAlpha *= .5; ctx.fillStyle = '#1a0830'; ctx.beginPath(); ctx.arc(cx, mid, r0 * 1.2 * Math.sin(k * Math.PI), 0, 7); ctx.fill(); ctx.globalAlpha = Math.sin(k * Math.PI); for (let a = 0; a < 6.28; a += .25) sq(cx + Math.cos(a + e.t * 3) * R, mid + Math.sin(a + e.t * 3) * R * .7, q * 3, q * 3, a % .5 < .25 ? '#6a2aa8' : '#b06aff'); for (let i = 0; i < 8; i++) sq(cx + Math.sin(e.seed + i) * r0 * .7, mid + r0 * .6 - k * r0 * 1.8 - i * 7, q * 2, q * 4, '#d8a8ff') }
+      else if (e.k === 'heal') { ctx.globalAlpha = Math.sin(k * Math.PI); for (let i = 0; i < 10; i++) { const x = cx + Math.sin(e.seed + i * 1.9) * r0 * .8, y = by - ((k * e.h * 1.3 + i * e.h * .13) % (e.h * 1.2)); sq(x - q * 2, y, q * 5, q, '#d8ffe0'); sq(x, y - q * 2, q, q * 5, '#d8ffe0'); sq(x - q, y, q * 3, q, '#7dffa8'); sq(x, y - q, q, q * 3, '#7dffa8'); sq(x, y, q, q, '#ffffff') } ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = .25 * Math.sin(k * Math.PI); ctx.fillStyle = '#7dffa8'; ctx.beginPath(); ctx.arc(cx, mid, r0, 0, 7); ctx.fill() }
+      ctx.restore();
+    }
+    B.spx = B.spx.filter(e => e.t < e.d);
+    if (B.whiteT > 0) { B.whiteT -= dt; ctx.fillStyle = 'rgba(255,255,240,' + Math.max(0, B.whiteT / .09) * .55 + ')'; ctx.fillRect(0, 0, B.W || 999, B.H || 999) }
+  },
   draw(ctx, W, H, dt) {
     const B = this.B; if (!B) return;
     if (!B.W || Math.abs(B.W - W) > 2) this.layout();
@@ -648,6 +677,8 @@ const Battle = {
     if (B.picking) { const cands = B.picking.list || this.alive(B.picking.kind === 'enemies' ? 'e' : 'p'), q = Math.max(3, B.S + 1), bob = Math.round(Math.sin(B.t * 8) * 2) * q / 2;
       for (const u of cands) { const p = this.pos(u), L = u.side === 'e', hx = Math.round(L ? p.x + p.h * .42 + 2 * q - bob : p.x - 24 * q + bob), hy = Math.round(p.y - p.h * .5), R = (a, b, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(L ? hx + (10 - a - w) * q : hx + a * q, hy + b * q, w * q, h * q) };
         R(-1, -1, 12, 7, '#1a1424'); R(0, 0, 6, 5, '#ffffff'); R(6, 1, 4, 2, '#ffffff'); R(0, 3, 6, 2, '#c8d0e0'); R(2, 2, 3, 1, '#1a1424') } }
+    // element spell effects (chunky pixel art drawn procedurally)
+    this.drawSpx(ctx, dt);
     // effects
     for (const f of B.fx) {
       f.life -= dt; if (f.life <= 0) continue;
