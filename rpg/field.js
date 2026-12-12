@@ -106,6 +106,7 @@ const Field = {
         const busyCell = (nx === this.px && ny === this.py) || this.path.some(p => p[0] === nx && p[1] === ny) || (this.from && nx === this.from[0] && ny === this.from[1]);
         if (Math.abs(nx - n.hx) + Math.abs(ny - n.hy) <= n.wander && c && c.walk && !c.L.door && !c.L.exit && !c.L.enter && !c.L.save && !busyCell && !this.blocked(nx, ny)) { n.from = [n.x, n.y]; n.mt = 0; n.x = nx; n.y = ny; n.dir = dy > 0 ? 0 : dy < 0 ? 1 : dx < 0 ? 2 : 3; continue } }
       if (!n.still) n.dir = Math.random() < .5 ? n.d0 : [0, 2, 3, 1][Math.random() * 4 | 0];
+      if (!n.still && Math.random() < .12) n.emote = { ch: ['♪', '…', '♥', '?'][Math.random() * 4 | 0], t: 1.8 };
     }
   },
   update(dt) {
@@ -273,7 +274,7 @@ const Field = {
     if (this.prints) for (const p of this.prints) { if (p.map !== M.id) continue; p.t -= dt || .016; if (p.t <= 0) continue; const q = this.S, sx = p.x * T - ox, sy = p.y * T - oy, v = p.dir < 2; ctx.fillStyle = 'rgba(90,110,150,' + Math.min(.5, p.t / 8) + ')';
       if (v) { ctx.fillRect(sx + T * (p.f ? .3 : .55), sy + T * .25, q * 2, q * 3); ctx.fillRect(sx + T * (p.f ? .55 : .3), sy + T * .65, q * 2, q * 3) } else { ctx.fillRect(sx + T * .25, sy + T * (p.f ? .4 : .62), q * 3, q * 2); ctx.fillRect(sx + T * .62, sy + T * (p.f ? .62 : .4), q * 3, q * 2) } }
     for (const h of houses.list) if (h.y1 >= y0 && h.y0 <= y1 + 2) tall.push({ y: h.y1, x: h.x0, img: GFX.house(h.w, h.h, h.roof, h.kind, h.door), house: 1 });
-    for (const n of this.npcs()) { const k = n.from ? Math.min(1, n.mt) : 1, nx = n.from ? n.from[0] + (n.x - n.from[0]) * k : n.x, ny = n.from ? n.from[1] + (n.y - n.from[1]) * k : n.y; tall.push({ y: ny, x: nx, img: GFX.person(typeof n.spr === 'string' ? DB.CHARS[n.spr].spr : n.spr, n.dir || 0, n.from ? (k < .5 ? 1 : 0) : ((this.t * 1.2 | 0) % 2 && n.idle ? 1 : 0)), person: 1 }) }
+    for (const n of this.npcs()) { const k = n.from ? Math.min(1, n.mt) : 1, nx = n.from ? n.from[0] + (n.x - n.from[0]) * k : n.x, ny = n.from ? n.from[1] + (n.y - n.from[1]) * k : n.y; tall.push({ npc: n, y: ny, x: nx, img: GFX.person(typeof n.spr === 'string' ? DB.CHARS[n.spr].spr : n.spr, n.dir || 0, n.from ? (k < .5 ? 1 : 0) : ((this.t * 1.2 | 0) % 2 && n.idle ? 1 : 0)), person: 1 }) }
     const lead = Game.s.party[0] || 'sera';
     if (M.id !== 'world') for (let i = 1; i < Math.min(3, Game.s.party.length); i++) { // party followers trail the leader
       const tr = this.trail || [], to = tr[i - 1], fr = tr[i] || to; if (!to) continue; const mv = !!this.from, k = mv ? this.moveT : 1, fx = mv ? fr[0] + (to[0] - fr[0]) * k : to[0], fy = mv ? fr[1] + (to[1] - fr[1]) * k : to[1];
@@ -286,7 +287,11 @@ const Field = {
       try {
       if (o.isChest) { this.drawChest(ctx, sx, sy, T, o.open); if (!o.open) { const ph = (this.t * 1.3 + o.x * .7) % 2.4; if (ph < .6) { const a = Math.sin(ph / .6 * Math.PI), q = this.S, cx = sx + T * .72, cy = sy + T * .2; ctx.fillStyle = 'rgba(255,248,200,' + a + ')'; ctx.fillRect(cx - q * 2 * a, cy, q * 4 * a + q, q); ctx.fillRect(cx, cy - q * 2 * a, q, q * 4 * a + q) } } continue }
       if (!o.img) continue;
-      if (o.person) { ctx.fillStyle = '#0004'; ctx.beginPath(); ctx.ellipse(sx + T / 2, sy + T - this.S * 1.5, T * .34, this.S * 2, 0, 0, 7); ctx.fill(); ctx.drawImage(o.img, sx, sy - T / 2 - this.S, T, T * 1.5); continue }
+      if (o.person) { const gc = o.me && this.cell(this.px, this.py), deep = gc && (gc.tile === 'forest' || gc.tile === 'pine' || gc.tile === 'aforest');
+        if (!deep) { ctx.fillStyle = '#0004'; ctx.beginPath(); ctx.ellipse(sx + T / 2, sy + T - this.S * 1.5, T * .34, this.S * 2, 0, 0, 7); ctx.fill() } ctx.drawImage(o.img, sx, sy - T / 2 - this.S, T, T * 1.5);
+        if (o.npc && o.npc.emote && o.npc.emote.t > 0) { const e = o.npc.emote; e.t -= dt || .016; const q = this.S, bx = sx + T * .55, by = sy - T * .95 - Math.max(0, (e.t - 1.6)) * T * 2; ctx.globalAlpha = Math.min(1, e.t * 3); ctx.fillStyle = '#fff'; ctx.fillRect(bx, by, q * 9, q * 8); ctx.fillRect(bx + q, by + q * 8, q * 2, q * 2); ctx.strokeStyle = '#1a1424'; ctx.lineWidth = q; ctx.strokeRect(bx, by, q * 9, q * 8); ctx.fillStyle = e.ch === '♥' ? '#e83a5a' : '#1a1424'; ctx.font = 'bold ' + (q * 7) + 'px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.fillText(e.ch, bx + q * 4.5, by + q * 6.6); ctx.textAlign = 'left'; ctx.globalAlpha = 1 }
+        if (deep && !this.from) { const pr = GFX.prop(gc.tile, (this.px * 7 + this.py * 13) % 3, 0); if (pr) { const pw = pr.width / 16 * T, ph = pr.height / 16 * T, cut = ph * .42; ctx.drawImage(pr, 0, pr.height * (1 - .42), pr.width, pr.height * .42, Math.round(this.px * T - ox - (pw - T) / 2), Math.round(this.py * T - oy + T - cut), pw, cut) } }
+        continue }
       if (o.sails) { const pw = o.img.width / 16 * T; ctx.drawImage(o.img, Math.round(sx + T / 2 - pw / 2), Math.round(sy + T - 44 / 16 * T - pw / 2), pw, pw); continue }
       if (o.house) { const hh = o.img.height / 16 * T; ctx.drawImage(o.img, sx, sy + T - hh, o.img.width / 16 * T, hh); continue }
       const pw = o.img.width / 16 * T, ph = o.img.height / 16 * T; ctx.drawImage(o.img, Math.round(sx - (pw - T) / 2), Math.round(sy + T - ph), pw, ph);
