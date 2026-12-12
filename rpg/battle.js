@@ -33,7 +33,7 @@ const Battle = {
       const snap = Game.auto ? null : Main.snap();
       Game.mode = 'battle'; const mb = document.getElementById('menuBtn'); if (mb) mb.remove(); const dl = document.getElementById('dlg'); B.backdrop = opts.backdrop || DB.BACKDROP[Field.zoneAt ? Field.zoneAt() : 'plains'] || 'plains';
       if (opts.backdropKind) B.backdrop = opts.backdropKind;
-      AUD.play(opts.music || (opts.boss ? 'boss' : 'battle'));
+      AUD.play(opts.music || (opts.boss ? 'boss' : 'battle')); AUD.ambient(null);
       this.layout(); if (snap) await Main.shatter(snap); this.buildUI(); this.layout();
       await this.say(ids.length > 1 ? 'Foes appear!' : B.foes[0].name + ' appears!', 700);
     }

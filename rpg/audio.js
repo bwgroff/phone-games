@@ -59,6 +59,10 @@ const AUD = (() => {
       mel: 'A4 . D5 . . E5 F#5 . | E5 . . . C#5 . A4 . | B4 . D5 . F#5 . B5 . | A5 . . G5 F#5 . E5 . | F#5 . . . D5 . A4 . | E5 . . F#5 E5 . C#5 . | D5 . E5 . F#5 . G5 . | A5 . . . . . - - ' },
     dungeon: { bpm: 84, chords: 'Dm Bb Gm A Dm C Bb A', arp: 'slow', bass: 'whole', drum: 'k.......h.......', lead: 0.125,
       mel: 'D5 . . . F5 . E5 . | D5 . . . . . - - | Bb4 . . . D5 . C5 . | A4 . . . . . - - | F5 . . . A5 . G5 . | E5 . . . G5 . F5 . | D5 . . . F5 . E5 . | C#5 . . . . . - - ' },
+    frost: { bpm: 76, chords: 'Dm Bb F C Dm Gm A A', arp: 'slow', bass: 'whole', drum: '', lead: 0.125,
+      mel: 'A4 . D5 . E5 . F5 . | D5 . . . . . - - | F5 . . . E5 . D5 . | C5 . . . . . - - | A4 . D5 . F5 . A5 . | G5 . . . F5 . E5 . | E5 . . . C#5 . E5 . | D5 . . . . . - - ' },
+    temple: { bpm: 66, chords: 'Am Em F G Am Em Dm E', arp: 'harp', bass: 'whole', drum: '', lead: 0.5,
+      mel: 'E5 . . . G5 . A5 . | G5 . E5 . . . - - | C5 . D5 . E5 . . . | D5 . . . . . - - | A5 . . . G5 . E5 . | G5 . . . D5 . E5 . | D5 . C5 . A4 . . . | B4 . . . . . - - ' },
     battle: { bpm: 152, chords: 'Em C D B Em C Am B', arp: 'up', bass: 'oct8', drum: 'k.h.s.h.k.k.s.hh', lead: 0.25,
       mel: 'E5 . B4 . E5 . G5 . | F#5 . E5 . D5 . E5 . | F#5 . . . A5 . F#5 . | D#5 . . . B4 . . . | G5 . F#5 . E5 . B5 . | A5 . G5 . E5 . C5 . | C5 . D5 . E5 . A5 . | F#5 . . . D#5 . B4 . ' },
     boss: { bpm: 164, chords: 'Dm Bb C A Dm Gm Bb A7', arp: 'up', bass: 'oct8', drum: 'k.hsk.h.k.hsk.ss', lead: 0.5,
@@ -145,8 +149,19 @@ const AUD = (() => {
     ko() { voice(sfxG, 'square', 300, ac.currentTime, 0.5, 0.08, { slide: 60 }) },
     steal() { const t = ac.currentTime; voice(sfxG, 0.25, 1500, t, 0.05, 0.06); voice(sfxG, 0.25, 2000, t + 0.06, 0.08, 0.06) },
   };
+  /* ---------- ambience: sparse synthesized sounds under the music ---------- */
+  let ambT = null;
+  const AMB = {
+    wind() { const t = ac.currentTime, s = ac.createBufferSource(), fl = ac.createBiquadFilter(), g = ac.createGain(); s.buffer = noiseBuf; s.loop = true; fl.type = 'bandpass'; fl.Q.value = 2; fl.frequency.setValueAtTime(300, t); fl.frequency.linearRampToValueAtTime(900 + Math.random() * 500, t + 1.6); fl.frequency.linearRampToValueAtTime(250, t + 3.4);
+      g.gain.setValueAtTime(0.0001, t); g.gain.linearRampToValueAtTime(0.05, t + 1.4); g.gain.linearRampToValueAtTime(0.0001, t + 3.5); s.connect(fl); fl.connect(g); g.connect(sfxG); s.start(t); s.stop(t + 3.6); return 4 + Math.random() * 5 },
+    birds() { const t = ac.currentTime, n = 2 + (Math.random() * 3 | 0), f0 = 2200 + Math.random() * 1400; for (let i = 0; i < n; i++) voice(sfxG, 'sine', f0, t + i * 0.13, 0.08, 0.025, { slide: f0 * (1.25 + Math.random() * .3) }); return 2.5 + Math.random() * 5 },
+    bell() { const t = ac.currentTime; for (const [m, v] of [[1, .07], [2.76, .025], [5.4, .012]]) voice(sfxG, 'sine', 196 * m, t, 4, v, { a: 0.005, r: 3.8 }); return 14 + Math.random() * 8 },
+    drip() { const t = ac.currentTime, f = 900 + Math.random() * 900; voice(sfxG, 'sine', f, t, 0.09, 0.04, { slide: f * 1.8 }); return 1.5 + Math.random() * 4 },
+    hearth() { const t = ac.currentTime; for (let i = 0; i < 3; i++) if (Math.random() < .7) noise(sfxG, t + Math.random() * .4, 0.03, 0.05, 2000 + Math.random() * 3000); return .4 + Math.random() * .9 },
+  };
+  function ambient(kind) { if (ambT) clearTimeout(ambT); ambT = null; if (!kind || !AMB[kind]) return; const go = () => { let next = 3; try { if (ok()) next = AMB[kind]() } catch (e) {} ambT = setTimeout(go, next * 1000) }; ambT = setTimeout(go, 600) }
   function sfx(n) { if (ok() && F[n]) try { F[n]() } catch (e) {} }
   function tone(m, dur, delay) { if (ok()) voice(sfxG, 'triangle', hz(m), ac.currentTime + (delay || 0), dur, .3) }
   function note(n) { if (ok()) voice(sfxG, 0.25, hz(72 + n), ac.currentTime, .18, .08) }
-  return { unlock, play, stop, sfx, tone, note, setVol, vol, get current() { return cur && cur.name } };
+  return { unlock, play, stop, sfx, ambient, tone, note, setVol, vol, get current() { return cur && cur.name } };
 })();

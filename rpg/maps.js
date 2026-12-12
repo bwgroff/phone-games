@@ -20,12 +20,12 @@ const MAPS = {
   world: { name: 'The Shardlands', music: 'world', canSave: true,
     zones: [[1, 1, 15, 12, 'snow'], [24, 5, 38, 13, 'hills'], [1, 23, 14, 30, 'west'], [18, 19, 30, 27, 'lake']], zone: 'plains', rate: [12, 22],
     doors: { frost: [12, 21, 1], mine: [8, 2, 0], town: [14, 22, 1], monastery: [12, 24, 1], ruins: [11, 26, 1], spire: [10, 28, 1] } },
-  mine: { name: 'Frosthollow Mines', music: 'dungeon', zone: 'mine', rate: [11, 20], back: 'cave', exitTo: ['frost', 13, 2, 0],
+  mine: { name: 'Frosthollow Mines', music: 'dungeon', amb: 'drip', zone: 'mine', rate: [11, 20], back: 'cave', exitTo: ['frost', 13, 2, 0],
     chests: { '3,15': { item: 'potion', n: 3 }, '8,9': { item: 'icegem', n: 2 }, '18,4': { item: 'ether', n: 1, gold: 120 } },
     npcs: [{ id: 'kaelnpc', x: 13, y: 18, spr: 'kael', dir: 3, if: 'kael_npc' }],
     objs: [{ x: 14, y: 20, steps: [['say', 'Sera', 'The crystal is quiet now. The wolf is with me.']] }],
     triggers: [{ x: 8, y: 2, once: 'mine_boss', steps: 'ironmaw' }] },
-  frost: { name: 'Frosthollow', music: 'town', canSave: true, night: 1, exitTo: ['world', 7, 6, 0], onEnter: 'frostin',
+  frost: { name: 'Frosthollow', music: 'frost', amb: 'wind', canSave: true, night: 1, exitTo: ['world', 7, 6, 0], onEnter: 'frostin',
     houses: { '2,3': { kind: 'inn', roof: 'night' }, '18,3': { kind: 'shop', roof: 'night' }, '2,11': { kind: 'house', roof: 'night' }, '18,11': { kind: 'house', roof: 'night' }, '20,17': { kind: 'shack', roof: 'night' } },
     npcs: [
       { id: 'finn', x: 6, y: 7, spr: { hair: '#6a4a2a', cloth: '#5a4030', pants: '#2a2030', beard: '#6a4a2a' }, dir: 0, talk: [['say', 'Innkeeper', 'Curfew or no curfew, a bed is a bed. 20 crowns.'], ['inn', 20]] },
@@ -37,7 +37,7 @@ const MAPS = {
       { id: 'kidf', x: 6, y: 19, wander: 2, spr: { hair: '#e8c84a', cloth: '#8a3a3a', pants: '#3a3048' }, dir: 1, talk: [['say', 'Kid', 'Are you the girl from the mine? The soldiers are looking for a girl from the mine.'], ['say', 'Kid', '...I didn\'t see anything.']] },
       { id: 'hoodf', x: 24, y: 15, wander: 2, spr: { hood: '#5a6a84', cloth: '#3a4a62', pants: '#2a3044', boot: '#1e1e2a' }, dir: 2, talk: [['say', 'Off-duty Guard', 'Between you and me, half of us signed up for the warm coats.']] },
     ] },
-  town: { name: 'Thornwick', music: 'town', canSave: true, exitTo: ['world', 17, 15, 0], onEnter: 'thornwick', warm: 1, ambient: 'butterfly', houses: { '2,2': { kind: 'inn', roof: 'red' }, '2,8': { kind: 'house', roof: 'green' }, '20,8': { kind: 'gear', roof: 'slate' }, '2,16': { kind: 'house', roof: 'red' }, '19,16': { kind: 'elder', roof: 'blue' } },
+  town: { name: 'Thornwick', music: 'town', amb: 'birds', canSave: true, exitTo: ['world', 17, 15, 0], onEnter: 'thornwick', warm: 1, ambient: 'butterfly', houses: { '2,2': { kind: 'inn', roof: 'red' }, '2,8': { kind: 'house', roof: 'green' }, '20,8': { kind: 'gear', roof: 'slate' }, '2,16': { kind: 'house', roof: 'red' }, '19,16': { kind: 'elder', roof: 'blue' } },
     npcs: [
       { id: 'inn', x: 5, y: 6, spr: { hair: '#8a5a2a', cloth: '#a8743f', pants: '#5a3a1c' }, dir: 0, talk: [['say', 'Innkeeper', 'A warm bed and a hot stew. 30 crowns for the lot of you?'], ['inn', 30]] },
       { id: 'items', x: 11, y: 2, spr: { hair: '#c8c8c8', cloth: '#3a8a6a', beard: '#c8c8c8' }, dir: 0, talk: [['say', 'Grocer', 'Potions, feathers, gems that go bang. Take a look.'], ['shop', 'thornItems']] },
@@ -51,7 +51,7 @@ const MAPS = {
       { id: 'bard', x: 16, y: 5, spr: { hair: '#8a2a5a', cloth: '#4a3a8a', cape: '#2a1a5a' }, dir: 2, talk: [['say', 'Bard', 'You hear them too, don\'t you? The shards hum in intervals. Fifths for fire, thirds for frost...'], ['say', 'Bard', 'Sing on the beat and the world listens. Sing off it and... well. It\'s still singing.']] },
       { id: 'vet', x: 9, y: 10, spr: { hair: '#5a5a5a', cloth: '#4a5a6a', helm: '#5a5f6a' }, dir: 3, talk: [['say', 'Veteran', 'Watch the timeline up top in a fight. When a brute starts winding up, hit it with a stun or brace for it.'], ['say', 'Veteran', 'Ward halves the hurt. A Surge or a Stunning Palm breaks the windup entirely.']] },
     ] },
-  monastery: { name: 'Monastery of Dawn', music: 'town', canSave: true, exitTo: ['world', 31, 9, 0], onEnter: 'raid', dusk: 1, ambient: 'leaf', houses: { '7,2': { kind: 'hall', roof: 'temple' }, '17,12': { kind: 'dorm', roof: 'temple' } },
+  monastery: { name: 'Monastery of Dawn', music: 'temple', amb: 'bell', canSave: true, exitTo: ['world', 31, 9, 0], onEnter: 'raid', dusk: 1, ambient: 'leaf', houses: { '7,2': { kind: 'hall', roof: 'temple' }, '17,12': { kind: 'dorm', roof: 'temple' } },
     npcs: [
       { id: 'abbot', x: 6, y: 3, spr: { hair: '#e8e8e8', cloth: '#e8d8b0', robe: 1, beard: '#e8e8e8', hairStyle: 'bald' }, dir: 0, if: 'monastery_done', talk: [['say', 'Abbot Hale', 'Gaius chose you. Do not make him regret his patience.'], ['say', 'Abbot Hale', 'If a Path you chose no longer fits, the shrine-keeper can unwind it. Such undoing is costly.']] },
       { id: 'shrine', x: 20, y: 21, spr: { hair: '#2a2a2a', cloth: '#8a3a2a', robe: 1, hairStyle: 'bald' }, dir: 2, if: 'monastery_done', talk: [['say', 'Shrine-keeper', 'I can unwind one Path choice. The rite costs ' + 2000 + ' crowns.'], ['respec']] },
@@ -108,6 +108,7 @@ MAPS.monastery.links = { '12,6': ['monastery_hall', 6, 7, 1], '19,15': ['monaste
 MAPS.town.links = { '5,5': ['town_inn', 6, 7, 1], '4,11': ['town_cotA', 4, 5, 1], '22,11': ['town_smithy', 5, 6, 1], '4,19': ['town_cotB', 4, 5, 1], '22,19': ['town_elder', 4, 5, 1] };
 MAPS.frost.npcs = MAPS.frost.npcs.filter(n => !['finn', 'fshop'].includes(n.id));
 MAPS.town.npcs = MAPS.town.npcs.filter(n => !['inn', 'elder', 'gear'].includes(n.id));
+for (const k in MAPS) if (MAPS[k].inside) { const P = MAPS[MAPS[k].exitTo[0]]; MAPS[k].music = P.music; MAPS[k].amb = MAPTILES[k].some(r => /[hF]/.test(r)) ? 'hearth' : null }
 for (const k in MAPS) if (MAPS[k].inside) LEG[k] = Object.assign(ILEG(MAPS[k].inside), MAPS[k].legx || {});
 for (const k in MAPS) { MAPS[k].id = k; MAPS[k].rows = MAPTILES[k]; MAPS[k].leg = LEG[k] }
 
@@ -160,7 +161,7 @@ const EVENTS = {
     ['shard', 'gaius'],
     ['say', 'Brann', 'The Empire\'s dredging the Sunken Ruins, south across the lake. A rockslide blocks the causeway.'],
     ['say', 'Brann', 'I\'ll punch it. Rocks always lose eventually.'],
-    ['flag', 'monastery_done'], ['flag', 'rocks_cleared'], ['music', 'town'], ['objective']]]],
+    ['flag', 'monastery_done'], ['flag', 'rocks_cleared'], ['music', 'temple'], ['objective']]]],
   ruinsin: [['if', 'ruins_seen', [], [['banner', 'Sunken Ruins'], ['flag', 'ruins_seen']]]],
   mira: [
     ['say', '???', 'Back! Back, you overgrown paperweights! I have a bomb! Probably!'],

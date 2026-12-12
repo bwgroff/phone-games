@@ -6,7 +6,7 @@ const Field = {
     const S = Game.s, M = MAPS[id];
     this.map = M; S.map = id; this.px = S.x = x; this.py = S.y = y; this.dir = S.dir = dir || 0; this.path = []; this.from = null;
     Game.mode = 'field'; UI.clear(); this.hud(); this.fade = Game.auto ? 0 : 1; this.fadeDir = -1;
-    AUD.play(M.music);
+    AUD.play(M.music); AUD.ambient(M.amb || null);
     if (!quiet) UI.banner(M.name);
     if (M.onEnter && !this.busy) this.run(EVENTS[M.onEnter]);
   },
