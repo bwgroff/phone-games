@@ -175,14 +175,14 @@ const GFX = (() => {
   function monster(tpl, pal, size) { return S3D.monster(tpl, pal, typeof size === 'number' ? size : size ? 96 : 64) }
 
   /* ---------------- battle backdrops: layered, dithered, 256 px wide ---------------- */
-  const bcache = {};
+  const bcache = {}, HORIZON = .4;
   function grad(x, W, y0, y1, cols) { // dithered vertical gradient through a list of colours
     const n = cols.length - 1; for (let y = y0; y < y1; y++) { const t = (y - y0) / Math.max(1, y1 - y0 - 1) * n, i = Math.min(n - 1, Math.floor(t)), f = t - i;
       for (let X = 0; X < W; X++) P(x, X, y, 1, 1, f > BAY[(y & 3) * 4 + (X & 3)] / 16 ? cols[i + 1] : cols[i]) } }
   function ridge(x, W, base, amp, freq, seed, col, H) { for (let X = 0; X < W; X++) { const y = Math.round(base - Math.abs(Math.sin(X * freq + seed) * amp + Math.sin(X * freq * 2.7 + seed * 2) * amp * .35)); P(x, X, y, 1, H - y, col) } }
   function backdrop(kind, w, h) {
     const k = kind + w + 'x' + h; if (bcache[k]) return bcache[k];
-    const W = 256, H = Math.max(120, Math.round(256 * h / w)), [c, x] = canvas(W, H), r = rng(kind.length * 99), gy = Math.round(H * .56);
+    const W = 256, H = Math.max(120, Math.round(256 * h / w)), [c, x] = canvas(W, H), r = rng(kind.length * 99), gy = Math.round(H * HORIZON);
     if (kind === 'cave') {
       grad(x, W, 0, gy, ['#06070f', '#0c0e20', '#151a34', '#1e2546']);
       for (let i = 0; i < 14; i++) { const X = r() * W | 0, L = 8 + r() * 26, wd = 4 + r() * 6; poly(x, [[X - wd, 0], [X + wd, 0], [X, L]], R('#3a3f5a', 2)); poly(x, [[X - wd, 0], [X, 0], [X, L]], R('#3a3f5a', 3)) }
@@ -230,5 +230,5 @@ const GFX = (() => {
     return bcache[k] = c;
   }
   function portrait(spec, size) { const [c, x] = canvas(size || 20, size || 30); x.drawImage(person(spec, 0, 0), 2, 2); return c }
-  return { T, tile, prop, house, wallTile, isWall, ANIM, person, battler, monster, backdrop, portrait, canvas, rng, shade, hex, PROPOF };
+  return { HORIZON: .4, T, tile, prop, house, wallTile, isWall, ANIM, person, battler, monster, backdrop, portrait, canvas, rng, shade, hex, PROPOF };
 })();

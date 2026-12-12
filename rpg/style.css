@@ -48,7 +48,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
 .prow.act{background:#ffffff22}
 .prow.ko{opacity:.5}
 .prow .n{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#bcmd{min-height:150px;max-height:42vh}
+#bcmd{height:min(196px,30vh);overflow-y:auto}
 #bmsg{position:absolute;left:50%;top:calc(46px + env(safe-area-inset-top));transform:translateX(-50%);padding:6px 16px;font-size:17px;white-space:nowrap}
 #tl{position:absolute;left:6px;right:6px;top:calc(6px + env(safe-area-inset-top));display:flex;gap:4px;align-items:center;pointer-events:none}
 #tl .t{flex:1;max-width:58px;font-size:11px;text-align:center;padding:3px 2px;border-radius:4px;background:#0b1040dd;border:1px solid #8da0ff66;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}

@@ -575,10 +575,11 @@ const Battle = {
     const ph = panel ? panel.getBoundingClientRect().height : 260;
     B.W = r.width; B.H = Math.max(160, r.height - ph - 8);
     B.S = clamp(Math.round(Math.min(B.W / 190, B.H / 150)), 2, 4);
-    const n = B.foes.length, slots = { 1: [[.32, .62]], 2: [[.22, .44], [.4, .78]], 3: [[.17, .4], [.42, .6], [.17, .86]], 4: [[.16, .4], [.42, .4], [.16, .84], [.42, .84]] }[Math.min(4, n)];
-    B.foes.forEach((f, i) => { const s = slots[i] || slots[0]; f.px = s[0] * B.W; f.py = s[1] * B.H + 30 });
-    if (B.foes.some(f => f.eid === 'hcore')) { const ps = [[.18, .42], [.42, .64], [.18, .9]]; B.foes.forEach((f, i) => { f.px = ps[i][0] * B.W; f.py = ps[i][1] * B.H + 10 }) }
-    B.party.forEach((p, i) => { p.px = B.W * (.8 + i * .05); p.py = B.H * (.36 + i * .22) + 30 });
+    const gy = GFX.HORIZON * (B.H + 40), ground = y => gy + (B.H - 4 - gy) * y; B.gy = gy;
+    const n = B.foes.length, slots = { 1: [[.32, .62]], 2: [[.22, .4], [.42, .82]], 3: [[.17, .3], [.42, .58], [.17, .92]], 4: [[.16, .32], [.42, .32], [.16, .9], [.42, .9]] }[Math.min(4, n)];
+    B.foes.forEach((f, i) => { const s = slots[i] || slots[0]; f.px = s[0] * B.W; f.py = ground(s[1]) });
+    if (B.foes.some(f => f.eid === 'hcore')) { const ps = [[.18, .3], [.42, .6], [.18, .94]]; B.foes.forEach((f, i) => { f.px = ps[i][0] * B.W; f.py = ground(ps[i][1]) }) }
+    B.party.forEach((p, i) => { p.px = B.W * (.8 + i * .05); p.py = ground(.28 + i * .32) });
   },
   pos(u) { const B = this.B, sc = (u.side === 'e' ? foeArt(u) * B.S : 24 * (B.S + 1)); return { x: u.px + (u.dx || 0), y: u.py, h: sc } },
   num(t, v, col) { if (this.B.fast) return; this.B.nums.push({ t, v: String(v), col, life: 1.1, y: 0 }); this.renderParty() },
