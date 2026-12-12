@@ -22,6 +22,7 @@ const Field = {
     let tile = L.tile, walk = L.walk;
     if (L.flag && Game.s.flags[L.flag]) { tile = L.alt; walk = true }
     if (L.flagTile && Game.s.flags[L.flagTile]) tile = L.alt;
+    if (L.door) walk = !!(M.links && M.links[x + ',' + y]);
     return { ch, tile, walk, L };
   },
   npcs() { return (this.map.npcs || []).filter(n => (!n.if || Game.s.flags[n.if]) && (!n.unless || !Game.s.flags[n.unless])) },
@@ -62,7 +63,7 @@ const Field = {
     const c = this.cell(tx, ty); if (!c) return;
     const p = this.findPath(tx, ty, !c.walk); if (p) { this.path = p; this.pending = null }
   },
-  isCounterBetween(x, y) { const c = this.cell(x, y + 1); return c && (c.tile === 'counter') },
+  isCounterBetween(x, y) { const c = this.cell(x, y + 1); return c && /^i?counter/.test(c.tile) },
   acrossSpot(x, y) { return [x, y + 2] },
   cam() { const T = 16 * this.S, W = this.vw, H = this.vh, M = this.map; let px = this.rx * T + T / 2 - W / 2, py = this.ry * T + T / 2 - H / 2;
     const mw = M.rows[0].length * T, mh = M.rows.length * T; px = mw < W ? (mw - W) / 2 : clamp(px, 0, mw - W); py = mh < H ? (mh - H) / 2 : clamp(py, 0, mh - H); return { x: Math.round(px), y: Math.round(py) } },
@@ -91,7 +92,8 @@ const Field = {
   async arrive() {
     const S = Game.s, M = this.map, c = this.cell(this.px, this.py); S.x = this.px; S.y = this.py; S.dir = this.dir;
     if (c.L.enter) { const d = MAPS.world.doors[c.L.enter]; this.path = []; AUD.sfx('door'); return this.enter(c.L.enter, d[0], d[1], d[2]) }
-    if (c.L.exit) { const e = M.exitTo; this.path = []; AUD.sfx('door'); return this.enter(e[0], e[1], e[2], e[3]) }
+    if (c.L.door && M.links) { const l = M.links[this.px + ',' + this.py]; if (l) { this.path = []; AUD.sfx('door'); return this.enter(l[0], l[1], l[2], l[3], true) } }
+    if (c.L.exit) { const e = M.exitTo; this.path = []; AUD.sfx('door'); return this.enter(e[0], e[1], e[2], e[3], e[4]) }
     const trg = (M.triggers || []).find(t => t.x === this.px && t.y === this.py && !(t.once && S.flags[t.once]));
     if (trg) { this.path = []; await this.run(typeof trg.steps === 'string' ? EVENTS[trg.steps] : trg.steps); return }
     if (c.L.save && !this.path.length) UI.toast('A save point. Open Menu to save.');
@@ -168,7 +170,7 @@ const Field = {
   /* ---------------- render ---------------- */
   draw(ctx, W, H, dt) {
     const M = this.map; if (!M) return;
-    this.vw = W; this.vh = H; this.S = this.forceS || Math.max(2, Math.round(W / (16 * 11.5)), Math.min(4, Math.ceil(H / (M.rows.length * 16))));
+    this.vw = W; this.vh = H; this.S = this.forceS || (M.inside ? Math.max(2, Math.min(3, Math.floor(W / (M.rows[0].length * 16)))) : 0) || Math.max(2, Math.round(W / (16 * 11.5)), Math.min(4, Math.ceil(H / (M.rows.length * 16))));
     this.update(dt);
     const T = 16 * this.S, cam = this.cam(); let ox = cam.x, oy = cam.y;
     if (this.shakeT > 0) { this.shakeT -= dt; ox += rand(-6, 6); oy += rand(-6, 6) }
@@ -229,6 +231,7 @@ const Field = {
       } catch (e) { console.error(e) } // one bad sprite must never hide the rest of the scene
     }
     if (M.night) this.nightFx(ctx, W, H, T, ox, oy, houses, lamps, dt);
+    if (M.inside) this.insideFx(ctx, W, H, ox, oy);
     if (this.path.length) { const [gx, gy] = this.path[this.path.length - 1]; ctx.strokeStyle = '#ffd86bcc'; ctx.lineWidth = 2; ctx.strokeRect(gx * T - ox + 3, gy * T - oy + 3, T - 6, T - 6) }
     if (M.id !== 'town' && !M.night) { const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .4, W / 2, H / 2, Math.max(W, H) * .78); g.addColorStop(0, '#0000'); g.addColorStop(1, M.id === 'world' ? '#0002' : '#0008'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H) }
   },
@@ -248,6 +251,14 @@ const Field = {
     // light snowfall
     this.snow = this.snow || Array.from({ length: 60 }, () => ({ x: Math.random(), y: Math.random(), v: rand(.04, .09), w: rand(-.02, .02) }));
     ctx.fillStyle = 'rgba(240,246,255,.85)'; for (const f of this.snow) { f.y += f.v * dt; f.x += f.w * dt + Math.sin(this.t + f.y * 9) * .0006; if (f.y > 1) { f.y = 0; f.x = Math.random() } ctx.fillRect(Math.round(f.x * W), Math.round(f.y * H), this.S, this.S) }
+  },
+  insideFx(ctx, W, H, ox, oy) {
+    const M = this.map, T = 16 * this.S; ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    for (let y = 0; y < M.rows.length; y++) for (let x = 0; x < M.rows[y].length; x++) { const c = this.cell(x, y); if (c.tile !== 'fireplace') continue;
+      const cx = x * T - ox + T / 2, cy = y * T - oy + T, R0 = T * (3.2 + Math.sin(this.t * 7) * .12 + Math.sin(this.t * 13.3) * .08), g = ctx.createRadialGradient(cx, cy, 0, cx, cy, R0);
+      g.addColorStop(0, 'rgba(255,150,60,.30)'); g.addColorStop(.5, 'rgba(255,120,40,.10)'); g.addColorStop(1, 'rgba(255,100,30,0)'); ctx.fillStyle = g; ctx.fillRect(cx - R0, cy - R0, R0 * 2, R0 * 2) }
+    ctx.restore(); const w = M.rows[0].length * T, h = M.rows.length * T, cx = w / 2 - ox, cy = h / 2 - oy, g = ctx.createRadialGradient(cx, cy, Math.min(w, h) * .35, cx, cy, Math.max(w, h) * .75);
+    g.addColorStop(0, 'rgba(20,8,0,0)'); g.addColorStop(1, 'rgba(20,8,0,.45)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
   },
   houses() { // group woodwall+door cells into composite buildings (cached per map)
     const M = this.map; if (M._houses) return M._houses; const cells = new Set(), list = [];
