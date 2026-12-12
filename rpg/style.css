@@ -89,7 +89,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
 #bcmd .grid2 .opt .desc{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-size:12px}
 #bcmd .grid2 .opt{min-height:38px;padding-top:3px;padding-bottom:3px}
 
-#victory{position:absolute;left:8px;right:8px;top:20%;animation:pop .25s ease-out}
+#victory{position:absolute;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));max-height:60vh;overflow-y:auto;animation:pop .25s ease-out;z-index:5}
 #victory .vic{font-size:22px;text-align:center;letter-spacing:2px;text-shadow:0 0 10px #ffd86b88,2px 2px 0 #000}
 .vline{padding:3px 2px;border-bottom:1px solid #ffffff14;font-size:16px}
 .vline.up{color:var(--gold);font-weight:700}

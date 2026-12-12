@@ -373,6 +373,7 @@ const Battle = {
   /* ---------------- enemies ---------------- */
   async foeTurn(u) {
     const B = this.B, E = u.E;
+    if (!B.fast && !Game.auto) { u.blink = .32; await sleep(240) }
     if (u.charge) {
       u.charge.t--;
       if (u.charge.t > 0) { await this.say(u.name + ' ' + DB.ESKILL[u.charge.sk].tell, 700); return 1 }
@@ -457,7 +458,7 @@ const Battle = {
       if (u) msgs.push(...gainAP(c, ap));
     }
     if (B.fast) return 'win';
-    AUD.play('victory'); B.victory = true;
+    AUD.play('victory'); B.victory = true; ['tl', 'autoBtn', 'bmsg'].forEach(id => { const e = document.getElementById(id); if (e) e.remove() });
     await this.results(msgs);
     await this.pathChoices();
     this.teardown();
@@ -587,7 +588,7 @@ const Battle = {
     B.party.forEach((p, i) => { p.px = B.W * (.8 + i * .05); p.py = ground(.28 + i * .32) });
   },
   pos(u) { const B = this.B, sc = (u.side === 'e' ? foeArt(u) * B.S : 24 * (B.S + 1)); return { x: u.px + (u.dx || 0), y: u.py, h: sc } },
-  num(t, v, col) { if (this.B.fast) return; this.B.nums.push({ t, v: String(v), col, life: 1.1, y: 0 }); this.renderParty() },
+  num(t, v, col) { if (this.B.fast) return; const st = this.B.nums.filter(n => n.t === t && !n.small && n.life > .35).length; this.B.nums.push({ t, v: String(v), col, life: 1.25, y: 0, age: 0, off: -st * 22 }); this.renderParty() },
   pop(t, text, col) { if (this.B.fast) return; this.B.nums.push({ t, v: text, col, life: 1.2, y: -18, small: true }) },
   bigText(text, col) { if (this.B.fast) return; this.B.banners.push({ text, col, life: 1.3 }) },
   hitFx(t, el, phys) { const B = this.B; if (B.fast) return; t.flash = .25; t.shake = .25; const p = this.pos(t), col = el === 'heal' ? '#7dffa8' : el ? DB.EL[el].col : '#ffffff';
@@ -647,7 +648,7 @@ const Battle = {
       if (u.side === 'e') {
         const img = GFX.monster(u.E.tpl, u.E.pal, foeArt(u)), s = img.width * B.S;
         const bob = u.E.tpl === 'bat' || u.E.tpl === 'wisp' || u.E.tpl === 'dragon' || u.E.tpl === 'core' ? Math.round(Math.sin(B.t * 3 + u.slot) * 3) * B.S / 2 : (u.ko ? 0 : Math.round(Math.sin(B.t * 2.2 + u.slot * 1.7)) * B.S / 2);
-        const fl = u.flash > 0 && (u.flash * 20 | 0) % 2, X0 = Math.round(x - s / 2), Y0 = Math.round(y - s + bob);
+        if (u.blink > 0) u.blink -= dt; const fl = (u.flash > 0 && (u.flash * 20 | 0) % 2) || (u.blink > 0 && (u.blink * 12 | 0) % 2 === 1), X0 = Math.round(x - s / 2), Y0 = Math.round(y - s + bob);
         if (u.ko) { // FF-style dissolve: tint, then melt away from the top with sparks at the edge
           const k = 1 - u.alpha, cut = Y0 + Math.round(s * k * 1.05), q = B.S; ctx.globalAlpha = 1; ctx.save(); ctx.beginPath(); ctx.rect(X0 - 4, cut, s + 8, s); ctx.clip();
           ctx.drawImage(img, X0, Y0, s, s); ctx.globalAlpha = Math.min(1, k * 3) * .8; ctx.drawImage(GFX.tinted(img, '#b03a8a'), X0, Y0, s, s); ctx.restore(); ctx.globalAlpha = 1;
@@ -691,7 +692,7 @@ const Battle = {
     // numbers
     ctx.textAlign = 'center';
     for (const n of B.nums) {
-      n.life -= dt; n.y -= dt * 40; const p = this.pos(n.t);
+      n.life -= dt; n.age = (n.age || 0) + dt; if (n.small) n.y -= dt * 40; else { const a = n.age; n.y = (a < .18 ? -a / .18 * 26 : a < .36 ? -26 + (a - .18) / .18 * 26 : a < .48 ? -Math.sin((a - .36) / .12 * Math.PI) * 7 : 0) + (n.off || 0) } const p = this.pos(n.t);
       ctx.globalAlpha = clamp(n.life * 2, 0, 1); ctx.font = (n.small ? '15px' : 'bold 22px') + ' "Pixelify Sans",monospace';
       ctx.lineWidth = 4; ctx.strokeStyle = '#000'; const yy = p.y - p.h * .55 + n.y;
       ctx.strokeText(n.v, p.x, yy); ctx.fillStyle = n.col; ctx.fillText(n.v, p.x, yy);
