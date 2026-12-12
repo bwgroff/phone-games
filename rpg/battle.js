@@ -457,7 +457,7 @@ const Battle = {
       if (u) msgs.push(...gainAP(c, ap));
     }
     if (B.fast) return 'win';
-    AUD.play('victory');
+    AUD.play('victory'); B.victory = true;
     await this.results(msgs);
     await this.pathChoices();
     this.teardown();
@@ -617,7 +617,7 @@ const Battle = {
       ctx.fillStyle = '#0006'; ctx.beginPath(); ctx.ellipse(x, y, p.h * .32, p.h * .08, 0, 0, 7); ctx.fill();
       if (u.side === 'e') {
         const img = GFX.monster(u.E.tpl, u.E.pal, foeArt(u)), s = img.width * B.S;
-        const bob = u.E.tpl === 'bat' || u.E.tpl === 'wisp' || u.E.tpl === 'dragon' || u.E.tpl === 'core' ? Math.round(Math.sin(B.t * 3 + u.slot) * 3) * B.S / 2 : 0;
+        const bob = u.E.tpl === 'bat' || u.E.tpl === 'wisp' || u.E.tpl === 'dragon' || u.E.tpl === 'core' ? Math.round(Math.sin(B.t * 3 + u.slot) * 3) * B.S / 2 : (u.ko ? 0 : Math.round(Math.sin(B.t * 2.2 + u.slot * 1.7)) * B.S / 2);
         const fl = u.flash > 0 && (u.flash * 20 | 0) % 2; ctx.drawImage(fl ? GFX.tinted(img, '#ffffff') : img, Math.round(x - s / 2), Math.round(y - s + bob), s, s);
         if (u.ko && !fl) { ctx.globalAlpha *= .55; ctx.drawImage(GFX.tinted(img, '#a0204a'), Math.round(x - s / 2), Math.round(y - s + bob), s, s); ctx.globalAlpha = u.alpha }
         if (u.charge) { const tx = '! ' + DB.ESKILL[u.charge.sk].name + ' in ' + u.charge.t; ctx.font = 'bold 13px system-ui,sans-serif'; const tw = ctx.measureText(tx).width + 10; ctx.fillStyle = '#5a1010ee'; ctx.fillRect(x - tw / 2, y - s - 6 + bob, tw, 18); ctx.fillStyle = '#ffd86b'; ctx.textAlign = 'center'; ctx.fillText(tx, x, y - s + 7 + bob) }
@@ -631,9 +631,9 @@ const Battle = {
         ctx.font = '11px system-ui,sans-serif'; ctx.strokeText(u.hp + ' / ' + u.mhp, x, y + 37); ctx.fillStyle = '#ffe0c8'; ctx.fillText(u.hp + ' / ' + u.mhp, x, y + 37);
         if (u.E.aegis) this.badge(ctx, x - 50, y + 52, 'Aegis: only ' + DB.EL[B.aegisEl].name, DB.EL[B.aegisEl].col);
       } else {
-        const pose = u.ko ? 'idle' : (B.poses && B.poses[u.id]) || (u.hp < u.mhp * .25 ? 'hurt' : 'idle');
+        const pose = u.ko ? 'idle' : B.victory ? ((B.t * 2 + B.party.indexOf(u) * .6) % 2 < 1 ? 'cast' : 'idle') : (B.poses && B.poses[u.id]) || (u.hp < u.mhp * .25 ? 'hurt' : 'idle');
         const PS = B.S + 1, spec = DB.CHARS[u.id].spr, img = GFX.battler(spec, pose, pose === 'idle' && B.actor === u ? (B.t * 3 | 0) % 2 : 0), sw = img.width * PS, sh = img.height * PS;
-        ctx.save(); ctx.translate(Math.round(x), Math.round(y));
+        ctx.save(); ctx.translate(Math.round(x), Math.round(y - (B.victory && !u.ko ? Math.abs(Math.sin(B.t * 5 + B.party.indexOf(u))) * 5 * B.S : 0)));
         if (u.ko) { ctx.rotate(-Math.PI / 2); ctx.globalAlpha = .75; ctx.drawImage(img, -sh + 4 * PS, -sw / 2, sw, sh) }
         else { const fl = u.flash > 0 && (u.flash * 20 | 0) % 2; if (pose === 'cast') { ctx.fillStyle = '#ffffff22'; ctx.beginPath(); ctx.arc(0, -12 * PS, 16 * PS, 0, 7); ctx.fill() } ctx.drawImage(fl ? GFX.tinted(img, '#ffffff') : img, -16 * PS, -25 * PS, sw, sh) }
         ctx.restore();
