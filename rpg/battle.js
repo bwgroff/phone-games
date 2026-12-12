@@ -487,7 +487,7 @@ const Battle = {
     });
   },
   async gameOver() {
-    this.clearCmd(); AUD.play('prelude');
+    this.clearCmd(); AUD.play('prelude'); this.B.defeat = true; ['tl', 'autoBtn', 'bmsg'].forEach(id => { const e = document.getElementById(id); if (e) e.remove() });
     const v = await UI.choose('Defeat', [{ label: 'Retry this battle', value: 'retry' }, { label: 'Load last save', value: 'load', disabled: !hasSave() }, { label: 'Title screen', value: 'title' }], { back: false, style: { position: 'absolute', left: '12%', right: '12%', top: '30%' }, desc: 'The party has fallen.' });
     this.teardown();
     if (v === 'retry') { Game.s = JSON.parse(this.B.snapshot); healAll(); return this.start(this.B.retryForm || this.B.formIds, this.B.opts) }
@@ -702,6 +702,7 @@ const Battle = {
     // element spell effects (chunky pixel art drawn procedurally)
     this.drawSpx(ctx, dt);
     if (B.scene) this.drawScene(ctx, W, H, dt);
+    if (B.defeat) { B.defT = Math.min(1, (B.defT || 0) + dt); ctx.fillStyle = 'rgba(30,0,10,' + .55 * B.defT + ')'; ctx.fillRect(0, 0, W, H) }
     // effects
     for (const f of B.fx) {
       f.life -= dt; if (f.life <= 0) continue;
