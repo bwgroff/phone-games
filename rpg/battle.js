@@ -456,7 +456,7 @@ const Battle = {
     for (const id of Object.keys(S.roster)) {
       const c = S.roster[id], u = B.party.find(p => p.id === id);
       if (u && u.ko) c.hp = 1;
-      msgs.push(...gainXP(c, u && !u.ko ? xp : Math.round(xp / 2)));
+      const lv0 = c.lv; msgs.push(...gainXP(c, u && !u.ko ? xp : Math.round(xp / 2))); if (u && c.lv > lv0 && !B.fast) { this.pop(u, 'LEVEL UP!', '#ffd86b'); B.spx.push({ k: 'heal', x: this.pos(u).x, y: this.pos(u).y, h: this.pos(u).h, t: 0, d: 1.2, seed: 3 }) }
       if (u) msgs.push(...gainAP(c, ap));
     }
     if (B.fast) return 'win';
