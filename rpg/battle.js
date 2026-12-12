@@ -609,7 +609,7 @@ const Battle = {
     // units
     const all = [...B.foes, ...B.party].sort((a, b) => a.py - b.py);
     for (const u of all) {
-      if (u.side === 'e' && u.ko) { u.alpha = Math.max(0, (u.alpha || 1) - dt * 1.25); if (u.alpha <= 0) continue }
+      if (u.side === 'e') { if (u.ko) { u.alpha = Math.max(0, (u.alpha == null ? 1 : u.alpha) - dt * 1.25); if (u.alpha <= 0) continue } else u.alpha = 1 }
       const p = this.pos(u); let x = p.x, y = p.y;
       if (u.shake > 0) { u.shake -= dt; x += rand(-4, 4) }
       if (u.flash > 0) u.flash -= dt;
