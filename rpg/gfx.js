@@ -209,7 +209,7 @@ const GFX = (() => {
       if (n === 'window' && kind !== 'gear' && (tx + ty) % 2 === 0) { const bx = tx * 16 + 3, by = TOP + ty * 16 + 12; x.fillStyle = '#6a3a1a'; x.fillRect(bx, by, 10, 3); x.fillStyle = '#8a5a2a'; x.fillRect(bx, by, 10, 1); const fc = ['#e84a6a', '#f0d040', '#ffffff', '#b060e0'][(tx * 3 + w) % 4]; for (let i = 0; i < 5; i++) { x.fillStyle = i % 2 ? '#3a8a3a' : fc; x.fillRect(bx + 1 + i * 2, by - 2 + (i % 2), 2, 2) } }
     }
     x.fillStyle = '#120c18'; x.fillRect(0, TOP, 1, roofRows * 16); x.fillRect(W - 1, TOP, 1, roofRows * 16); x.fillStyle = '#0005'; x.fillRect(W - 3, TOP, 2, roofRows * 16); x.fillStyle = '#ffffff30'; x.fillRect(1, TOP, 2, roofRows * 16);
-    const ch = PIX.get('chimney'), cx = kind === 'elder' ? W - 26 : 12; x.drawImage(ch, cx, 2);
+    const ch = PIX.get('chimney'), cx = kind === 'elder' ? W - 26 : 12; x.drawImage(ch, cx, 2); c.smoke = [[cx + 5, 2]];
     if (kind === 'inn' || kind === 'items' || kind === 'gear') { const sg = PIX.get('sign'), sx = doorCol * 16 + 2, sy = TOP + (h - 2) * 16 + 2; x.drawImage(sg, sx, sy); x.fillStyle = '#3a200e'; x.font = 'bold 6px monospace'; x.textBaseline = 'top'; x.fillText({ inn: 'INN', items: 'ITEM', gear: 'ARMS' }[kind], sx + 2, sy + 3) }
     return c;
   }

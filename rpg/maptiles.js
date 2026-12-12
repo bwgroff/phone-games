@@ -104,7 +104,7 @@ const MAPTILES = {
     'Tzrz...WWWWWWWWWWWW..BB..T',
     'Tzzr...WWWWWDWWWWWW.....mT',
     'T.........l....l........mT',
-    'Tpffffp.............l....T',
+    'Tpffffp.....c.......l....T',
     'T........................T',
     'TCCCCCCCCCCC==CCCCCCCCCCCT',
     'Tgggmgggggmg..ggggggmgmggT',

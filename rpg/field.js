@@ -297,10 +297,18 @@ const Field = {
       } catch (e) { console.error(e) } // one bad sprite must never hide the rest of the scene
     }
     if (M.night) this.nightFx(ctx, W, H, T, ox, oy, houses, lamps, dt);
+    if (M.id === 'world') { const fl = this.flock = this.flock || { t: 0, on: false }; fl.t -= dt || .016; if (fl.t <= 0) { fl.on = !fl.on; fl.t = fl.on ? 9 : 14 + Math.random() * 10; fl.y = Math.random() * .7 + .1; fl.dir = Math.random() < .5 ? 1 : -1; fl.k = 0 }
+      if (fl.on) { fl.k += (dt || .016) / 9; const q = this.S, bx = fl.dir > 0 ? -60 + fl.k * (W + 120) : W + 60 - fl.k * (W + 120), by = fl.y * H - fl.k * H * .15;
+        for (let i = 0; i < 5; i++) { const ox2 = bx - fl.dir * ([0, 14, 14, 28, 28][i]) * q / 2, oy2 = by + [0, -9, 9, -18, 18][i] * q / 2, flap = Math.sin(this.t * 10 + i) > 0; ctx.fillStyle = '#1a1424'; ctx.fillRect(ox2, oy2, q, q); ctx.fillRect(ox2 - q * 2, oy2 - (flap ? q : -q * 0), q * 2, q); ctx.fillRect(ox2 + q, oy2 - (flap ? q : 0), q * 2, q);
+          ctx.fillStyle = 'rgba(0,0,30,.18)'; ctx.fillRect(ox2 + T * 1.5, oy2 + T * 2.2, q * 4, q) } } }
     if (M.id === 'world') { ctx.save(); const cw = M.rows[0].length * T, ch = M.rows.length * T; for (let i = 0; i < 5; i++) { const cx = ((i * 0.37 + this.t * 0.012) % 1.2 - .1) * cw - ox, cy = ((i * 0.53 + .1) % 1) * ch - oy + Math.sin(this.t * .05 + i) * T, rx = T * (3.5 + i % 3), g = ctx.createRadialGradient(cx, cy, 0, cx, cy, rx);
         g.addColorStop(0, 'rgba(10,20,50,.16)'); g.addColorStop(.7, 'rgba(10,20,50,.08)'); g.addColorStop(1, 'rgba(10,20,50,0)'); ctx.fillStyle = g; ctx.setTransform(1, 0, 0, .55, 0, cy * .45); ctx.fillRect(cx - rx, cy - rx, rx * 2, rx * 2); ctx.setTransform(1, 0, 0, 1, 0, 0) } ctx.restore() }
+    if (M.dusk) { M._censers = M._censers || (() => { const o = []; M.rows.forEach((r, y) => [...r].forEach((ch, x) => { const c = this.cell(x, y); if (c.tile === 'censer') o.push([x, y]) })); return o })();
+      this.inc = (this.inc && this.inc.map === M.id) ? this.inc : { map: M.id, list: [] }; if (Math.random() < .25) for (const [cx, cy] of M._censers) this.inc.list.push({ x: cx + .5 + rand(-.05, .05), y: cy + .1, life: 2.2, ph: Math.random() * 6 });
+      const q = this.S; for (const p of this.inc.list) { p.life -= dt || .016; p.y -= (dt || .016) * .45; p.ph += (dt || .016) * 3; const sx = (p.x + Math.sin(p.ph) * .12) * T - ox, sy = p.y * T - oy; ctx.fillStyle = 'rgba(230,220,240,' + Math.min(.5, p.life / 2.2 * .6) + ')'; ctx.fillRect(Math.round(sx / q) * q, Math.round(sy / q) * q, q, q * 2) } this.inc.list = this.inc.list.filter(p => p.life > 0) }
     if (M.dusk) { ctx.fillStyle = 'rgba(40,12,60,.16)'; ctx.fillRect(0, 0, W, H); ctx.save(); ctx.globalCompositeOperation = 'soft-light'; const g = ctx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, 'rgba(255,150,70,.9)'); g.addColorStop(1, 'rgba(150,70,170,.8)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
       ctx.globalCompositeOperation = 'lighter'; const gi = this.glow('255,175,85', T * 1.9, .34); for (const [lx, ly] of lamps) { const cx = lx * T - ox + T / 2, cy = ly * T - oy + T * .45; if (cx > -T * 2 && cy > -T * 2 && cx < W + T * 2 && cy < H + T * 2) ctx.drawImage(gi, cx - gi.width / 2, cy - gi.height / 2) } ctx.restore() }
+    if (M.warm) this.smokeFx(ctx, T, ox, oy, houses, dt, '236,236,240');
     if (M.warm) { ctx.save(); ctx.globalCompositeOperation = 'soft-light'; const g = ctx.createLinearGradient(0, 0, W * .6, H); g.addColorStop(0, 'rgba(255,214,140,.9)'); g.addColorStop(1, 'rgba(255,130,60,.6)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); ctx.restore() }
     if (M.ambient) this.ambientFx(ctx, W, H, T, ox, oy, dt);
     if (M.ducks) for (let i = 0; i < M.ducks.length; i++) { const [y0, x0, x1] = M.ducks[i], span = x1 - x0, ph = (this.t * .25 + i * .37) % 2, k = ph < 1 ? ph : 2 - ph, dx = x0 + span * k, q = this.S, sx = Math.round(dx * T - ox), sy = Math.round(y0 * T - oy + T * .45 + Math.sin(this.t * 2 + i) * q), left = ph >= 1;
@@ -316,19 +324,23 @@ const Field = {
     if (M.id !== 'town' && !M.night) { const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .4, W / 2, H / 2, Math.max(W, H) * .78); g.addColorStop(0, '#0000'); g.addColorStop(1, M.id === 'world' ? '#0002' : '#0008'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H) }
     if (this.fade > 0 || this.fadeDir > 0) { this.fade = Math.max(0, Math.min(1, (this.fade || 0) + (this.fadeDir || -1) * (dt || .016) * (this.fadeDir > 0 ? 6 : 3.2))); if (this.fade > 0) { ctx.fillStyle = 'rgba(0,0,0,' + this.fade + ')'; ctx.fillRect(0, 0, W, H) } }
   },
+  smokeFx(ctx, T, ox, oy, houses, dt, col) {
+    if (this.smokeMap !== this.map.id) { this.smoke = []; this.smokeMap = this.map.id }
+    // chimney smoke
+    this.smoke = this.smoke || []; this.smokeT = (this.smokeT || 0) + dt;
+    if (this.smokeT > .12) { this.smokeT = 0; for (const h of houses.list) { if (this.map.warm && (h.x0 * 3 + h.y0) % 2) continue; const img = GFX.house(h.w, h.h, h.roof, h.kind, h.door); for (const [px, py] of (img.smoke || [])) { const wx = h.x0 + px / 16, wy = h.y1 + 1 - (img.height - py) / 16; this.smoke.push({ x: wx, y: wy, vx: rand(.35, .6), vy: rand(-.55, -.35), life: rand(2.4, 3.2), r: rand(.18, .3) }) } } }
+    for (const p of this.smoke) { p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy *= .985; p.r += dt * .14; const a = Math.min(1, p.life / 1.2) * .75, sx = p.x * T - ox, sy = p.y * T - oy, rr = p.r * T, q = this.S;
+      ctx.fillStyle = 'rgba(' + col + ',' + a + ')'; for (const [dx, dy, k] of [[0, 0, 1], [-.6, .2, .7], [.6, .25, .75], [0, -.45, .65]]) { const s2 = Math.round(rr * k / q) * q; ctx.fillRect(Math.round((sx + dx * rr - s2 / 2) / q) * q, Math.round((sy + dy * rr - s2 / 2) / q) * q, s2, s2) }
+      ctx.fillStyle = 'rgba(255,255,255,' + a * .6 + ')'; ctx.fillRect(Math.round((sx - rr * .3) / q) * q, Math.round((sy - rr * .5) / q) * q, q * 2, q) }
+    this.smoke = this.smoke.filter(p => p.life > 0);
+  },
   nightFx(ctx, W, H, T, ox, oy, houses, lamps, dt) {
     ctx.fillStyle = 'rgba(8,14,44,0.30)'; ctx.fillRect(0, 0, W, H);
     ctx.globalCompositeOperation = 'lighter';
-    { const gi = this.glow('255,200,120', T * 2.4, .38); for (const [lx, ly] of lamps) { const cx = lx * T - ox + T / 2, cy = ly * T - oy - T * .35; ctx.drawImage(gi, cx - gi.width / 2, cy - gi.height / 2) } }
+    { const gi = this.glow('255,200,120', T * 2.4, .38); for (const [lx, ly] of lamps) { const cx = lx * T - ox + T / 2, cy = ly * T - oy - T * .35; ctx.globalAlpha = .82 + .12 * Math.sin(this.t * 9 + lx * 3.1) + .06 * Math.sin(this.t * 23 + ly); ctx.drawImage(gi, cx - gi.width / 2, cy - gi.height / 2) } ctx.globalAlpha = 1 }
     for (const h of houses.list) { const img = GFX.house(h.w, h.h, h.roof, h.kind, h.door), cx = (h.x0 + h.w / 2) * T - ox, cy = (h.y1 + .3) * T - oy, g = ctx.createRadialGradient(cx, cy, 0, cx, cy, h.w * T * .55); g.addColorStop(0, 'rgba(255,190,110,.16)'); g.addColorStop(1, 'rgba(255,190,110,0)'); ctx.fillStyle = g; ctx.fillRect(cx - h.w * T, cy - h.w * T, h.w * T * 2, h.w * T * 2) }
     ctx.globalCompositeOperation = 'source-over';
-    // chimney smoke
-    this.smoke = this.smoke || []; this.smokeT = (this.smokeT || 0) + dt;
-    if (this.smokeT > .12) { this.smokeT = 0; for (const h of houses.list) { const img = GFX.house(h.w, h.h, h.roof, h.kind, h.door); for (const [px, py] of (img.smoke || [])) { const wx = h.x0 + px / 16, wy = h.y1 + 1 - (img.height - py) / 16; this.smoke.push({ x: wx, y: wy, vx: rand(.35, .6), vy: rand(-.55, -.35), life: rand(2.4, 3.2), r: rand(.18, .3) }) } } }
-    for (const p of this.smoke) { p.life -= dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy *= .985; p.r += dt * .14; const a = Math.min(1, p.life / 1.2) * .75, sx = p.x * T - ox, sy = p.y * T - oy, rr = p.r * T, q = this.S;
-      ctx.fillStyle = 'rgba(214,228,244,' + a + ')'; for (const [dx, dy, k] of [[0, 0, 1], [-.6, .2, .7], [.6, .25, .75], [0, -.45, .65]]) { const s2 = Math.round(rr * k / q) * q; ctx.fillRect(Math.round((sx + dx * rr - s2 / 2) / q) * q, Math.round((sy + dy * rr - s2 / 2) / q) * q, s2, s2) }
-      ctx.fillStyle = 'rgba(255,255,255,' + a * .6 + ')'; ctx.fillRect(Math.round((sx - rr * .3) / q) * q, Math.round((sy - rr * .5) / q) * q, q * 2, q) }
-    this.smoke = this.smoke.filter(p => p.life > 0);
+    this.smokeFx(ctx, T, ox, oy, houses, dt, '214,228,244');
     // light snowfall
     this.snow = this.snow || Array.from({ length: 60 }, () => ({ x: Math.random(), y: Math.random(), v: rand(.04, .09), w: rand(-.02, .02) }));
     ctx.fillStyle = 'rgba(240,246,255,.85)'; for (const f of this.snow) { f.y += f.v * dt; f.x += f.w * dt + Math.sin(this.t + f.y * 9) * .0006; if (f.y > 1) { f.y = 0; f.x = Math.random() } ctx.fillRect(Math.round(f.x * W), Math.round(f.y * H), this.S, this.S) }
@@ -361,7 +373,7 @@ const Field = {
   },
   insideFx(ctx, W, H, ox, oy) {
     const M = this.map, T = 16 * this.S; ctx.save(); ctx.globalCompositeOperation = 'lighter';
-    for (let y = 0; y < M.rows.length; y++) for (let x = 0; x < M.rows[y].length; x++) { const c = this.cell(x, y); if (c.tile !== 'fireplace' && c.tile !== 'forge' && c.tile !== 'ialtar_s') continue;
+    for (let y = 0; y < M.rows.length; y++) for (let x = 0; x < M.rows[y].length; x++) { const c = this.cell(x, y); if (/^itable/.test(c.tile)) { const gi = this.glow('255,210,120', T * 1.1, .3); ctx.globalAlpha = .8 + .2 * Math.sin(this.t * 11 + x); ctx.drawImage(gi, x * T - ox + T * .42 - gi.width / 2, y * T - oy + T * .1 - gi.height / 2); ctx.globalAlpha = 1; continue } if (c.tile !== 'fireplace' && c.tile !== 'forge' && c.tile !== 'ialtar_s') continue;
       const cx = x * T - ox + T / 2, cy = y * T - oy + T, R0 = T * (3.2 + Math.sin(this.t * 7) * .12 + Math.sin(this.t * 13.3) * .08), g = ctx.createRadialGradient(cx, cy, 0, cx, cy, R0);
       g.addColorStop(0, 'rgba(255,150,60,.30)'); g.addColorStop(.5, 'rgba(255,120,40,.10)'); g.addColorStop(1, 'rgba(255,100,30,0)'); ctx.fillStyle = g; ctx.fillRect(cx - R0, cy - R0, R0 * 2, R0 * 2) }
     ctx.restore(); const w = M.rows[0].length * T, h = M.rows.length * T, cx = w / 2 - ox, cy = h / 2 - oy, g = ctx.createRadialGradient(cx, cy, Math.min(w, h) * .35, cx, cy, Math.max(w, h) * .75);
