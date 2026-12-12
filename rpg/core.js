@@ -102,7 +102,7 @@ const SAVE_KEY = 'skyshard-save';
 function saveGame() { try { Game.s.savedAt = Date.now(); localStorage.setItem(SAVE_KEY, JSON.stringify(Game.s)); return localStorage.getItem(SAVE_KEY) !== null } catch (e) { return false } }
 function savedLabel() { const t = Game.s && Game.s.savedAt; if (!t) return 'Not saved yet'; const d = new Date(t); return 'Saved ' + d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + (Date.now() - t > 864e5 ? ' ' + d.toLocaleDateString() : '') }
 function hasSave() { try { return !!localStorage.getItem(SAVE_KEY) } catch (e) { return false } }
-function loadGame() { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s && s.roster) { Game.s = s; return true } } catch (e) {} return false }
+function loadGame() { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s && s.roster) { for (const k in s.inv || {}) if (!DB.ITEMS[k]) delete s.inv[k]; Game.s = s; return true } } catch (e) {} return false }
 
 /* ---------- UI helpers ---------- */
 const UI = {
@@ -138,7 +138,7 @@ const UI = {
       const box = UI.el('div', opts.grid ? 'grid2' : '', null, w);
       const info = null;
       items.forEach(it => {
-        const b = UI.el('button', 'opt', esc(it.label) + (it.right != null ? '<span class="r">' + esc(it.right) + '</span>' : '') + (it.info && !opts.noDesc ? '<span class="desc">' + esc(it.info) + '</span>' : ''), box);
+        const b = UI.el('button', 'opt', esc(it.label) + (it.rightHtml != null ? '<span class="r">' + it.rightHtml + '</span>' : it.right != null ? '<span class="r">' + esc(it.right) + '</span>' : '') + (it.info && !opts.noDesc ? '<span class="desc">' + esc(it.info) + '</span>' : ''), box);
         if (it.disabled) b.disabled = true;
         b.onclick = () => { AUD.unlock(); AUD.sfx('ok'); w.remove(); res(it.value !== undefined ? it.value : it.label) };
         if (info) { b.onpointerenter = () => info.textContent = it.info || ''; b.onfocus = () => info.textContent = it.info || '' }

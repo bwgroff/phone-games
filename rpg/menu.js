@@ -62,8 +62,8 @@ const Menu = {
       const s = stats(c), [f, w] = this.frame(cname(id) + ' · Equipment');
       w.innerHTML += '<div class="stat"><span>ATK ' + s.atk + '</span><span>MAG ' + s.mag + '</span><span>DEF ' + s.def + '</span><span>MDEF ' + s.mdef + '</span><span>SPD ' + s.spd + '</span><span>HP ' + s.mhp + '</span><span>MP ' + s.mmp + '</span></div>';
       const slot = await UI.choose(null, ['weapon', 'armor', 'relic'].map(k => ({ label: k[0].toUpperCase() + k.slice(1), right: c.equip[k] ? DB.ITEMS[c.equip[k]].name : '—', value: k })), { parent: f }); f.remove(); if (!slot) return;
-      const ok = k => { const I = DB.ITEMS[k]; return I.kind === slot && (slot !== 'weapon' || DB.CHARS[id].wtype.includes(I.type)) };
-      const opts = Object.keys(Game.s.inv).filter(ok).map(k => { const I = DB.ITEMS[k]; return { label: I.name, value: k, right: diff(c, slot, k), info: I.desc || '' } });
+      const ok = k => { const I = DB.ITEMS[k]; return I && I.kind === slot && (slot !== 'weapon' || DB.CHARS[id].wtype.includes(I.type)) };
+      const opts = Object.keys(Game.s.inv).filter(ok).map(k => { const I = DB.ITEMS[k]; return { label: I.name, value: k, rightHtml: diffHtml(diff(c, slot, k)), info: I.desc || '' } });
       if (c.equip[slot] && slot !== 'weapon') opts.push({ label: '(Remove)', value: '__none' });
       const [f2] = this.frame(); const pickd = await UI.choose('Choose ' + slot, opts.length ? opts : [{ label: 'Nothing to equip', disabled: true }], { parent: f2, info: true }); f2.remove(); if (!pickd) continue;
       if (c.equip[slot]) addItem(c.equip[slot]); c.equip[slot] = pickd === '__none' ? null : pickd; if (pickd !== '__none') useUp(pickd);
@@ -135,7 +135,8 @@ const Menu = {
       for (;;) {
         let list;
         if (mode === 'buy') { const keys = DB.SHOPS[key].concat(key === 'thornGear' && S.flags.ruins_boss ? [] : []);
-          list = keys.map(k => { const I = DB.ITEMS[k]; return { label: I.name, right: I.price + 'c · own ' + (S.inv[k] || 0), value: k, disabled: I.price > S.gold, info: (I.desc || '') + (I.kind === 'weapon' ? ' [' + whoCan(I) + ' · ATK ' + I.atk + ']' : I.kind === 'armor' ? ' [DEF ' + I.def + ' / MDEF ' + I.mdef + ']' : '') } }) }
+          const cmp = k => { const I = DB.ITEMS[k]; if (!['weapon', 'armor', 'relic'].includes(I.kind)) return ''; const who = Object.keys(S.roster).filter(id => I.kind !== 'weapon' || DB.CHARS[id].wtype.includes(I.type)); return who.map(id => cname(id) + ' ' + diff(S.roster[id], I.kind, k)).join(' · ') };
+          list = keys.map(k => { const I = DB.ITEMS[k]; return { label: I.name, right: I.price + 'c · own ' + (S.inv[k] || 0), value: k, disabled: I.price > S.gold, info: (I.desc || '') + (I.kind === 'weapon' ? ' [' + whoCan(I) + ' · ATK ' + I.atk + ']' : I.kind === 'armor' ? ' [DEF ' + I.def + ' / MDEF ' + I.mdef + ']' : '') + (cmp(k) ? ' — ' + cmp(k) : '') } }) }
         else list = Object.entries(S.inv).filter(([k]) => DB.ITEMS[k].price > 0).map(([k, n]) => ({ label: DB.ITEMS[k].name, right: '×' + n + ' · ' + (DB.ITEMS[k].price >> 1) + 'c', value: k }));
         const [f2] = this.frame(); const k = await UI.choose((mode === 'buy' ? 'Buy' : 'Sell') + ' · ' + S.gold + ' crowns', list.length ? list : [{ label: 'Nothing', disabled: true }], { parent: f2, info: true }); f2.remove(); if (!k) break;
         const I = DB.ITEMS[k];
@@ -158,6 +159,7 @@ const Menu = {
 };
 function fmtTime(s) { s = s | 0; return (s / 3600 | 0) + ':' + String((s / 60 | 0) % 60).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0') }
 function whoCan(I) { return Object.keys(DB.CHARS).filter(id => DB.CHARS[id].wtype.includes(I.type)).map(cname).join('/') }
+function diffHtml(t) { return t.split(' ').map(p => /\+\d/.test(p) ? '<span class="hpc">' + esc(p) + '</span>' : /-\d/.test(p) ? '<span class="low">' + esc(p) + '</span>' : esc(p)).join(' ') }
 function diff(c, slot, k) {
   const before = stats(c), old = c.equip[slot]; c.equip[slot] = k; const after = stats(c); c.equip[slot] = old;
   const parts = []; for (const [a, n] of [['atk', 'ATK'], ['mag', 'MAG'], ['def', 'DEF'], ['mdef', 'MDF'], ['spd', 'SPD'], ['mhp', 'HP']]) { const d = after[a] - before[a]; if (d) parts.push(n + (d > 0 ? '+' : '') + d) }

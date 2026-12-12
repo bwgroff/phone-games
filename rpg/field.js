@@ -110,7 +110,7 @@ const Field = {
     if (c.L.exit) { const e = M.exitTo; this.path = []; AUD.sfx('door'); await this.fadeOut(); return this.enter(e[0], e[1], e[2], e[3], e[4]) }
     const trg = (M.triggers || []).find(t => t.x === this.px && t.y === this.py && !(t.once && S.flags[t.once]));
     if (trg) { this.path = []; await this.run(typeof trg.steps === 'string' ? EVENTS[trg.steps] : trg.steps); return }
-    if (c.L.save && !this.path.length) UI.toast('A save point. Open Menu to save.');
+    if (c.L.save && !this.path.length && !Game.auto) { this.busy = true; const v = await UI.choose('Save point', [{ label: 'Save your journey', value: 'save', right: savedLabel() }, { label: 'Party / formation', value: 'party', disabled: Object.keys(S.roster).length < 2 }], { style: { position: 'absolute', left: '10%', right: '10%', top: '30%' } }); this.busy = false; if (v === 'save') await Menu.save(); if (v === 'party') { Game.mode = 'menu'; await Menu.party(); Game.mode = 'field' } }
     // encounters
     if (c.L.enc && (M.zone || M.zones) && S.flags.intro) {
       S.encSteps -= c.L.enc;
@@ -172,7 +172,7 @@ const Field = {
         }
         else if (op === 'warp') { this.busy = false; this.enter(a, b, c, d, false); this.busy = true }
         else if (op === 'shop') await Menu.shop(a);
-        else if (op === 'inn') { const v = await UI.choose('Inn · ' + a + ' crowns', [{ label: 'Stay the night', value: 1, disabled: S.gold < a }], {}); if (v) { S.gold -= a; healAll(); AUD.play('prelude'); await sleep(1200); AUD.play(this.map.music); await UI.say('', 'The party rests. HP and MP restored.'); if (await UI.choose('Save your journey?', [{ label: 'Save', value: 1 }], {})) { saveGame(); UI.toast('Saved.') } } }
+        else if (op === 'inn') { const v = await UI.choose('Inn · ' + a + ' crowns', [{ label: 'Stay the night', value: 1, disabled: S.gold < a }], {}); if (v) { S.gold -= a; healAll(); AUD.play('prelude'); this.busyFade = false; await this.fadeOut(); await sleep(Game.auto ? 1 : 1400); this.fadeDir = -1; AUD.play(this.map.music); await UI.say('', 'The party rests. HP and MP restored.'); if (await UI.choose('Save your journey?', [{ label: 'Save', value: 1 }], {})) { saveGame(); UI.toast('Saved.') } } }
         else if (op === 'respec') await Menu.respec();
         else if (op === 'party') await Menu.formation(true);
         else if (op === 'objective') UI.toast('Goal: ' + objective(), 2600);
@@ -237,7 +237,7 @@ const Field = {
       if (multi) { const same = (a, b) => { const n = this.cell(a, b); return n && n.tile === c.tile }; if (same(x - 1, y) || same(x, y + 1)) skip = true; let w = 1; while (same(x + w, y)) w++; if (c.tile === 'gate') { w = 6; cx2 = x + 2.5 } else if (c.tile === 'torii') { cx2 = x + 1.5 } else cx2 = x + (w - 1) / 2 }
       const pr = skip ? null : GFX.prop(c.tile, v, GFX.ANIM.has(c.tile) ? fr : 0); if (pr) tall.push({ y: cy2, x: cx2, img: pr, prop: 1 });
       if (pr && c.tile === 'windmill') tall.push({ y: cy2 + .01, x: cx2, img: GFX.windmillSails((this.t * 5 | 0) % 8), sails: 1 });
-      if ((M.night && c.tile === 'nlamp') || (M.dusk && /lantern$/.test(c.tile))) lamps.push([x, y]);
+      if ((M.night && c.tile === 'nlamp') || (M.dusk && /lantern$/.test(c.tile)) || (M.glow && (c.tile === 'crystal' || c.tile === 'machine' || c.tile === 'save'))) lamps.push([x, y, c.tile]);
       if (this.chestAt(x, y)) tall.push({ y, x, isChest: 1, open: !!Game.s.flags['chest:' + M.id + ':' + x + ',' + y] });
     }
     for (const h of houses.list) if (h.y1 >= y0 && h.y0 <= y1 + 2) tall.push({ y: h.y1, x: h.x0, img: GFX.house(h.w, h.h, h.roof, h.kind, h.door), house: 1 });
@@ -263,6 +263,7 @@ const Field = {
       ctx.globalCompositeOperation = 'lighter'; for (const [lx, ly] of lamps) { const cx = lx * T - ox + T / 2, cy = ly * T - oy + T * .45, g2 = ctx.createRadialGradient(cx, cy, 0, cx, cy, T * 1.9); g2.addColorStop(0, 'rgba(255,180,90,.34)'); g2.addColorStop(1, 'rgba(255,160,80,0)'); ctx.fillStyle = g2; ctx.fillRect(cx - T * 2, cy - T * 2, T * 4, T * 4) } ctx.restore() }
     if (M.warm) { ctx.save(); ctx.globalCompositeOperation = 'soft-light'; const g = ctx.createLinearGradient(0, 0, W * .6, H); g.addColorStop(0, 'rgba(255,214,140,.9)'); g.addColorStop(1, 'rgba(255,130,60,.6)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); ctx.restore() }
     if (M.ambient) this.ambientFx(ctx, W, H, T, ox, oy, dt);
+    if (M.glow) this.dungeonFx(ctx, W, H, T, ox, oy, lamps);
     if (M.inside) this.insideFx(ctx, W, H, ox, oy);
     if (M.id === 'world') { const NAMES = { F: 'Frosthollow', W: 'Thornwick', M: 'Monastery', R: 'Sunken Ruins', I: 'Ironspire' }; ctx.font = '600 12px system-ui,sans-serif'; ctx.textAlign = 'center';
       for (let yy = Math.max(0, this.py - 4); yy <= this.py + 4; yy++) for (let xx = this.px - 4; xx <= this.px + 4; xx++) { const ch = (M.rows[yy] || '')[xx]; if (!NAMES[ch]) continue; const d = Math.abs(xx - this.rx) + Math.abs(yy - this.ry), a = Math.max(0, Math.min(1, (4.5 - d) / 1.5)); if (a <= 0) continue;
@@ -287,6 +288,15 @@ const Field = {
     // light snowfall
     this.snow = this.snow || Array.from({ length: 60 }, () => ({ x: Math.random(), y: Math.random(), v: rand(.04, .09), w: rand(-.02, .02) }));
     ctx.fillStyle = 'rgba(240,246,255,.85)'; for (const f of this.snow) { f.y += f.v * dt; f.x += f.w * dt + Math.sin(this.t + f.y * 9) * .0006; if (f.y > 1) { f.y = 0; f.x = Math.random() } ctx.fillRect(Math.round(f.x * W), Math.round(f.y * H), this.S, this.S) }
+  },
+  dungeonFx(ctx, W, H, T, ox, oy, lamps) {
+    const M = this.map, px = this.rx * T - ox + T / 2, py = this.ry * T - oy + T / 2;
+    if (M.glow === 'cave') { const g = ctx.createRadialGradient(px, py, T * 1.6, px, py, T * 5.5); g.addColorStop(0, 'rgba(4,4,16,0)'); g.addColorStop(1, 'rgba(4,4,16,.62)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H) }
+    if (M.glow === 'ruins') { ctx.save(); ctx.globalCompositeOperation = 'lighter'; for (let i = 0; i < 6; i++) { const cx = (Math.sin(this.t * .13 + i * 1.7) * .5 + .5) * W, cy = (Math.cos(this.t * .11 + i * 2.3) * .5 + .5) * H, r = T * (2.5 + i % 3), g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r); g.addColorStop(0, 'rgba(90,220,200,.07)'); g.addColorStop(1, 'rgba(90,220,200,0)'); ctx.fillStyle = g; ctx.fillRect(cx - r, cy - r, r * 2, r * 2) } ctx.restore() }
+    ctx.save(); ctx.globalCompositeOperation = 'lighter';
+    for (const [lx, ly, tl] of lamps) { const cx = lx * T - ox + T / 2, cy = ly * T - oy + T * (tl === 'save' ? .5 : .1), pul = .75 + .25 * Math.sin(this.t * 2.2 + lx * 1.3 + ly), col = tl === 'crystal' ? '120,200,255' : tl === 'save' ? '255,220,120' : (lx + ly) % 2 ? '255,80,60' : '90,170,255', r = T * (tl === 'crystal' ? 2.2 : 1.5), g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+      g.addColorStop(0, 'rgba(' + col + ',' + (tl === 'crystal' ? .2 : .3) * pul + ')'); g.addColorStop(1, 'rgba(' + col + ',0)'); ctx.fillStyle = g; ctx.fillRect(cx - r, cy - r, r * 2, r * 2) }
+    ctx.restore();
   },
   ambientFx(ctx, W, H, T, ox, oy, dt) { // butterflies / falling leaves / pollen, in world tile coords
     const M = this.map, kind = M.ambient, P = this.amb && this.amb.map === M.id ? this.amb : (this.amb = { map: M.id, list: [] }), cols = M.rows[0].length, rows = M.rows.length, S = this.S;

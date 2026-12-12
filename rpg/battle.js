@@ -639,6 +639,9 @@ const Battle = {
       }
       ctx.globalAlpha = 1;
     }
+    if (B.picking) { const cands = B.picking.list || this.alive(B.picking.kind === 'enemies' ? 'e' : 'p'), q = Math.max(3, B.S + 1), bob = Math.round(Math.sin(B.t * 8) * 2) * q / 2;
+      for (const u of cands) { const p = this.pos(u), L = u.side === 'e', hx = Math.round(L ? p.x + p.h * .42 + 2 * q - bob : p.x - 24 * q + bob), hy = Math.round(p.y - p.h * .5), R = (a, b, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(L ? hx + (10 - a - w) * q : hx + a * q, hy + b * q, w * q, h * q) };
+        R(-1, -1, 12, 7, '#1a1424'); R(0, 0, 6, 5, '#ffffff'); R(6, 1, 4, 2, '#ffffff'); R(0, 3, 6, 2, '#c8d0e0'); R(2, 2, 3, 1, '#1a1424') } }
     // effects
     for (const f of B.fx) {
       f.life -= dt; if (f.life <= 0) continue;
