@@ -20,6 +20,7 @@ const AUD = (() => {
     } catch (e) {}
   }
   const ok = () => ac && ac.state === 'running';
+  document.addEventListener('visibilitychange', () => { try { if (!ac) return; if (document.hidden) ac.suspend(); else ac.resume() } catch (e) {} });
   function setVol(k, v) { vol[k] = v; try { localStorage.setItem('skyshard-vol', JSON.stringify(vol)) } catch (e) {} if (ac) { (k === 'music' ? musG : sfxG).gain.value = v } }
 
   /* ---------- notes ---------- */

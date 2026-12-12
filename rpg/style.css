@@ -104,3 +104,4 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
 #bosscard .bk{font-size:13px;letter-spacing:6px;color:#ffb0a0;text-transform:uppercase;text-shadow:1px 1px 0 #000}
 #bosscard .bn{font-family:"Pixelify Sans",monospace;font-size:clamp(30px,10vw,46px);font-weight:700;color:#fff;letter-spacing:3px;text-shadow:0 0 16px #ff4a3a,3px 3px 0 #3a0a0a}
 @keyframes boss{0%{opacity:0;transform:scale(1.6)}15%{opacity:1;transform:scale(1)}80%{opacity:1}100%{opacity:0}}
+#autosave{position:absolute;left:10px;top:calc(14px + env(safe-area-inset-top));color:#dfe6ff;text-shadow:1px 1px 0 #000;opacity:.85;animation:fadeout 1.6s forwards;pointer-events:none}

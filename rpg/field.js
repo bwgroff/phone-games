@@ -8,6 +8,7 @@ const Field = {
     Game.mode = 'field'; UI.clear(); this.hud(); this.fade = Game.auto ? 0 : 1; this.fadeDir = -1;
     AUD.play(M.music); AUD.ambient(M.amb || null);
     if (!quiet) UI.banner(M.name);
+    if (M.canSave && !Game.auto && S.flags.intro && (!S.savedAt || Date.now() - S.savedAt > 90e3)) { if (saveGame()) { const a = UI.el('div', 'small', '✓ Autosaved'); a.id = 'autosave'; setTimeout(() => a.remove(), 1600) } }
     if (M.onEnter && !this.busy) this.run(EVENTS[M.onEnter]);
   },
   fadeOut() { if (Game.auto) return Promise.resolve(); this.busyFade = true; this.fadeDir = 1; this.fade = Math.max(0, this.fade || 0); return new Promise(r => { const t0 = performance.now(), tick = () => { if (this.fade >= 1 || performance.now() - t0 > 400) { this.busyFade = false; r() } else requestAnimationFrame(tick) }; tick() }) },
@@ -62,7 +63,7 @@ const Field = {
       return;
     }
     const c = this.cell(tx, ty); if (!c) return;
-    const p = this.findPath(tx, ty, !c.walk); if (p) { this.path = p; this.pending = null }
+    const p = this.findPath(tx, ty, !c.walk); if (p) { this.path = p; this.pending = null } else this.badTap = { x: tx, y: ty, t: .45 }
   },
   isCounterBetween(x, y) { const c = this.cell(x, y + 1); return c && /counter$/.test(c.tile) },
   acrossSpot(x, y) { return [x, y + 2] },
@@ -271,6 +272,7 @@ const Field = {
     if (M.id === 'world') { const NAMES = { F: 'Frosthollow', W: 'Thornwick', M: 'Monastery', R: 'Sunken Ruins', I: 'Ironspire' }; ctx.font = '600 12px system-ui,sans-serif'; ctx.textAlign = 'center';
       for (let yy = Math.max(0, this.py - 4); yy <= this.py + 4; yy++) for (let xx = this.px - 4; xx <= this.px + 4; xx++) { const ch = (M.rows[yy] || '')[xx]; if (!NAMES[ch]) continue; const d = Math.abs(xx - this.rx) + Math.abs(yy - this.ry), a = Math.max(0, Math.min(1, (4.5 - d) / 1.5)); if (a <= 0) continue;
         const tx = xx * T - ox + T / 2, ty = yy * T - oy - T * .95, tw = ctx.measureText(NAMES[ch]).width + 12; ctx.globalAlpha = a; ctx.fillStyle = '#0d1452e0'; ctx.fillRect(tx - tw / 2, ty - 10, tw, 17); ctx.strokeStyle = '#e9ecff'; ctx.lineWidth = 1; ctx.strokeRect(tx - tw / 2 + .5, ty - 9.5, tw - 1, 16); ctx.fillStyle = '#fff'; ctx.fillText(NAMES[ch], tx, ty + 3); ctx.globalAlpha = 1 } ctx.textAlign = 'left' }
+    if (this.badTap && this.badTap.t > 0) { this.badTap.t -= dt || .016; const b = this.badTap, q = this.S, cx = b.x * T - ox + T / 2, cy = b.y * T - oy + T / 2; ctx.globalAlpha = Math.min(1, b.t * 4); ctx.strokeStyle = '#ff6b6b'; ctx.lineWidth = q * 1.5; ctx.beginPath(); ctx.moveTo(cx - T * .22, cy - T * .22); ctx.lineTo(cx + T * .22, cy + T * .22); ctx.moveTo(cx + T * .22, cy - T * .22); ctx.lineTo(cx - T * .22, cy + T * .22); ctx.stroke(); ctx.globalAlpha = 1 }
     if (this.path.length) { const [gx, gy] = this.path[this.path.length - 1]; ctx.strokeStyle = '#ffd86bcc'; ctx.lineWidth = 2; ctx.strokeRect(gx * T - ox + 3, gy * T - oy + 3, T - 6, T - 6) }
     if (M.id !== 'town' && !M.night) { const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .4, W / 2, H / 2, Math.max(W, H) * .78); g.addColorStop(0, '#0000'); g.addColorStop(1, M.id === 'world' ? '#0002' : '#0008'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H) }
     if (this.fade > 0 || this.fadeDir > 0) { this.fade = Math.max(0, Math.min(1, (this.fade || 0) + (this.fadeDir || -1) * (dt || .016) * (this.fadeDir > 0 ? 6 : 3.2))); if (this.fade > 0) { ctx.fillStyle = 'rgba(0,0,0,' + this.fade + ')'; ctx.fillRect(0, 0, W, H) } }
