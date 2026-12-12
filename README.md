@@ -44,6 +44,8 @@ A short 16-bit RPG that lives in `rpg/` and is loaded by `games/6.html`. It does
 | `battle.js` | Turn timeline, elemental marks and reactions, telegraphed charges, signature commands, auto-battle AI |
 | `mini.js` | Timed hits, rhythm songs, interval ear test, motion gestures, tilt balance (each with a touch fallback) |
 | `field.js`, `menu.js`, `main.js` | Exploration and the event runner, menus and shops, the title/crawl/ending and main loop |
-| `gfx.js`, `audio.js` | Procedural pixel sprites and tiles, and the chiptune sequencer and soundtrack |
+| `sprite3d.js` | Monster renderer: 3D primitives, lit and quantized to colour ramps with dithering and outlines |
+| `people.js` | 16×24 chibi character sprites with shading, four facings and battle poses |
+| `gfx.js`, `audio.js` | Tiles, wall faces, tall props and battle backdrops, plus the chiptune sequencer and soundtrack |
 
 Testing hooks: `games/6.html?autotest` boots without the title screen and auto-advances dialogue. With `Game.autoBattle = true`, battles use the AI. `Battle.start(form, { sim: 1 })` runs a battle instantly with no rendering, which the balance simulator uses.

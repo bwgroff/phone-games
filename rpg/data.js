@@ -17,16 +17,16 @@ DB.REACT = {
 
 /* ---------- characters ---------- */
 DB.CHARS = {
-  sera: { name: 'Sera', role: 'Shardsinger', spr: { hair: '#5fd0b8', hairStyle: 'pony', cloth: '#c2414a', pants: '#3a3048', cape: '#7a2a3a' },
+  sera: { name: 'Sera', role: 'Shardsinger', spr: { hair: '#3fc8a8', hairStyle: 'pony', cloth: '#c8384a', pants: '#3a3048', cape: '#6a2a6a', boot: '#6a3a2a', accent: '#ffd86b', belt: 1, weapon: 'rod', gem: '#ff9a3a' },
     base: { hp: 110, mp: 34, str: 8, mag: 14, def: 6, mdef: 10, spd: 10 }, grow: { hp: 40, mp: 6.5, str: 1.6, mag: 2.7, def: 1.2, mdef: 2, spd: .45 },
     cmds: ['attack', 'magic', 'sing', 'item'], wtype: ['rod', 'harp'] },
-  kael: { name: 'Kael', role: 'Runeknight', spr: { hair: '#e8d07a', hairStyle: 'spiky', cloth: '#5a6a8a', pants: '#2a3048', cape: '#2a3a6a' },
+  kael: { name: 'Kael', role: 'Runeknight', spr: { hair: '#f0d070', hairStyle: 'spiky', cloth: '#4a5a8a', pants: '#2a3048', cape: '#2a3a7a', boot: '#3a3048', armor: 1, accent: '#d8b04a', weapon: 'sword' },
     base: { hp: 150, mp: 12, str: 13, mag: 7, def: 10, mdef: 6, spd: 8 }, grow: { hp: 52, mp: 3, str: 2.7, mag: 1.2, def: 2, mdef: 1.3, spd: .4 },
     cmds: ['attack', 'tech', 'magic', 'item'], wtype: ['sword'] },
-  brann: { name: 'Brann', role: 'Monk', spr: { hair: '#2a1a10', hairStyle: 'bald', cloth: '#d88a2a', pants: '#6a3a1a', beard: '#2a1a10', skin: '#c08a5a' },
+  brann: { name: 'Brann', role: 'Monk', spr: { hairStyle: 'bald', cloth: '#e08a2a', pants: '#7a3a1a', beard: '#3a2214', skin: '#c88a5a', sash: 1, accent: '#c23b3b', boot: '#4a2a1a', weapon: 'fist' },
     base: { hp: 165, mp: 8, str: 15, mag: 4, def: 8, mdef: 5, spd: 11 }, grow: { hp: 56, mp: 2, str: 3, mag: .8, def: 1.6, mdef: 1.1, spd: .55 },
     cmds: ['attack', 'form', 'magic', 'item'], wtype: ['fist'] },
-  mira: { name: 'Mira', role: 'Tinker', spr: { hair: '#c84a8a', hairStyle: 'short', cloth: '#3a8a6a', pants: '#4a3a2a', hood: null },
+  mira: { name: 'Mira', role: 'Tinker', spr: { hair: '#e0508a', hairStyle: 'short', cloth: '#3a8a6a', pants: '#4a3a2a', band: 1, accent: '#8a6a3a', belt: 1, boot: '#5a3a2a', weapon: 'dagger' },
     base: { hp: 100, mp: 20, str: 10, mag: 9, def: 6, mdef: 8, spd: 14 }, grow: { hp: 38, mp: 4, str: 2.1, mag: 1.7, def: 1.3, mdef: 1.6, spd: .7 },
     cmds: ['attack', 'gadget', 'steal', 'magic', 'item'], wtype: ['dagger'] },
 };

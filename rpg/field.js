@@ -173,22 +173,35 @@ const Field = {
     const T = 16 * this.S, cam = this.cam(); let ox = cam.x, oy = cam.y;
     if (this.shakeT > 0) { this.shakeT -= dt; ox += rand(-6, 6); oy += rand(-6, 6) }
     ctx.imageSmoothingEnabled = false; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
-    const x0 = Math.floor(ox / T), y0 = Math.floor(oy / T), x1 = Math.ceil((ox + W) / T), y1 = Math.ceil((oy + H) / T), fr = (this.t * 2 | 0) % 2;
+    const x0 = Math.floor(ox / T), y0 = Math.floor(oy / T) - 1, x1 = Math.ceil((ox + W) / T), y1 = Math.ceil((oy + H) / T) + 1, fr = (this.t * 2 | 0) % 2;
+    const WATER = new Set(['sea', 'water', 'murk']), wet = (x, y) => { const c = this.cell(x, y); return !c || WATER.has(c.tile) || c.tile === 'bridge' || c.tile === 'vbridge' };
+    const tall = [];
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-      const c = this.cell(x, y); if (!c) continue;
-      const img = GFX.tile(c.tile, (x * 7 + y * 13) % 3, GFX.ANIM.has(c.tile) ? fr : 0);
-      ctx.drawImage(img, x * T - ox, y * T - oy, T, T);
-      if (this.chestAt(x, y)) this.drawChest(ctx, x * T - ox, y * T - oy, T, Game.s.flags['chest:' + M.id + ':' + x + ',' + y]);
+      const c = this.cell(x, y); if (!c) continue; const sx = x * T - ox, sy = y * T - oy, v = (x * 7 + y * 13) % 3;
+      if (GFX.isWall(c.tile)) { const below = this.cell(x, y + 1); ctx.drawImage(GFX.wallTile(c.tile, !below || GFX.isWall(below.tile), v), sx, sy, T, T); continue }
+      ctx.drawImage(GFX.tile(c.tile, v, GFX.ANIM.has(c.tile) ? fr : 0), sx, sy, T, T);
+      const up = this.cell(x, y - 1); if (up && GFX.isWall(up.tile)) { ctx.fillStyle = '#0005'; ctx.fillRect(sx, sy, T, this.S * 3); ctx.fillStyle = '#0003'; ctx.fillRect(sx, sy + this.S * 3, T, this.S * 2) }
+      if (WATER.has(c.tile)) { const f = '#ffffffb0', s2 = this.S; if (!wet(x, y - 1)) { ctx.fillStyle = f; ctx.fillRect(sx, sy, T, s2); ctx.fillStyle = '#0004'; ctx.fillRect(sx, sy + s2, T, s2) } if (!wet(x, y + 1)) { ctx.fillStyle = f; ctx.fillRect(sx, sy + T - s2, T, s2) } if (!wet(x - 1, y)) { ctx.fillStyle = f; ctx.fillRect(sx, sy, s2, T) } if (!wet(x + 1, y)) { ctx.fillStyle = f; ctx.fillRect(sx + T - s2, sy, s2, T) } }
+      if (c.tile === 'road') { const S2 = this.S * 2, ok = (xx, yy) => { const n = this.cell(xx, yy); return !n || ['road', 'bridge', 'vbridge', 'town', 'cave', 'monastery', 'ruins', 'tower', 'barricade'].includes(n.tile) || (n.L && n.L.enter) };
+        ctx.fillStyle = '#4aa040'; if (!ok(x, y - 1)) ctx.fillRect(sx, sy, T, S2); if (!ok(x, y + 1)) ctx.fillRect(sx, sy + T - S2, T, S2); if (!ok(x - 1, y)) ctx.fillRect(sx, sy, S2, T); if (!ok(x + 1, y)) ctx.fillRect(sx + T - S2, sy, S2, T);
+        ctx.fillStyle = '#8a6a3a66'; if (!ok(x, y - 1)) ctx.fillRect(sx, sy + S2, T, this.S); if (!ok(x, y + 1)) ctx.fillRect(sx, sy + T - S2 - this.S, T, this.S) }
+      const pr = GFX.prop(c.tile, v, GFX.ANIM.has(c.tile) ? fr : 0); if (pr) tall.push({ y, x, img: pr, prop: 1 });
+      if (this.chestAt(x, y)) tall.push({ y, x, chest: Game.s.flags['chest:' + M.id + ':' + x + ',' + y] });
     }
-    const people = this.npcs().map(n => ({ x: n.x, y: n.y, spr: typeof n.spr === 'string' ? DB.CHARS[n.spr].spr : n.spr, dir: n.dir || 0, f: 0 }));
+    for (const n of this.npcs()) tall.push({ y: n.y, x: n.x, img: GFX.person(typeof n.spr === 'string' ? DB.CHARS[n.spr].spr : n.spr, n.dir || 0, (this.t * 1.2 | 0) % 2 && n.idle ? 1 : 0), person: 1 });
     const lead = Game.s.party[0] || 'sera';
-    people.push({ x: this.rx, y: this.ry, spr: DB.CHARS[lead].spr, dir: this.dir, f: this.from ? (this.moveT < .5 ? this.frame : 0) : 0, me: 1 });
-    people.sort((a, b) => a.y - b.y);
-    for (const p of people) { ctx.drawImage(GFX.person(p.spr, p.dir, p.f), Math.round(p.x * T - ox), Math.round(p.y * T - oy - this.S * 3), T, T) }
+    tall.push({ y: this.ry, x: this.rx, img: GFX.person(DB.CHARS[lead].spr, this.dir, this.from ? (this.moveT < .5 ? this.frame : 0) : 0), person: 1, me: 1 });
+    tall.sort((a, b) => a.y - b.y || (a.person ? 1 : 0) - (b.person ? 1 : 0));
+    for (const o of tall) {
+      const sx = Math.round(o.x * T - ox), sy = Math.round(o.y * T - oy);
+      if (o.chest !== undefined && !o.img) { this.drawChest(ctx, sx, sy, T, o.chest); continue }
+      if (o.person) { ctx.fillStyle = '#0004'; ctx.beginPath(); ctx.ellipse(sx + T / 2, sy + T - this.S * 1.5, T * .34, this.S * 2, 0, 0, 7); ctx.fill(); ctx.drawImage(o.img, sx, sy - T / 2 - this.S, T, T * 1.5); continue }
+      ctx.drawImage(o.img, sx, sy - T / 2, T, T * 1.5);
+    }
     if (this.path.length) { const [gx, gy] = this.path[this.path.length - 1]; ctx.strokeStyle = '#ffd86bcc'; ctx.lineWidth = 2; ctx.strokeRect(gx * T - ox + 3, gy * T - oy + 3, T - 6, T - 6) }
-    if (M.id === 'world' || M.id === 'mine' || M.id === 'ruins' || M.id === 'spire') { /* vignette */ const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .35, W / 2, H / 2, Math.max(W, H) * .75); g.addColorStop(0, '#0000'); g.addColorStop(1, M.id === 'world' ? '#0003' : '#000a'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H) }
+    if (M.id !== 'town') { const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .4, W / 2, H / 2, Math.max(W, H) * .78); g.addColorStop(0, '#0000'); g.addColorStop(1, M.id === 'world' ? '#0002' : '#0008'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H) }
   },
-  drawChest(ctx, x, y, T, open) { const s = T / 16; ctx.fillStyle = '#6a4422'; ctx.fillRect(x + 2 * s, y + 5 * s, 12 * s, 9 * s); ctx.fillStyle = open ? '#2a1a10' : '#a8743f'; ctx.fillRect(x + 2 * s, y + 4 * s, 12 * s, 4 * s); ctx.fillStyle = '#ffd86b'; ctx.fillRect(x + 7 * s, y + 7 * s, 2 * s, 3 * s) },
+  drawChest(ctx, x, y, T, open) { const s = T / 16; ctx.fillStyle = '#0004'; ctx.fillRect(x + 2 * s, y + 14 * s, 13 * s, 2 * s); ctx.fillStyle = '#3a200e'; ctx.fillRect(x + 1 * s, y + 3 * s, 14 * s, 12 * s); ctx.fillStyle = '#8a5428'; ctx.fillRect(x + 2 * s, y + 8 * s, 12 * s, 6 * s); ctx.fillStyle = open ? '#1a0e06' : '#b07038'; ctx.fillRect(x + 2 * s, y + 4 * s, 12 * s, 4 * s); ctx.fillStyle = '#d8a050'; ctx.fillRect(x + 2 * s, y + 4 * s, 12 * s, 1 * s); ctx.fillStyle = '#d8b04a'; ctx.fillRect(x + 2 * s, y + 8 * s, 12 * s, 1 * s); ctx.fillStyle = '#ffe48a'; ctx.fillRect(x + 7 * s, y + 7 * s, 2 * s, 3 * s) },
 };
 addEventListener('keydown', e => { Field.keys = Field.keys || {}; Field.keys[e.key] = true });
 addEventListener('keyup', e => { Field.keys = Field.keys || {}; Field.keys[e.key] = false });

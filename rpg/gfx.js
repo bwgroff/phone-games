@@ -1,184 +1,195 @@
-/* Skyshard graphics: every sprite, tile and backdrop is generated in code as true pixels
-   (integer rects on small canvases, then scaled with smoothing off). */
+/* Skyshard graphics: tiles, tall props, battle backdrops. Everything is generated in code as true
+   pixels with SNES-style colour ramps (see S3D.ramp), ordered dithering and coloured outlines.
+   People live in people.js, monsters in sprite3d.js. */
 const GFX = (() => {
   const T = 16;
   function rng(seed) { let a = seed >>> 0; return () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296 } }
   function canvas(w, h) { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); x.imageSmoothingEnabled = false; return [c, x] }
-  const P = (x, X, Y, W, H, col) => { x.fillStyle = col; x.fillRect(X, Y, W, H) };
-  function ell(x, cx, cy, rx, ry, col) { x.fillStyle = col; for (let j = -ry; j <= ry; j++) { const w = Math.round(rx * Math.sqrt(Math.max(0, 1 - (j * j) / ((ry + .5) * (ry + .5))))); x.fillRect(Math.round(cx - w), Math.round(cy + j), w * 2 + 1, 1) } }
-  function poly(x, pts, col) { // pixel scanline fill
-    let y0 = 1e9, y1 = -1e9; for (const p of pts) { y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]) }
-    x.fillStyle = col;
-    for (let y = Math.floor(y0); y <= Math.ceil(y1); y++) { const xs = []; for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; if ((a[1] <= y + .5 && b[1] > y + .5) || (b[1] <= y + .5 && a[1] > y + .5)) xs.push(a[0] + (y + .5 - a[1]) / (b[1] - a[1]) * (b[0] - a[0])) }
-      xs.sort((p, q) => p - q); for (let i = 0; i + 1 < xs.length; i += 2) x.fillRect(Math.round(xs[i]), y, Math.max(1, Math.round(xs[i + 1]) - Math.round(xs[i])), 1) }
-  }
-  function outline(c, col) { // 1px dark outline around opaque pixels
-    const x = c.getContext('2d'), d = x.getImageData(0, 0, c.width, c.height), a = d.data, W = c.width, H = c.height, o = new Uint8ClampedArray(a);
-    const rgb = hex(col);
-    for (let y = 0; y < H; y++) for (let i = 0; i < W; i++) { const k = (y * W + i) * 4; if (a[k + 3]) continue;
-      const n = (i > 0 && a[k - 4 + 3]) || (i < W - 1 && a[k + 4 + 3]) || (y > 0 && a[k - W * 4 + 3]) || (y < H - 1 && a[k + W * 4 + 3]);
-      if (n) { o[k] = rgb[0]; o[k + 1] = rgb[1]; o[k + 2] = rgb[2]; o[k + 3] = 255 } }
-    d.data.set(o); x.putImageData(d, 0, 0); return c;
-  }
   const hex = h => [1, 3, 5].map(i => parseInt(h.slice(i, i + 2), 16));
   function shade(h, f) { const c = hex(h).map(v => Math.max(0, Math.min(255, Math.round(f > 0 ? v + (255 - v) * f : v * (1 + f))))); return '#' + c.map(v => v.toString(16).padStart(2, '0')).join('') }
+  const R = (h, i) => { const c = S3D.ramp(h)[i]; return 'rgb(' + c[0] + ',' + c[1] + ',' + c[2] + ')' };
+  const BAY = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+  const P = (x, X, Y, W, H, col) => { x.fillStyle = col; x.fillRect(X, Y, W, H) };
+  function ell(x, cx, cy, rx, ry, col) { x.fillStyle = col; for (let j = -ry; j <= ry; j++) { const w = Math.round(rx * Math.sqrt(Math.max(0, 1 - (j * j) / ((ry + .5) * (ry + .5))))); x.fillRect(Math.round(cx - w), Math.round(cy + j), w * 2 + 1, 1) } }
+  function poly(x, pts, col) { let y0 = 1e9, y1 = -1e9; for (const p of pts) { y0 = Math.min(y0, p[1]); y1 = Math.max(y1, p[1]) } x.fillStyle = col;
+    for (let y = Math.floor(y0); y <= Math.ceil(y1); y++) { const xs = []; for (let i = 0; i < pts.length; i++) { const a = pts[i], b = pts[(i + 1) % pts.length]; if ((a[1] <= y + .5 && b[1] > y + .5) || (b[1] <= y + .5 && a[1] > y + .5)) xs.push(a[0] + (y + .5 - a[1]) / (b[1] - a[1]) * (b[0] - a[0])) } xs.sort((p, q) => p - q); for (let i = 0; i + 1 < xs.length; i += 2) x.fillRect(Math.round(xs[i]), y, Math.max(1, Math.round(xs[i + 1]) - Math.round(xs[i])), 1) } }
+  /* dithered texture: per-pixel ramp index from smooth noise */
+  function tex(x, w, h, base, r, lo, hi, scale, ox, oy) {
+    const n = (X, Y) => Math.sin(X * .9 + r() * 0) * .3 + Math.sin(Y * 1.3 + X * .4) * .3;
+    const seed = r() * 100;
+    for (let y = 0; y < h; y++) for (let X = 0; X < w; X++) {
+      const v = (Math.sin((X + seed) * scale) + Math.sin((y + seed * .7) * scale * 1.3) + Math.sin((X + y) * scale * .7 + seed)) / 6 + .5;
+      const t = lo + (hi - lo) * v + (BAY[(y & 3) * 4 + (X & 3)] / 16 - .5) * .9;
+      P(x, X + (ox || 0), y + (oy || 0), 1, 1, R(base, Math.max(0, Math.min(5, Math.round(t)))));
+    }
+  }
+  function speck(x, r, n, cols, w, h) { for (let i = 0; i < n; i++) P(x, r() * (w || 16) | 0, r() * (h || 16) | 0, 1, 1, cols[i % cols.length]) }
+  function outline(c, col) { const x = c.getContext('2d'), d = x.getImageData(0, 0, c.width, c.height), a = d.data, W = c.width, H = c.height, o = new Uint8ClampedArray(a), rgb = hex(col);
+    for (let y = 0; y < H; y++) for (let i = 0; i < W; i++) { const k = (y * W + i) * 4; if (a[k + 3]) continue; const nb = (i > 0 && a[k - 1]) || (i < W - 1 && a[k + 7]) || (y > 0 && a[k - W * 4 + 3]) || (y < H - 1 && a[k + W * 4 + 3]); if (nb) { o[k] = rgb[0]; o[k + 1] = rgb[1]; o[k + 2] = rgb[2]; o[k + 3] = 255 } }
+    d.data.set(o); x.putImageData(d, 0, 0); return c }
 
-  /* ---------------- tiles ---------------- */
-  const tileCache = {};
+  /* ---------------- ground tiles ---------------- */
+  const G = '#4aa040', SN = '#dfe8f8', SA = '#e0c888', DI = '#b08a52';
   const TILE = {
-    grass(x, r) { P(x, 0, 0, 16, 16, '#3f9a3a'); for (let i = 0; i < 14; i++) P(x, r() * 16 | 0, r() * 16 | 0, 1, 2, r() < .5 ? '#55b548' : '#2f7f2e') },
-    plains(x, r) { TILE.grass(x, r); for (let i = 0; i < 3; i++) { const X = r() * 14 | 0, Y = r() * 14 | 0; P(x, X, Y, 2, 2, ['#ffe27a', '#ff9ec7', '#fff'][i % 3]) } },
-    forest(x, r) { P(x, 0, 0, 16, 16, '#2f7f2e'); for (const [cx, cy] of [[4, 5], [11, 4], [8, 11]]) { ell(x, cx, cy, 4, 4, '#1d5a25'); ell(x, cx - 1, cy - 1, 2, 2, '#3a9a3f'); P(x, cx, cy + 3, 1, 2, '#5a3a1c') } },
-    pine(x, r) { P(x, 0, 0, 16, 16, '#e8f0ff'); for (const [cx, cy] of [[5, 3], [11, 8]]) { poly(x, [[cx, cy], [cx + 4, cy + 7], [cx - 4, cy + 7]], '#2c5e4a'); P(x, cx - 2, cy + 3, 4, 1, '#fff'); P(x, cx, cy + 7, 1, 2, '#5a3a1c') } },
-    snow(x, r) { P(x, 0, 0, 16, 16, '#e8f0ff'); for (let i = 0; i < 8; i++) P(x, r() * 16 | 0, r() * 16 | 0, 2, 1, '#c8d6f5') },
-    mountain(x, r) { P(x, 0, 0, 16, 16, '#3f9a3a'); poly(x, [[8, 1], [16, 15], [0, 15]], '#7a6a5a'); poly(x, [[8, 1], [16, 15], [9, 15]], '#5c4f43'); poly(x, [[8, 1], [11, 6], [5, 6]], '#f4f6ff') },
-    snowmtn(x, r) { P(x, 0, 0, 16, 16, '#e8f0ff'); poly(x, [[8, 1], [16, 15], [0, 15]], '#8c97b5'); poly(x, [[8, 1], [16, 15], [9, 15]], '#6a7594'); poly(x, [[8, 1], [12, 8], [4, 8]], '#fff') },
-    hills(x, r) { P(x, 0, 0, 16, 16, '#4f9a3a'); ell(x, 5, 9, 5, 3, '#6cb04a'); ell(x, 12, 12, 4, 3, '#6cb04a'); P(x, 2, 8, 5, 1, '#8ccf5e') },
-    sea(x, r, f) { P(x, 0, 0, 16, 16, '#2a5bd7'); for (let i = 0; i < 4; i++) { const X = (r() * 12 + f * 3) % 14 | 0, Y = r() * 15 | 0; P(x, X, Y, 3, 1, '#7aa6ff') } },
-    road(x, r) { TILE.grass(x, r); P(x, 3, 0, 10, 16, '#c9a86a'); for (let i = 0; i < 6; i++) P(x, 4 + r() * 8 | 0, r() * 16 | 0, 1, 1, '#a88a50') },
-    sand(x, r) { P(x, 0, 0, 16, 16, '#e9d39a'); for (let i = 0; i < 8; i++) P(x, r() * 16 | 0, r() * 16 | 0, 1, 1, '#c9b07a') },
-    bridge(x) { P(x, 0, 0, 16, 16, '#2a5bd7'); P(x, 0, 2, 16, 12, '#9a6a3a'); for (let i = 0; i < 16; i += 4) P(x, i, 2, 1, 12, '#6a4422'); P(x, 0, 2, 16, 1, '#c99a5a'); P(x, 0, 13, 16, 1, '#5a3a1c') },
-    vbridge(x) { P(x, 0, 0, 16, 16, '#2a5bd7'); P(x, 2, 0, 12, 16, '#9a6a3a'); for (let i = 0; i < 16; i += 4) P(x, 2, i, 12, 1, '#6a4422'); P(x, 2, 0, 1, 16, '#c99a5a'); P(x, 13, 0, 1, 16, '#5a3a1c') },
-    rocks(x, r) { TILE.grass(x, r); ell(x, 5, 9, 4, 4, '#857a6a'); ell(x, 11, 10, 4, 3, '#6e6456'); ell(x, 4, 8, 2, 1, '#a89c88') },
-    barricade(x) { P(x, 0, 0, 16, 16, '#c9a86a'); P(x, 1, 5, 14, 7, '#6a6f7a'); for (let i = 1; i < 15; i += 4) P(x, i, 5, 2, 7, '#c23b3b'); P(x, 0, 12, 16, 2, '#3a3f4a') },
-    town(x, r) { TILE.grass(x, r); P(x, 2, 7, 6, 6, '#e8d8b0'); poly(x, [[1, 7], [5, 3], [9, 7]], '#b5462f'); P(x, 9, 9, 6, 5, '#e8d8b0'); poly(x, [[8, 9], [12, 5], [16, 9]], '#3a5fa8'); P(x, 4, 10, 2, 3, '#5a3a1c'); P(x, 11, 11, 2, 3, '#5a3a1c') },
-    cave(x, r) { TILE.snow(x, r); ell(x, 8, 9, 7, 6, '#6a7594'); ell(x, 8, 11, 4, 4, '#111522'); P(x, 4, 14, 8, 2, '#111522') },
-    monastery(x, r) { TILE.hills(x, r); P(x, 3, 6, 10, 8, '#d8cfb8'); poly(x, [[2, 6], [8, 1], [14, 6]], '#8a3a2a'); P(x, 7, 9, 2, 5, '#4a2a1a'); P(x, 4, 8, 2, 2, '#ffd86b'); P(x, 10, 8, 2, 2, '#ffd86b') },
-    ruins(x, r) { TILE.sand(x, r); for (const X of [2, 7, 12]) { P(x, X, 4 + (X % 3), 3, 10 - (X % 3), '#a9b8b0'); P(x, X, 4 + (X % 3), 3, 1, '#d8e6de') } P(x, 0, 14, 16, 2, '#7d8c84') },
-    tower(x, r) { TILE.grass(x, r); P(x, 5, 1, 6, 14, '#4a4f5c'); P(x, 4, 0, 8, 2, '#2a2e38'); P(x, 7, 4, 2, 2, '#ff5a3a'); P(x, 7, 8, 2, 2, '#ff5a3a'); P(x, 6, 12, 4, 3, '#1a1d24') },
-    /* interiors */
-    cavefloor(x, r) { P(x, 0, 0, 16, 16, '#3a3f58'); for (let i = 0; i < 10; i++) P(x, r() * 16 | 0, r() * 16 | 0, 2, 1, r() < .5 ? '#4a5070' : '#2c3048') },
-    cavewall(x, r) { P(x, 0, 0, 16, 16, '#1c2033'); P(x, 0, 11, 16, 5, '#2a2f48'); for (let i = 0; i < 6; i++) P(x, r() * 15 | 0, r() * 10 | 0, 2, 2, '#262b42'); P(x, 0, 11, 16, 1, '#4a5070') },
-    ice(x, r) { P(x, 0, 0, 16, 16, '#9fd0ff'); P(x, 2, 3, 6, 1, '#e8f6ff'); P(x, 9, 10, 5, 1, '#e8f6ff') },
-    crystal(x, r) { TILE.cavefloor(x, r); poly(x, [[8, 0], [12, 7], [10, 15], [6, 15], [4, 7]], '#7fd8ff'); poly(x, [[8, 0], [12, 7], [10, 15], [8, 15]], '#4aa8e8'); P(x, 6, 4, 1, 5, '#e8fbff') },
-    stone(x, r) { P(x, 0, 0, 16, 16, '#8a8a92'); P(x, 0, 0, 16, 1, '#a4a4ac'); P(x, 0, 8, 16, 1, '#6e6e78'); P(x, 8, 0, 1, 8, '#6e6e78'); P(x, 3, 8, 1, 8, '#6e6e78') },
-    wall(x, r) { P(x, 0, 0, 16, 16, '#4a4a5a'); for (let y = 0; y < 16; y += 4) { P(x, 0, y, 16, 1, '#35354a'); P(x, (y % 8) ? 4 : 10, y, 1, 4, '#35354a') } P(x, 0, 12, 16, 4, '#2a2a3a') },
-    wood(x, r) { P(x, 0, 0, 16, 16, '#a8743f'); for (let y = 0; y < 16; y += 4) P(x, 0, y, 16, 1, '#8a5a2c'); P(x, r() * 12 | 0, 2, 3, 1, '#c08a50') },
-    woodwall(x) { P(x, 0, 0, 16, 16, '#d8c8a0'); P(x, 0, 12, 16, 4, '#8a5a2c'); P(x, 0, 0, 16, 2, '#b8a880') },
-    carpet(x) { P(x, 0, 0, 16, 16, '#a8323a'); P(x, 1, 1, 14, 14, '#c2414a'); P(x, 3, 3, 10, 10, '#a8323a') },
-    door(x) { P(x, 0, 0, 16, 16, '#3a2a1a'); P(x, 2, 1, 12, 15, '#7a4a22'); P(x, 10, 8, 2, 2, '#ffd86b') },
-    exit(x, r) { TILE.cavefloor(x, r); for (let i = 0; i < 4; i++) P(x, 2 + i * 2, 12 - i * 3, 12 - i * 4, 2, '#8fa0d8') },
-    counter(x) { P(x, 0, 0, 16, 16, '#a8743f'); P(x, 0, 3, 16, 10, '#6a4422'); P(x, 0, 3, 16, 2, '#c08a50') },
-    table(x) { P(x, 0, 0, 16, 16, '#a8743f'); ell(x, 8, 8, 6, 5, '#7a4a22'); ell(x, 8, 7, 5, 4, '#9a6232') },
-    bed(x) { P(x, 0, 0, 16, 16, '#a8743f'); P(x, 2, 1, 12, 14, '#e8e8f0'); P(x, 2, 6, 12, 9, '#3a6ac8'); P(x, 4, 2, 8, 3, '#fff') },
-    shelf(x) { P(x, 0, 0, 16, 16, '#6a4422'); for (let y = 2; y < 16; y += 5) { P(x, 1, y, 14, 4, '#3a2a1a'); for (let i = 2; i < 14; i += 3) P(x, i, y + 1, 2, 3, ['#c23b3b', '#3a6ac8', '#e8c84a', '#4aa84a'][(i + y) % 4]) } },
-    pillar(x) { P(x, 0, 0, 16, 16, '#8a8a92'); P(x, 4, 0, 8, 16, '#d8d8e0'); P(x, 4, 0, 2, 16, '#f0f0f8'); P(x, 10, 0, 2, 16, '#a8a8b4') },
-    statue(x) { TILE.stone(x); ell(x, 8, 4, 3, 3, '#c8c0a8'); P(x, 5, 7, 6, 7, '#c8c0a8'); P(x, 4, 13, 8, 3, '#8a8474') },
-    altar(x) { TILE.stone(x); P(x, 2, 6, 12, 8, '#d8cfb8'); P(x, 2, 6, 12, 2, '#fff2c8'); P(x, 7, 3, 2, 3, '#ffd86b') },
-    water(x, r, f) { P(x, 0, 0, 16, 16, '#1e4aa8'); for (let i = 0; i < 3; i++) P(x, (r() * 12 + f * 4) % 14 | 0, r() * 15 | 0, 3, 1, '#5a86e8') },
-    murk(x, r, f) { P(x, 0, 0, 16, 16, '#1d5a5a'); for (let i = 0; i < 3; i++) P(x, (r() * 12 + f * 3) % 14 | 0, r() * 15 | 0, 3, 1, '#3a8a8a') },
-    ruinfloor(x, r) { P(x, 0, 0, 16, 16, '#6a8a82'); P(x, 0, 0, 16, 1, '#8aaaa0'); P(x, 0, 0, 1, 16, '#8aaaa0'); for (let i = 0; i < 4; i++) P(x, r() * 15 | 0, r() * 15 | 0, 1, 1, '#4a7a6a') },
-    ruinwall(x, r) { P(x, 0, 0, 16, 16, '#3a5550'); for (let y = 0; y < 12; y += 4) { P(x, 0, y, 16, 1, '#2a403c'); P(x, (y % 8) ? 3 : 9, y, 1, 4, '#2a403c') } P(x, 0, 12, 16, 4, '#24363a'); P(x, r() * 12 | 0, 2, 2, 3, '#3a8a5a') },
-    lever(x, r) { TILE.ruinfloor(x, r); P(x, 5, 10, 6, 4, '#5a5f6a'); P(x, 7, 3, 2, 8, '#a8a8b4'); ell(x, 8, 3, 2, 2, '#c23b3b') },
-    leverdown(x, r) { TILE.ruinfloor(x, r); P(x, 5, 10, 6, 4, '#5a5f6a'); P(x, 8, 8, 6, 2, '#a8a8b4'); ell(x, 13, 9, 2, 2, '#4aa84a') },
-    metal(x, r) { P(x, 0, 0, 16, 16, '#4a505c'); P(x, 0, 0, 16, 1, '#6a707c'); P(x, 0, 0, 1, 16, '#6a707c'); P(x, 3, 3, 1, 1, '#2a2e38'); P(x, 12, 12, 1, 1, '#2a2e38') },
-    metalwall(x) { P(x, 0, 0, 16, 16, '#2a2e38'); P(x, 0, 0, 16, 3, '#3a3f4c'); for (let i = 1; i < 16; i += 5) P(x, i, 4, 3, 7, '#1a1d24'); P(x, 0, 12, 16, 4, '#1a1d24'); P(x, 6, 6, 4, 2, '#ff5a3a') },
-    grate(x) { P(x, 0, 0, 16, 16, '#1a1d24'); for (let i = 0; i < 16; i += 3) P(x, i, 0, 1, 16, '#4a505c') },
-    machine(x, r, f) { TILE.metal(x, r); P(x, 2, 2, 12, 12, '#3a3f4c'); P(x, 4, 4, 8, 6, f ? '#3ad8ff' : '#2a98c8'); P(x, 4, 11, 2, 2, '#ff5a3a'); P(x, 10, 11, 2, 2, '#ffd86b') },
-    redcarpet(x) { P(x, 0, 0, 16, 16, '#5a0f1a'); P(x, 2, 0, 12, 16, '#8a1a2a'); P(x, 2, 0, 1, 16, '#d8a84a'); P(x, 13, 0, 1, 16, '#d8a84a') },
-    dirt(x, r) { P(x, 0, 0, 16, 16, '#8a6a42'); for (let i = 0; i < 8; i++) P(x, r() * 16 | 0, r() * 16 | 0, 1, 1, '#6a4a2a') },
-    flowers(x, r) { TILE.grass(x, r); for (let i = 0; i < 5; i++) P(x, r() * 14 | 0, r() * 14 | 0, 2, 2, ['#ff9ec7', '#ffe27a', '#b8a0ff'][i % 3]) },
-    hedge(x, r) { P(x, 0, 0, 16, 16, '#2a6a2a'); for (let i = 0; i < 10; i++) ell(x, r() * 16 | 0, r() * 16 | 0, 2, 2, '#3a8a3a') },
-    fence(x, r) { TILE.grass(x, r); P(x, 0, 6, 16, 2, '#a8743f'); P(x, 0, 10, 16, 2, '#a8743f'); P(x, 2, 4, 2, 10, '#8a5a2c'); P(x, 12, 4, 2, 10, '#8a5a2c') },
-    well(x, r) { TILE.grass(x, r); ell(x, 8, 9, 6, 5, '#8a8a92'); ell(x, 8, 9, 4, 3, '#1e4aa8'); P(x, 2, 2, 2, 7, '#6a4422'); P(x, 12, 2, 2, 7, '#6a4422'); P(x, 1, 1, 14, 2, '#8a3a2a') },
-    sign(x, r) { TILE.grass(x, r); P(x, 7, 8, 2, 7, '#6a4422'); P(x, 3, 3, 10, 6, '#a8743f'); P(x, 4, 5, 8, 1, '#5a3a1c') },
-    save(x, r, f) { P(x, 0, 0, 16, 16, '#22264a'); ell(x, 8, 8, 6, 6, f ? '#ffd86b' : '#ffb84a'); ell(x, 8, 8, 4, 4, '#fff6c8'); poly(x, [[8, 1], [10, 8], [8, 15], [6, 8]], '#ffffff') },
+    grass(x, r) { tex(x, 16, 16, G, r, 2.2, 3.4, .55); for (let i = 0; i < 7; i++) { const X = r() * 15 | 0, Y = 2 + r() * 13 | 0; P(x, X, Y, 1, 2, R(G, 1)); P(x, X + 1, Y - 1, 1, 1, R(G, 4)) } },
+    plains(x, r) { TILE.grass(x, r); for (let i = 0; i < 3; i++) { const X = 1 + r() * 13 | 0, Y = 1 + r() * 13 | 0, c = ['#ff9ec7', '#ffe27a', '#ffffff', '#b8a0ff'][i % 4]; P(x, X, Y + 1, 1, 1, R(G, 1)); P(x, X - 1, Y, 3, 1, c); P(x, X, Y - 1, 1, 3, c); P(x, X, Y, 1, 1, '#fff8') } },
+    darkgrass(x, r) { tex(x, 16, 16, '#3a8a3a', r, 1.6, 2.8, .6) },
+    road(x, r) { tex(x, 16, 16, DI, r, 2.3, 3.5, .9); speck(x, r, 6, [R(DI, 1), R(DI, 4)]) },
+    dirt(x, r) { tex(x, 16, 16, DI, r, 2.2, 3.6, .8); speck(x, r, 6, [R(DI, 1), R(DI, 4)]) },
+    sand(x, r) { tex(x, 16, 16, SA, r, 2.6, 3.8, .7); speck(x, r, 6, [R(SA, 1), R(SA, 5)]) },
+    snow(x, r) { tex(x, 16, 16, SN, r, 2.8, 4.2, .5); speck(x, r, 5, [R(SN, 1), '#ffffff']) },
+    hills(x, r) { TILE.grass(x, r) },
+    sea(x, r, f) { const B = '#2a5ad0'; tex(x, 16, 16, B, r, 2.2, 3.2, .7); for (let i = 0; i < 4; i++) { const X = (r() * 12 + f * 3) % 13 | 0, Y = r() * 15 | 0; P(x, X, Y, 3, 1, R(B, 4)); P(x, X + 1, Y, 1, 1, R(B, 5)) } },
+    water(x, r, f) { const B = '#2a62c8'; tex(x, 16, 16, B, r, 1.8, 3, .8); for (let i = 0; i < 3; i++) P(x, (r() * 12 + f * 4) % 13 | 0, r() * 15 | 0, 3, 1, R(B, 4)) },
+    murk(x, r, f) { const B = '#2a7a72'; tex(x, 16, 16, B, r, 1.6, 2.8, .8); for (let i = 0; i < 3; i++) P(x, (r() * 12 + f * 3) % 13 | 0, r() * 15 | 0, 3, 1, R(B, 4)) },
+    bridge(x, r) { TILE.water(x, r, 0); P(x, 0, 2, 16, 12, R('#a87040', 3)); for (let i = 0; i < 16; i += 4) { P(x, i, 2, 1, 12, R('#a87040', 1)); P(x, i + 1, 3, 2, 1, R('#a87040', 4)) } P(x, 0, 2, 16, 1, R('#a87040', 5)); P(x, 0, 13, 16, 1, R('#a87040', 0)); P(x, 0, 14, 16, 1, '#0004') },
+    vbridge(x, r) { TILE.sea(x, r, 0); P(x, 2, 0, 12, 16, R('#a87040', 3)); for (let i = 0; i < 16; i += 4) { P(x, 2, i, 12, 1, R('#a87040', 1)); P(x, 3, i + 1, 1, 2, R('#a87040', 4)) } P(x, 2, 0, 1, 16, R('#a87040', 5)); P(x, 13, 0, 1, 16, R('#a87040', 0)); P(x, 14, 0, 1, 16, '#0004') },
+    cavefloor(x, r) { const B = '#5e6488'; tex(x, 16, 16, B, r, 2.2, 3.4, .9); speck(x, r, 6, [R(B, 1), R(B, 4)]) },
+    ice(x, r) { const B = '#9fd0ff'; tex(x, 16, 16, B, r, 2.6, 3.8, .4); P(x, 2, 3, 6, 1, R(B, 5)); P(x, 9, 10, 5, 1, R(B, 5)) },
+    stone(x, r) { const B = '#8c8a96'; for (let by = 0; by < 16; by += 8) for (let bx = (by % 16 ? -4 : 0); bx < 16; bx += 8) { tex(x, 8, 8, B, r, 2.4, 3.4, 1.2, bx, by); P(x, bx, by, 8, 1, R(B, 4)); P(x, bx, by, 1, 8, R(B, 4)); P(x, bx, by + 7, 8, 1, R(B, 1)); P(x, bx + 7, by, 1, 8, R(B, 1)) } },
+    ruinfloor(x, r) { const B = '#6c8c84'; for (let by = 0; by < 16; by += 8) for (let bx = 0; bx < 16; bx += 8) { tex(x, 8, 8, B, r, 2.2, 3.2, 1.1, bx, by); P(x, bx, by, 8, 1, R(B, 4)); P(x, bx + 7, by, 1, 8, R(B, 1)); P(x, bx, by + 7, 8, 1, R(B, 1)) } speck(x, r, 3, [R('#3a8a5a', 3)]) },
+    wood(x, r) { const B = '#a8743f'; for (let y = 0; y < 16; y += 4) { tex(x, 16, 4, B, r, 2.4, 3.4, 1.4, 0, y); P(x, 0, y, 16, 1, R(B, 1)); P(x, (r() * 14 | 0), y + 2, 2, 1, R(B, 1)) } },
+    carpet(x) { const B = '#a8323a'; P(x, 0, 0, 16, 16, R(B, 2)); P(x, 1, 1, 14, 14, R(B, 3)); P(x, 3, 3, 10, 10, R(B, 2)); for (let i = 0; i < 16; i += 2) { P(x, i, 0, 1, 1, R('#d8b04a', 3)); P(x, i, 15, 1, 1, R('#d8b04a', 3)) } P(x, 7, 7, 2, 2, R('#d8b04a', 4)) },
+    redcarpet(x) { const B = '#8a1a2a'; TILE.metal(x, rng(5)); P(x, 2, 0, 12, 16, R(B, 3)); P(x, 3, 0, 1, 16, R(B, 4)); P(x, 2, 0, 1, 16, R('#d8b04a', 4)); P(x, 13, 0, 1, 16, R('#d8b04a', 2)) },
+    metal(x, r) { const B = '#5a606e'; P(x, 0, 0, 16, 16, R(B, 3)); P(x, 0, 0, 16, 1, R(B, 4)); P(x, 0, 0, 1, 16, R(B, 4)); P(x, 15, 0, 1, 16, R(B, 1)); P(x, 0, 15, 16, 1, R(B, 1)); P(x, 2, 2, 1, 1, R(B, 5)); P(x, 13, 13, 1, 1, R(B, 0)); P(x, 13, 2, 1, 1, R(B, 0)); P(x, 2, 13, 1, 1, R(B, 0)) },
+    grate(x) { const B = '#3a3f4c'; P(x, 0, 0, 16, 16, R(B, 0)); for (let i = 0; i < 16; i += 3) { P(x, i, 0, 2, 16, R(B, 3)); P(x, i, 0, 1, 16, R(B, 4)) } },
+    flowers(x, r) { TILE.plains(x, r); TILE.plains(x, r) },
+    save(x, r, f) { TILE.stone(x, r); const c = f ? '#ffd86b' : '#ffb84a'; ell(x, 8, 9, 6, 4, '#0005'); poly(x, [[8, 1], [12, 8], [8, 14], [4, 8]], R(c, 3)); poly(x, [[8, 1], [12, 8], [8, 8]], R(c, 5)); poly(x, [[8, 8], [8, 14], [4, 8]], R(c, 1)); P(x, 7, 4, 1, 2, '#fff') },
+    exit(x, r) { TILE.cavefloor(x, r); for (let i = 0; i < 4; i++) { P(x, 2 + i, 12 - i * 3, 12 - i * 2, 3, R('#8a90b0', 3 + (i & 1))); P(x, 2 + i, 12 - i * 3, 12 - i * 2, 1, R('#8a90b0', 5)) } },
+    lever(x, r) { TILE.ruinfloor(x, r) }, leverdown(x, r) { TILE.ruinfloor(x, r) },
     void(x) { P(x, 0, 0, 16, 16, '#000') },
   };
+  /* walls: a front face (when something walkable is below) and a top (roof/ceiling) */
+  const WALL = {
+    cavewall: { top: '#1a1c2c', face(x, r) { const B = '#3a3f5a'; tex(x, 16, 16, B, r, 1.4, 3.2, .8); for (let i = 0; i < 4; i++) { const X = r() * 13 | 0, Y = r() * 12 | 0; P(x, X, Y, 3, 1, R(B, 4)); P(x, X, Y + 1, 3, 1, R(B, 0)) } P(x, 0, 15, 16, 1, R(B, 0)) } },
+    wall: { top: '#3a3a4a', face(x, r) { const B = '#6a6a80'; for (let y = 0; y < 16; y += 4) for (let bx = (y % 8 ? -4 : 0); bx < 16; bx += 8) { P(x, bx, y, 8, 4, R(B, 2 + (r() < .3 ? 1 : 0))); P(x, bx, y, 8, 1, R(B, 4)); P(x, bx + 7, y, 1, 4, R(B, 0)) } P(x, 0, 15, 16, 1, R(B, 0)) } },
+    woodwall: { top: '#8a3a2a', face(x, r) { const B = '#e0d0a8'; tex(x, 16, 16, B, r, 2.6, 3.6, .6); P(x, 0, 0, 16, 2, R('#7a4a22', 2)); P(x, 0, 13, 16, 3, R('#7a4a22', 2)); P(x, 0, 0, 2, 16, R('#7a4a22', 1)); P(x, 0, 13, 16, 1, R('#7a4a22', 4)) }, roof: true },
+    ruinwall: { top: '#24363a', face(x, r) { const B = '#4a6c66'; for (let y = 0; y < 16; y += 5) for (let bx = (y % 10 ? -5 : 0); bx < 16; bx += 10) { tex(x, 10, 5, B, r, 1.6, 3, 1, bx, y); P(x, bx, y, 10, 1, R(B, 4)); P(x, bx + 9, y, 1, 5, R(B, 0)) } for (let i = 0; i < 3; i++) P(x, r() * 14 | 0, r() * 10 | 0, 2, 3, R('#3a8a4a', 3)) } },
+    metalwall: { top: '#1a1d24', face(x, r) { const B = '#3e4452'; P(x, 0, 0, 16, 16, R(B, 3)); for (let i = 1; i < 16; i += 5) { P(x, i, 2, 3, 10, R(B, 1)); P(x, i, 2, 1, 10, R(B, 4)) } P(x, 0, 0, 16, 1, R(B, 5)); P(x, 0, 13, 16, 3, R(B, 0)); P(x, 6, 5, 4, 2, R('#ff5a3a', 4)) } },
+    hedge: { top: '#2a6a2a', face(x, r) { const B = '#3a8a3a'; P(x, 0, 0, 16, 16, R(B, 1)); for (let i = 0; i < 14; i++) { ell(x, r() * 16 | 0, r() * 14 | 0, 2, 2, R(B, 2 + (r() * 3 | 0))) } P(x, 0, 15, 16, 1, R(B, 0)) } },
+  };
+  function wallTile(name, top, variant) {
+    const k = 'W' + name + top + variant; if (tileCache[k]) return tileCache[k];
+    const [c, x] = canvas(T, T), r = rng(name.length * 31 + variant * 17), w = WALL[name];
+    if (top) { const B = w.top; if (w.roof) { for (let y = 0; y < 16; y += 3) { P(x, 0, y, 16, 3, R(B, 2 + ((y / 3) & 1))); P(x, 0, y + 2, 16, 1, R(B, 0)) } } else { tex(x, 16, 16, B, r, 1.6, 2.6, .7); } }
+    else w.face(x, r);
+    return tileCache[k] = c;
+  }
+
+  /* ---------------- tall props (drawn bottom-aligned, overlapping the tile above) ---------------- */
+  const PROP = {
+    tree(x, r) { const L = '#3a9a3a'; P(x, 7, 15, 3, 6, R('#7a4a22', 2)); P(x, 7, 15, 1, 6, R('#7a4a22', 4)); ell(x, 8, 21, 6, 2, '#0003');
+      ell(x, 8, 10, 7, 7, R(L, 1)); ell(x, 7, 9, 6, 6, R(L, 2)); ell(x, 6, 8, 4, 4, R(L, 3)); ell(x, 5, 6, 2, 2, R(L, 4)); for (let i = 0; i < 6; i++) P(x, 2 + r() * 12 | 0, 4 + r() * 10 | 0, 1, 1, R(L, i & 1 ? 4 : 1)) },
+    pine(x, r) { const L = '#2c6a5a'; P(x, 7, 17, 2, 5, R('#7a4a22', 2)); ell(x, 8, 21, 5, 1, '#0003');
+      for (const [y, w] of [[3, 3], [8, 5], [13, 7]]) { poly(x, [[8, y - 4], [8 + w, y + 5], [8 - w, y + 5]], R(L, 2)); poly(x, [[8, y - 4], [8 - w, y + 5], [7, y + 5]], R(L, 3)); P(x, 8 - w + 1, y + 4, w * 2 - 1, 1, R(SN, 4)); P(x, 7, y - 3, 1, 2, R(SN, 5)) } },
+    mountain(x, r) { const B = '#9a7a5a'; poly(x, [[8, 0], [16, 21], [0, 21]], R(B, 2)); poly(x, [[8, 0], [0, 21], [6, 21]], R(B, 3)); poly(x, [[8, 0], [3, 13], [6, 12]], R(B, 4)); poly(x, [[8, 0], [16, 21], [12, 21]], R(B, 1)); poly(x, [[8, 0], [11, 6], [9, 7], [7, 5], [5, 7]], R('#f0f4ff', 4)); P(x, 2, 21, 13, 1, '#0003') },
+    snowmtn(x, r) { const B = '#8c96b8'; poly(x, [[8, 0], [16, 21], [0, 21]], R(B, 2)); poly(x, [[8, 0], [0, 21], [6, 21]], R(B, 3)); poly(x, [[8, 0], [16, 21], [12, 21]], R(B, 1)); poly(x, [[8, 0], [13, 10], [10, 9], [8, 11], [5, 9], [3, 10]], R(SN, 4)); poly(x, [[8, 0], [3, 10], [6, 8]], R(SN, 5)) },
+    hill(x, r) { const L = '#5aaa4a'; ell(x, 8, 17, 7, 4, R(L, 1)); ell(x, 7, 16, 6, 3, R(L, 3)); ell(x, 5, 15, 3, 1, R(L, 4)) },
+    rocks(x, r) { const B = '#8a8070'; ell(x, 5, 16, 4, 4, R(B, 2)); ell(x, 4, 15, 3, 3, R(B, 3)); ell(x, 11, 17, 4, 3, R(B, 1)); ell(x, 10, 16, 3, 2, R(B, 3)); P(x, 3, 13, 2, 1, R(B, 5)) },
+    barricade(x) { const B = '#6a6f7a'; P(x, 0, 10, 16, 9, R(B, 2)); P(x, 0, 10, 16, 1, R(B, 4)); for (let i = 0; i < 16; i += 4) { P(x, i, 11, 2, 8, R('#c23b3b', 3)); P(x, i, 11, 1, 8, R('#c23b3b', 4)) } P(x, 1, 6, 2, 13, R('#5a3a2a', 2)); P(x, 13, 6, 2, 13, R('#5a3a2a', 2)); P(x, 0, 19, 16, 2, '#0004') },
+    town(x, r) { const W = '#e8d8b0'; P(x, 1, 12, 7, 8, R(W, 3)); P(x, 1, 12, 1, 8, R(W, 4)); poly(x, [[0, 12], [4, 6], [9, 12]], R('#b5462f', 3)); poly(x, [[4, 6], [9, 12], [6, 12]], R('#b5462f', 1)); P(x, 3, 15, 2, 5, R('#5a3a1c', 2));
+      P(x, 8, 9, 8, 11, R(W, 3)); poly(x, [[7, 9], [12, 3], [17, 9]], R('#3a5fa8', 3)); poly(x, [[12, 3], [17, 9], [14, 9]], R('#3a5fa8', 1)); P(x, 11, 13, 2, 2, R('#ffd86b', 4)); P(x, 13, 16, 2, 4, R('#5a3a1c', 2)) },
+    cave(x, r) { const B = '#7a84a4'; ell(x, 8, 14, 8, 8, R(B, 2)); ell(x, 7, 13, 7, 7, R(B, 3)); poly(x, [[8, 4], [12, 9], [4, 9]], R(SN, 5)); ell(x, 8, 17, 4, 5, '#0e1020'); P(x, 4, 20, 8, 2, '#0e1020') },
+    monastery(x, r) { const W = '#d8cfb8'; P(x, 2, 9, 12, 12, R(W, 3)); P(x, 2, 9, 2, 12, R(W, 4)); P(x, 12, 9, 2, 12, R(W, 1)); poly(x, [[1, 9], [8, 2], [15, 9]], R('#8a3a2a', 3)); poly(x, [[8, 2], [15, 9], [10, 9]], R('#8a3a2a', 1)); P(x, 7, 0, 2, 3, R('#ffd86b', 4)); P(x, 7, 14, 2, 7, R('#4a2a1a', 2)); P(x, 4, 12, 2, 2, R('#ffd86b', 4)); P(x, 10, 12, 2, 2, R('#ffd86b', 4)) },
+    ruins(x, r) { const B = '#a9b8b0'; for (const [X, h] of [[1, 13], [6, 17], [11, 11]]) { P(x, X, 21 - h, 4, h, R(B, 3)); P(x, X, 21 - h, 1, h, R(B, 5)); P(x, X + 3, 21 - h, 1, h, R(B, 1)); P(x, X - 1, 21 - h, 6, 2, R(B, 4)) } P(x, 0, 20, 16, 1, '#0004') },
+    tower(x, r) { const B = '#4a4f5c'; P(x, 4, 0, 8, 22, R(B, 3)); P(x, 4, 0, 2, 22, R(B, 4)); P(x, 10, 0, 2, 22, R(B, 1)); P(x, 3, 0, 10, 2, R(B, 0)); for (const y of [4, 9, 14]) P(x, 7, y, 2, 2, R('#ff5a3a', 4)); P(x, 6, 18, 4, 4, '#14161c') },
+    crystal(x, r) { const B = '#7fd8ff'; poly(x, [[8, 0], [13, 9], [11, 20], [5, 20], [3, 9]], R(B, 3)); poly(x, [[8, 0], [13, 9], [11, 20], [8, 20]], R(B, 1)); poly(x, [[8, 0], [5, 9], [6, 16]], R(B, 5)); ell(x, 8, 20, 5, 1, '#0004') },
+    pillar(x) { const B = '#d8d8e0'; P(x, 4, 2, 8, 19, R(B, 3)); P(x, 4, 2, 2, 19, R(B, 5)); P(x, 10, 2, 2, 19, R(B, 1)); P(x, 3, 0, 10, 3, R(B, 4)); P(x, 3, 20, 10, 2, R(B, 2)); P(x, 3, 22, 10, 1, '#0004') },
+    statue(x) { const B = '#c8c0a8'; P(x, 3, 17, 10, 5, R(B, 2)); ell(x, 8, 5, 3, 3, R(B, 3)); P(x, 5, 8, 6, 9, R(B, 3)); P(x, 5, 8, 2, 9, R(B, 4)); P(x, 10, 8, 1, 9, R(B, 1)) },
+    shelf(x) { const B = '#6a4422'; P(x, 1, 0, 14, 21, R(B, 2)); P(x, 1, 0, 14, 1, R(B, 4)); for (let y = 2; y < 20; y += 6) { P(x, 2, y, 12, 5, R(B, 0)); for (let i = 3; i < 13; i += 2) P(x, i, y + 1, 1, 4, R(['#c23b3b', '#3a6ac8', '#e8c84a', '#4aa84a'][(i + y) % 4], 3)) } },
+    machine(x, r, f) { const B = '#3e4452'; P(x, 1, 3, 14, 18, R(B, 3)); P(x, 1, 3, 14, 1, R(B, 5)); P(x, 1, 3, 1, 18, R(B, 4)); P(x, 3, 6, 10, 7, f ? '#3ad8ff' : '#2a98c8'); P(x, 4, 7, 3, 1, '#ffffffaa'); P(x, 3, 15, 2, 2, '#ff5a3a'); P(x, 11, 15, 2, 2, '#ffd86b'); P(x, 0, 21, 16, 1, '#0004') },
+    altar(x) { const B = '#d8cfb8'; P(x, 1, 8, 14, 12, R(B, 3)); P(x, 1, 8, 14, 2, R(B, 5)); P(x, 13, 8, 2, 12, R(B, 1)); P(x, 6, 3, 4, 5, R('#ffd86b', 4)); P(x, 7, 2, 2, 1, '#fff') },
+    well(x) { const B = '#8a8a92'; ell(x, 8, 16, 7, 5, R(B, 2)); ell(x, 8, 15, 5, 3, R('#2a62c8', 1)); P(x, 1, 6, 2, 10, R('#6a4422', 2)); P(x, 13, 6, 2, 10, R('#6a4422', 1)); P(x, 0, 4, 16, 3, R('#8a3a2a', 3)) },
+    counter(x) { const B = '#8a5a2a'; P(x, 0, 6, 16, 12, R(B, 2)); P(x, 0, 6, 16, 3, R(B, 4)); P(x, 0, 17, 16, 1, '#0004') },
+    table(x) { const B = '#8a5a2a'; ell(x, 8, 11, 7, 5, R(B, 2)); ell(x, 8, 10, 6, 4, R(B, 3)); P(x, 4, 14, 2, 4, R(B, 1)); P(x, 10, 14, 2, 4, R(B, 1)) },
+    bed(x) { P(x, 1, 3, 14, 15, R('#8a5a2a', 2)); P(x, 2, 4, 12, 4, '#f0f0f8'); P(x, 2, 8, 12, 9, R('#3a6ac8', 3)); P(x, 2, 8, 12, 1, R('#3a6ac8', 5)) },
+    fence(x) { const B = '#a8743f'; P(x, 0, 10, 16, 2, R(B, 3)); P(x, 0, 14, 16, 2, R(B, 2)); for (const X of [2, 12]) { P(x, X, 7, 2, 11, R(B, 2)); P(x, X, 7, 1, 11, R(B, 4)) } },
+    sign(x) { P(x, 7, 12, 2, 8, R('#6a4422', 2)); P(x, 2, 5, 12, 7, R('#a8743f', 3)); P(x, 2, 5, 12, 1, R('#a8743f', 5)); P(x, 4, 8, 8, 1, R('#a8743f', 0)) },
+    door(x) { P(x, 2, 0, 12, 16, R('#7a4a22', 2)); P(x, 2, 0, 12, 1, R('#7a4a22', 4)); P(x, 3, 1, 1, 15, R('#7a4a22', 4)); P(x, 10, 8, 2, 2, '#ffd86b') },
+    leverup(x) { P(x, 4, 14, 8, 5, R('#5a5f6a', 2)); P(x, 7, 4, 2, 11, R('#a8a8b4', 4)); ell(x, 8, 4, 2, 2, R('#c23b3b', 3)) },
+    leverdn(x) { P(x, 4, 14, 8, 5, R('#5a5f6a', 2)); P(x, 8, 12, 7, 2, R('#a8a8b4', 4)); ell(x, 14, 12, 2, 2, R('#4aa84a', 3)) },
+  };
+  /* which tile names get which prop, and what ground they stand on */
+  const PROPOF = { forest: ['tree', 'darkgrass'], pine: ['pine', 'snow'], mountain: ['mountain', 'grass'], snowmtn: ['snowmtn', 'snow'], hills: ['hill', 'grass'], rocks: ['rocks', 'sand'], barricade: ['barricade', 'road'],
+    town: ['town', 'grass'], cave: ['cave', 'snow'], monastery: ['monastery', 'grass'], ruins: ['ruins', 'sand'], tower: ['tower', 'grass'], crystal: ['crystal', 'cavefloor'], pillar: ['pillar', 'stone'],
+    statue: ['statue', 'stone'], shelf: ['shelf', 'wood'], machine: ['machine', 'metal'], altar: ['altar', 'stone'], well: ['well', 'grass'], counter: ['counter', 'wood'], table: ['table', 'wood'], bed: ['bed', 'wood'],
+    fence: ['fence', 'grass'], sign: ['sign', 'grass'], door: ['door', 'dirt'], lever: ['leverup', 'ruinfloor'], leverdown: ['leverdn', 'ruinfloor'] };
+  const tileCache = {};
   function tile(name, variant, frame) {
+    if (PROPOF[name]) name = PROPOF[name][1];
     const k = name + variant + '|' + (frame || 0); if (tileCache[k]) return tileCache[k];
     const [c, x] = canvas(T, T); (TILE[name] || TILE.void)(x, rng(name.length * 977 + variant * 131 + 7), frame || 0);
     return tileCache[k] = c;
   }
+  function prop(name, variant, frame) {
+    const p = PROPOF[name]; if (!p) return null; const k = 'P' + name + variant + '|' + (frame || 0); if (tileCache[k]) return tileCache[k];
+    const [c, x] = canvas(T, 24); PROP[p[0]](x, rng(name.length * 7 + variant * 3), frame || 0);
+    if (!['hill'].includes(p[0])) outline(c, '#1a1424');
+    return tileCache[k] = c;
+  }
   const ANIM = new Set(['sea', 'water', 'murk', 'save', 'machine']);
+  const isWall = n => !!WALL[n];
 
-  /* ---------------- people (16x16, 4 dirs x 2 frames) ---------------- */
-  const pcache = {};
-  function person(spec, dir, frame) {
-    const k = JSON.stringify(spec) + dir + frame; if (pcache[k]) return pcache[k];
-    const [c, x] = canvas(16, 16), s = spec, skin = s.skin || '#f2c9a0', hair = s.hair || '#4a2a1a', cl = s.cloth || '#3a6ac8', pants = s.pants || '#3a3048', boot = s.boot || '#2a1a10';
-    const side = dir >= 2, back = dir === 1, step = frame ? 1 : 0;
-    // legs
-    if (side) { P(x, 6 + step, 12, 2, 3, pants); P(x, 8 - step, 12, 2, 3, shade(pants, -.25)); P(x, 6 + step, 15, 3, 1, boot); P(x, 8 - step, 15, 3, 1, boot) }
-    else { P(x, 5, 12, 2, 3 - step, pants); P(x, 9, 12, 2, 2 + step, pants); P(x, 5, 15 - step, 2, 1, boot); P(x, 9, 14 + step, 2, 1, boot) }
-    // cape
-    if (s.cape && !(!side && !back)) P(x, side ? (dir === 2 ? 8 : 4) : 4, 7, side ? 4 : 8, 7, s.cape);
-    // torso
-    P(x, 5, 7, 6, 5, cl); P(x, 5, 11, 6, 1, s.belt || shade(cl, -.4));
-    if (s.robe) P(x, 5, 11, 6, 3, cl);
-    if (!side) { P(x, 4, 7, 1, 4, cl); P(x, 11, 7, 1, 4, cl); P(x, 4, 11 - step, 1, 1, skin); P(x, 11, 10 + step, 1, 1, skin) }
-    else { const ax = dir === 2 ? 7 : 8; P(x, ax, 8, 1, 3, shade(cl, -.2)); P(x, ax, 11, 1, 1, skin) }
-    if (s.cape && !side && !back) { P(x, 4, 7, 1, 6, s.cape); P(x, 11, 7, 1, 6, s.cape) }
-    // head
-    P(x, 5, 2, 6, 5, skin);
-    if (s.helm) { P(x, 4, 1, 8, 3, s.helm); P(x, 4, 4, 1, 3, s.helm); P(x, 11, 4, 1, 3, s.helm); if (!back && !side) P(x, 5, 4, 6, 1, shade(s.helm, -.4)) }
-    else if (s.hood) { P(x, 4, 1, 8, 3, s.hood); P(x, 4, 3, 1, 5, s.hood); P(x, 11, 3, 1, 5, s.hood) }
-    else {
-      P(x, 5, 1, 6, 2, hair);
-      if (s.hairStyle === 'spiky') { P(x, 4, 0, 2, 2, hair); P(x, 7, 0, 2, 1, hair); P(x, 10, 0, 2, 2, hair) }
-      if (s.hairStyle === 'long') { P(x, 4, 2, 1, 6, hair); P(x, 11, 2, 1, 6, hair) }
-      if (s.hairStyle === 'pony' && (back || side)) P(x, dir === 2 ? 11 : dir === 3 ? 3 : 7, 3, 2, 5, hair);
-      if (s.hairStyle === 'bald') P(x, 5, 1, 6, 1, skin);
-      if (side) P(x, dir === 2 ? 9 : 5, 2, 2, 3, hair); else P(x, 4, 2, 1, 2, hair), P(x, 11, 2, 1, 2, hair);
-    }
-    if (back) P(x, 5, 2, 6, s.helm || s.hood ? 4 : 4, s.helm || s.hood || hair);
-    else if (side) P(x, dir === 2 ? 6 : 9, 4, 1, 1, '#1a1020');
-    else { P(x, 6, 4, 1, 1, '#1a1020'); P(x, 9, 4, 1, 1, '#1a1020') }
-    if (s.beard && !back) P(x, side ? (dir === 2 ? 5 : 7) : 5, 6, side ? 4 : 6, 1, s.beard);
-    outline(c, '#120a14');
-    return pcache[k] = c;
-  }
+  /* ---------------- people & monsters (delegated) ---------------- */
+  function person(spec, dir, frame) { return PEOPLE.sprite(spec, dir, frame) }
+  function battler(spec, pose, frame) { return PEOPLE.sprite(spec, 2, frame, pose || 'idle') }
+  function monster(tpl, pal, size) { return S3D.monster(tpl, pal, typeof size === 'number' ? size : size ? 96 : 64) }
 
-  /* ---------------- monsters (procedural templates) ---------------- */
-  const mcache = {};
-  const TPL = {
-    rat(x, p) { ell(x, 15, 20, 9, 6, p.a); ell(x, 24, 15, 5, 4, p.a); P(x, 26, 11, 2, 3, p.c); P(x, 26, 15, 1, 1, p.e); P(x, 29, 16, 2, 1, p.c); for (const X of [9, 20]) P(x, X, 25, 2, 4, p.b); poly(x, [[6, 19], [1, 14], [2, 13], [7, 18]], p.c); ell(x, 14, 18, 5, 2, shade(p.a, .2)) },
-    bat(x, p, s) { ell(x, 16, 16, 5, 5, p.a); poly(x, [[12, 14], [1, 8], [4, 15], [1, 20], [12, 18]], p.b); poly(x, [[20, 14], [31, 8], [28, 15], [31, 20], [20, 18]], p.b); P(x, 13, 9, 2, 3, p.a); P(x, 18, 9, 2, 3, p.a); P(x, 14, 15, 1, 1, p.e); P(x, 18, 15, 1, 1, p.e); P(x, 15, 19, 1, 2, '#fff'); P(x, 17, 19, 1, 2, '#fff') },
-    beast(x, p) { ell(x, 14, 18, 10, 6, p.a); ell(x, 25, 13, 5, 5, p.a); poly(x, [[23, 7], [25, 4], [26, 9]], p.a); poly(x, [[27, 8], [29, 5], [29, 10]], p.a); P(x, 28, 15, 4, 3, shade(p.a, .15)); P(x, 26, 12, 2, 1, p.e); P(x, 30, 17, 2, 1, '#fff');
-      for (const X of [6, 11, 18, 22]) P(x, X, 22, 3, 7, p.b); poly(x, [[4, 16], [0, 10], [2, 9], [6, 14]], p.a); ell(x, 14, 15, 7, 2, shade(p.a, .25)); if (p.c) P(x, 10, 13, 10, 2, p.c) },
-    plant(x, p) { P(x, 15, 16, 3, 14, p.b); poly(x, [[16, 22], [6, 18], [9, 25]], p.b); poly(x, [[17, 24], [27, 20], [25, 27]], p.b); ell(x, 16, 11, 8, 7, p.a); ell(x, 16, 12, 5, 4, '#2a0a12'); for (let i = 0; i < 5; i++) P(x, 12 + i * 2, 9, 1, 2, '#fff'); P(x, 12, 6, 2, 2, p.c); P(x, 19, 6, 2, 2, p.c) },
-    slime(x, p) { ell(x, 16, 21, 11, 8, p.a); ell(x, 16, 14, 7, 6, p.a); ell(x, 12, 13, 2, 2, shade(p.a, .5)); P(x, 13, 18, 2, 3, p.e); P(x, 19, 18, 2, 3, p.e) },
-    golem(x, p) { P(x, 8, 10, 16, 13, p.a); P(x, 10, 4, 12, 7, p.a); P(x, 12, 6, 8, 2, p.e); P(x, 3, 11, 5, 11, p.b); P(x, 24, 11, 5, 11, p.b); P(x, 9, 23, 5, 8, p.b); P(x, 18, 23, 5, 8, p.b); P(x, 8, 10, 16, 2, shade(p.a, .25)); P(x, 13, 14, 6, 5, p.c) },
-    machine(x, p) { P(x, 6, 12, 22, 10, p.a); P(x, 6, 12, 22, 2, shade(p.a, .3)); P(x, 20, 6, 9, 7, p.b); P(x, 25, 8, 3, 2, p.e); P(x, 1, 15, 6, 3, p.c); P(x, 0, 16, 2, 1, '#fff');
-      for (const X of [8, 21]) { P(x, X, 22, 4, 6, p.b); P(x, X - 2, 28, 8, 3, shade(p.b, -.3)) } P(x, 10, 15, 8, 4, shade(p.a, -.25)); P(x, 11, 16, 2, 2, p.e) },
-    crab(x, p) { ell(x, 16, 20, 11, 6, p.a); ell(x, 16, 18, 8, 3, shade(p.a, .3)); ell(x, 4, 13, 4, 4, p.a); ell(x, 28, 13, 4, 4, p.a); P(x, 3, 10, 2, 3, '#0004'); P(x, 13, 12, 2, 4, p.b); P(x, 18, 12, 2, 4, p.b); P(x, 13, 11, 2, 2, p.e); P(x, 18, 11, 2, 2, p.e); for (let i = 0; i < 3; i++) { P(x, 6 + i * 3, 25, 2, 5, p.b); P(x, 21 + i * 3, 25, 2, 5, p.b) } },
-    knight(x, p) { P(x, 11, 12, 10, 10, p.a); P(x, 12, 4, 8, 8, p.a); P(x, 13, 7, 6, 2, p.e); P(x, 11, 22, 4, 8, p.b); P(x, 17, 22, 4, 8, p.b); P(x, 7, 13, 4, 8, p.b); P(x, 21, 12, 4, 8, p.b); P(x, 25, 3, 2, 20, '#d8d8e0'); P(x, 23, 18, 6, 2, p.c); P(x, 4, 12, 6, 10, p.c); P(x, 5, 13, 4, 8, shade(p.c, .3)); P(x, 12, 4, 8, 2, shade(p.a, .3)); if (p.d) P(x, 14, 1, 4, 3, p.d) },
-    wisp(x, p) { ell(x, 16, 17, 9, 9, p.b); poly(x, [[8, 17], [16, 0], [24, 17]], p.b); ell(x, 16, 18, 6, 6, p.a); poly(x, [[11, 18], [16, 6], [21, 18]], p.a); ell(x, 16, 19, 3, 3, '#fff'); P(x, 13, 16, 2, 2, p.e); P(x, 18, 16, 2, 2, p.e) },
-    eel(x, p) { for (let i = 0; i < 9; i++) ell(x, 4 + i * 3, 18 + Math.round(Math.sin(i * .8) * 5), 4, 4, i % 2 ? p.a : shade(p.a, -.15)); ell(x, 29, 13, 4, 4, p.a); P(x, 29, 11, 2, 2, p.e); P(x, 30, 15, 2, 1, '#fff'); poly(x, [[10, 12], [14, 6], [16, 13]], p.c) },
-    drake(x, p) { ell(x, 14, 20, 9, 6, p.a); P(x, 20, 9, 4, 10, p.a); ell(x, 25, 8, 5, 4, p.a); P(x, 28, 9, 4, 2, shade(p.a, .2)); P(x, 26, 6, 1, 1, p.e); poly(x, [[23, 4], [25, 0], [26, 5]], p.c);
-      poly(x, [[10, 15], [2, 2], [14, 8], [18, 15]], p.b); poly(x, [[6, 20], [0, 26], [2, 22]], p.a); for (const X of [9, 17]) P(x, X, 25, 3, 5, p.b); ell(x, 14, 22, 6, 2, shade(p.a, .3)) },
-    soldier(x, p) { const c = person({ cloth: p.a, pants: p.b, helm: p.c, skin: '#e8b890' }, 3, 0); x.drawImage(c, 4, 4, 24, 24); P(x, 25, 2, 2, 26, '#c8c8d0'); poly(x, [[26, 0], [28, 4], [24, 4]], '#e8e8f0'); P(x, 4, 14, 5, 8, p.d || p.c) },
-    hydrahead(x, p) { for (let i = 0; i < 6; i++) ell(x, 6 + i * 2, 28 - i * 3, 4, 4, p.b); ell(x, 21, 9, 8, 6, p.a); P(x, 25, 12, 7, 3, p.a); P(x, 25, 15, 6, 1, '#fff'); P(x, 22, 6, 3, 2, p.e); poly(x, [[14, 5], [12, 0], [18, 4]], p.c); P(x, 15, 9, 6, 2, shade(p.a, .3)) },
-    core(x, p) { ell(x, 16, 16, 14, 14, p.b); ell(x, 16, 16, 11, 11, p.a); ell(x, 16, 16, 6, 6, p.e); ell(x, 15, 15, 2, 2, '#fff'); for (let i = 0; i < 8; i++) { const a = i * Math.PI / 4; P(x, 16 + Math.round(Math.cos(a) * 13), 16 + Math.round(Math.sin(a) * 13), 2, 2, p.c) } },
-    general(x, p) { const c = person({ cloth: p.a, pants: p.b, helm: p.c, cape: p.d, skin: '#e8b890' }, 3, 0); x.drawImage(c, 2, 2, 28, 28); P(x, 24, 0, 3, 28, '#e8e8f0'); P(x, 21, 20, 9, 2, '#ffd86b') },
-    dragon(x, p) { poly(x, [[14, 6], [0, 0], [4, 12], [0, 20], [16, 16]], p.b); poly(x, [[18, 6], [32, 0], [28, 12], [32, 20], [16, 16]], p.b); ell(x, 16, 19, 8, 10, p.a); ell(x, 16, 8, 6, 5, p.a); P(x, 13, 6, 2, 2, p.e); P(x, 18, 6, 2, 2, p.e); poly(x, [[11, 4], [9, 0], [13, 3]], p.c); poly(x, [[21, 4], [23, 0], [19, 3]], p.c); ell(x, 16, 20, 4, 6, p.c); ell(x, 16, 20, 2, 3, '#fff') },
-    mimic(x, p) { P(x, 4, 12, 24, 16, p.a); P(x, 4, 12, 24, 3, shade(p.a, .3)); poly(x, [[4, 12], [28, 12], [26, 2], [6, 2]], shade(p.a, -.2)); for (let i = 0; i < 7; i++) P(x, 6 + i * 3, 11, 2, 3, '#fff'); P(x, 4, 20, 24, 2, p.c); P(x, 14, 19, 4, 4, p.c); P(x, 10, 6, 3, 2, p.e); P(x, 19, 6, 3, 2, p.e) },
-  };
-  function monster(tpl, pal, big) {
-    const k = tpl + JSON.stringify(pal) + big; if (mcache[k]) return mcache[k];
-    const S = 32, [c, x] = canvas(S, S); (TPL[tpl] || TPL.slime)(x, pal); outline(c, '#0a0610');
-    return mcache[k] = c;
-  }
-
-  /* ---------------- battle backdrops (low-res then scaled) ---------------- */
+  /* ---------------- battle backdrops: layered, dithered, 256 px wide ---------------- */
   const bcache = {};
+  function grad(x, W, y0, y1, cols) { // dithered vertical gradient through a list of colours
+    const n = cols.length - 1; for (let y = y0; y < y1; y++) { const t = (y - y0) / Math.max(1, y1 - y0 - 1) * n, i = Math.min(n - 1, Math.floor(t)), f = t - i;
+      for (let X = 0; X < W; X++) P(x, X, y, 1, 1, f > BAY[(y & 3) * 4 + (X & 3)] / 16 ? cols[i + 1] : cols[i]) } }
+  function ridge(x, W, base, amp, freq, seed, col, H) { for (let X = 0; X < W; X++) { const y = Math.round(base - Math.abs(Math.sin(X * freq + seed) * amp + Math.sin(X * freq * 2.7 + seed * 2) * amp * .35)); P(x, X, y, 1, H - y, col) } }
   function backdrop(kind, w, h) {
     const k = kind + w + 'x' + h; if (bcache[k]) return bcache[k];
-    const W = 160, H = Math.round(160 * h / w), [c, x] = canvas(W, H), r = rng(kind.length * 99);
-    const bands = (cols, y0, y1) => { const n = cols.length; for (let i = 0; i < n; i++) P(x, 0, Math.round(y0 + (y1 - y0) * i / n), W, Math.ceil((y1 - y0) / n) + 1, cols[i]) };
-    const gy = Math.round(H * .58);
-    if (kind === 'cave') { bands(['#0a0c1a', '#11152a', '#181d38', '#1f2546'], 0, gy); for (let i = 0; i < 9; i++) { const X = r() * W | 0; poly(x, [[X, 0], [X + 6, 0], [X + 3, 10 + r() * 20]], '#2a3050') } for (let i = 0; i < 5; i++) { const X = r() * W | 0, Y = gy - 4 - r() * 20; poly(x, [[X, Y], [X + 3, Y + 12], [X - 3, Y + 12]], '#5ac8ff') } bands(['#2a2f48', '#343a58', '#2a2f48', '#22263c'], gy, H) }
-    else if (kind === 'snow') { bands(['#5a78c8', '#7a96d8', '#9ab4e8', '#bcd0f4'], 0, gy); for (let i = 0; i < 6; i++) { const X = i * 30 + r() * 10; poly(x, [[X, gy], [X + 20, gy - 24 - r() * 10], [X + 40, gy]], '#e8f0ff') } bands(['#e8f0ff', '#d8e4fa', '#c8d6f5', '#b8c8ee'], gy, H) }
-    else if (kind === 'plains') { bands(['#3a6ad8', '#5a8ae8', '#7aaaf4', '#a8cbff'], 0, gy); for (let i = 0; i < 4; i++) ell(x, r() * W, 10 + r() * 30, 12 + r() * 8, 3, '#f4f8ff'); for (let i = 0; i < 5; i++) ell(x, i * 40 + r() * 10, gy, 30, 10, '#4a8a3a'); bands(['#5aa848', '#4f9a3a', '#448a32', '#3a7a2a'], gy, H) }
-    else if (kind === 'monastery') { bands(['#e88a4a', '#f0a860', '#f8c87a', '#ffe0a0'], 0, gy); P(x, 30, gy - 40, 100, 40, '#8a6a52'); poly(x, [[24, gy - 40], [80, gy - 62], [136, gy - 40]], '#5a2a20'); for (let i = 0; i < 6; i++) P(x, 38 + i * 16, gy - 30, 6, 12, '#2a1a12'); bands(['#c8b890', '#b8a880', '#a89870', '#988860'], gy, H) }
-    else if (kind === 'ruins') { bands(['#0a2a30', '#12383e', '#1a464c', '#22545a'], 0, gy); for (let i = 0; i < 6; i++) { const X = i * 28 + 6; P(x, X, gy - 50 + (i % 2) * 14, 10, 60, '#3a5a54'); P(x, X, gy - 50 + (i % 2) * 14, 10, 3, '#5a7a72') } bands(['#2a6a7a', '#235a68', '#1d4a58', '#163a48'], gy, H); for (let i = 0; i < 12; i++) P(x, r() * W, gy + r() * (H - gy), 6, 1, '#4a8a9a') }
-    else if (kind === 'spire') { bands(['#2a0a12', '#4a1018', '#6a1a1a', '#8a2a1a'], 0, gy); for (let i = 0; i < 5; i++) { const X = i * 36 + 4; P(x, X, gy - 60, 14, 60, '#1a1d24'); P(x, X + 5, gy - 50, 3, 3, '#ff5a3a') } bands(['#3a3f4c', '#2f3440', '#262a34', '#1d2028'], gy, H); for (let i = 0; i < W; i += 10) P(x, i, gy, 1, H - gy, '#4a505c') }
-    else if (kind === 'summit') { bands(['#05030f', '#0d0820', '#160e34', '#22164a'], 0, gy); for (let i = 0; i < 40; i++) P(x, r() * W, r() * gy, 1, 1, r() < .3 ? '#ffd86b' : '#fff'); ell(x, W * .7, gy * .35, 14, 14, '#e8e0ff'); ell(x, W * .7 - 4, gy * .35 - 3, 12, 12, '#160e34'); bands(['#2a2e38', '#22252e', '#1a1d24', '#121418'], gy, H) }
+    const W = 256, H = Math.max(120, Math.round(256 * h / w)), [c, x] = canvas(W, H), r = rng(kind.length * 99), gy = Math.round(H * .56);
+    if (kind === 'cave') {
+      grad(x, W, 0, gy, ['#06070f', '#0c0e20', '#151a34', '#1e2546']);
+      for (let i = 0; i < 14; i++) { const X = r() * W | 0, L = 8 + r() * 26, wd = 4 + r() * 6; poly(x, [[X - wd, 0], [X + wd, 0], [X, L]], R('#3a3f5a', 2)); poly(x, [[X - wd, 0], [X, 0], [X, L]], R('#3a3f5a', 3)) }
+      ridge(x, W, gy - 6, 14, .05, 2, R('#262b46', 2), H); ridge(x, W, gy + 4, 6, .09, 5, R('#2e3352', 2), H);
+      for (let i = 0; i < 9; i++) { const X = r() * W | 0, Y = gy - 4 + r() * 16, s = 4 + r() * 6; poly(x, [[X, Y - s * 2], [X + s * .6, Y], [X - s * .6, Y]], R('#7fd8ff', 3)); poly(x, [[X, Y - s * 2], [X - s * .6, Y], [X - 1, Y]], R('#7fd8ff', 5)); ell(x, X, Y, s * 1.6, 2, '#7fd8ff22') }
+      grad(x, W, gy + 10, H, ['#2e3352', '#363c5e', '#2a2f4a', '#1e2236']);
+      for (let i = 0; i < 40; i++) P(x, r() * W, gy + 12 + r() * (H - gy), 3, 1, R('#4a5070', r() < .5 ? 4 : 1));
+    } else if (kind === 'snow') {
+      grad(x, W, 0, gy, ['#3a58b0', '#5a7ad0', '#8aa6e6', '#c4d4f6']);
+      ridge(x, W, gy - 26, 22, .035, 1, R('#a8b8e0', 2), H); ridge(x, W, gy - 12, 14, .06, 4, R('#d0dcf6', 3), H);
+      for (let i = 0; i < 10; i++) { const X = r() * W | 0, Y = gy - 4 - r() * 10; poly(x, [[X, Y - 14], [X + 6, Y + 2], [X - 6, Y + 2]], R('#2c6a5a', 2)); P(x, X - 4, Y - 2, 8, 1, '#ffffff') }
+      grad(x, W, gy, H, ['#e8f0ff', '#d8e4fa', '#c8d6f5', '#b4c6ee']);
+      for (let i = 0; i < 30; i++) P(x, r() * W, gy + r() * (H - gy), 4, 1, '#ffffff');
+    } else if (kind === 'plains') {
+      grad(x, W, 0, gy, ['#2a5ad0', '#4a7ae0', '#7aa6f0', '#b8d4ff']);
+      for (let i = 0; i < 6; i++) { const X = r() * W, Y = 8 + r() * gy * .4; ell(x, X, Y, 18 + r() * 14, 4, '#ffffff'); ell(x, X - 6, Y - 3, 10, 4, '#ffffff'); ell(x, X + 4, Y + 2, 16, 2, '#d8e4ff') }
+      ridge(x, W, gy - 22, 18, .03, 3, R('#6a7ab0', 3), H); ridge(x, W, gy - 8, 10, .05, 7, R('#3a8a3a', 2), H);
+      grad(x, W, gy, H, ['#5ab04a', '#4aa040', '#3e9036', '#32782c']);
+      for (let i = 0; i < 160; i++) { const X = r() * W, Y = gy + 4 + r() * (H - gy); P(x, X, Y, 1, 2, R('#4aa040', 1)); P(x, X + 1, Y - 1, 1, 1, R('#4aa040', 4)) }
+      for (let i = 0; i < 14; i++) P(x, r() * W, gy + 6 + r() * (H - gy - 6), 2, 2, ['#ffe27a', '#ff9ec7', '#ffffff'][i % 3]);
+    } else if (kind === 'monastery') {
+      grad(x, W, 0, gy, ['#d86a3a', '#f08a4a', '#f8b06a', '#ffe0a0']);
+      ridge(x, W, gy - 10, 8, .05, 2, R('#a86a4a', 2), H);
+      const bx = 40, bw = 176; P(x, bx, gy - 54, bw, 54, R('#c8b8a0', 3)); poly(x, [[bx - 8, gy - 54], [128, gy - 84], [bx + bw + 8, gy - 54]], R('#8a3a2a', 3)); poly(x, [[128, gy - 84], [bx + bw + 8, gy - 54], [128, gy - 54]], R('#8a3a2a', 1));
+      for (let i = 0; i < 7; i++) { P(x, bx + 10 + i * 24, gy - 44, 10, 18, R('#2a1a12', 1)); P(x, bx + 10 + i * 24, gy - 44, 10, 2, R('#d8a86a', 4)) }
+      grad(x, W, gy, H, ['#d8c8a0', '#c8b890', '#b8a880', '#988860']);
+      for (let y = gy + 6; y < H; y += 8) P(x, 0, y, W, 1, R('#b8a880', 1));
+    } else if (kind === 'ruins') {
+      grad(x, W, 0, gy, ['#061a20', '#0c2a32', '#123a42', '#1a4a52']);
+      for (let i = 0; i < 7; i++) { const X = i * 38 + 6, top = gy - 64 + (i % 3) * 12; P(x, X, top, 14, gy - top + 10, R('#5a7a72', 2)); P(x, X, top, 3, gy - top + 10, R('#5a7a72', 4)); P(x, X + 12, top, 2, gy - top + 10, R('#5a7a72', 0)); P(x, X - 3, top, 20, 4, R('#5a7a72', 3)); for (let j = 0; j < 3; j++) P(x, X + r() * 12, top + 6 + r() * 30, 2, 4, R('#3a8a5a', 3)) }
+      grad(x, W, gy, H, ['#2a6a7a', '#235a68', '#1d4a58', '#163a48']);
+      for (let i = 0; i < 26; i++) { const X = r() * W, Y = gy + 4 + r() * (H - gy); P(x, X, Y, 8, 1, R('#4a9aaa', 4)); P(x, X + 2, Y + 1, 4, 1, R('#4a9aaa', 2)) }
+      for (let i = 0; i < 18; i++) P(x, r() * W, r() * gy, 1, 1, '#7affd8');
+    } else if (kind === 'spire') {
+      grad(x, W, 0, gy, ['#1a0610', '#3a0c16', '#621818', '#8a2a1a']);
+      for (let i = 0; i < 6; i++) { const X = i * 44 + 6, top = gy - 78 + (i & 1) * 16; P(x, X, top, 22, gy - top, R('#2a2e38', 2)); P(x, X, top, 3, gy - top, R('#2a2e38', 4)); for (let j = 0; j < 4; j++) P(x, X + 9, top + 8 + j * 14, 4, 3, R('#ff5a3a', 4)) }
+      grad(x, W, gy, H, ['#4a505e', '#3e4452', '#323844', '#262a34']);
+      for (let X = 0; X < W; X += 16) { P(x, X, gy, 1, H - gy, R('#4a505e', 5)); P(x, X + 1, gy, 1, H - gy, R('#4a505e', 0)) }
+    } else if (kind === 'summit') {
+      grad(x, W, 0, gy, ['#020108', '#0a0620', '#140c34', '#22164a']);
+      for (let i = 0; i < 70; i++) P(x, r() * W, r() * gy, 1, 1, r() < .3 ? '#ffd86b' : '#ffffff');
+      ell(x, W * .72, gy * .34, 18, 18, '#e8e0ff'); ell(x, W * .72 - 5, gy * .34 - 3, 16, 16, '#140c34');
+      grad(x, W, gy, H, ['#2a2e38', '#22252e', '#1a1d24', '#121418']);
+    }
     return bcache[k] = c;
   }
-
-  /* portrait helper for menus: draws a person into a small canvas element */
-  function portrait(spec, size) { const [c, x] = canvas(size || 20, size || 20); x.drawImage(person(spec, 0, 0), 2, 2); return c }
-
-  return { T, tile, ANIM, person, monster, backdrop, portrait, canvas, rng, shade, hex };
+  function portrait(spec, size) { const [c, x] = canvas(size || 20, size || 30); x.drawImage(person(spec, 0, 0), 2, 2); return c }
+  return { T, tile, prop, wallTile, isWall, ANIM, person, battler, monster, backdrop, portrait, canvas, rng, shade, hex, PROPOF };
 })();

@@ -77,7 +77,7 @@ const Battle = {
   },
 
   /* ---------------- damage core ---------------- */
-  dmg(t, d, col) { t.hp = Math.max(0, t.hp - d); this.num(t, d, col || '#fff'); if (t.st.sleep && d > 0) delete t.st.sleep; if (t.hp <= 0) this.ko(t) },
+  dmg(t, d, col) { if (d > 0) this.setPose(t, 'hurt', 450); t.hp = Math.max(0, t.hp - d); this.num(t, d, col || '#fff'); if (t.st.sleep && d > 0) delete t.st.sleep; if (t.hp <= 0) this.ko(t) },
   heal(t, d) { if (t.ko) return; t.hp = Math.min(t.mhp, t.hp + d); this.num(t, d, '#7dffa8') },
   ko(t) { t.ko = true; t.hp = 0; t.charge = null; t.aura = null; t.st = {}; if (!this.B.fast) AUD.sfx('ko') },
   partyHas(path) { return this.B.party.find(p => !p.ko && hasPath(p.c, path)) },
@@ -187,10 +187,11 @@ const Battle = {
     }
     if (cmd === 'item') {
       const list = Object.entries(Game.s.inv).filter(([k]) => DB.ITEMS[k].kind === 'use' && !DB.ITEMS[k].tent).map(([k, n]) => ({ label: DB.ITEMS[k].name, right: '×' + n, value: k, info: DB.ITEMS[k].desc }));
+      if (!list.length) { await this.say('You have no usable items.', 700); return null }
       if (!list.length) { await this.say('No items.', 500); return null }
       const it = await this.sub('Items', list); if (!it) return null;
       const I = DB.ITEMS[it]; const t = I.flee ? null : await this.target(I.el ? 'enemy' : I.revive ? 'allyAny' : 'ally'); if (!t && !I.flee) return null;
-      return this.useItem(u, it, t);
+      const r = await this.useItem(u, it, t); return r;
     }
     if (cmd === 'tech') {
       const list = Object.entries(DB.TECHS).filter(([k, T]) => c.lv >= T.lv || (k === 'aegis' && hasPath(c, 'bulwark'))).map(([k, T]) => ({ label: T.name, right: T.mp ? T.mp + ' MP' : '', disabled: (T.mp || 0) > u.mp, value: k, info: T.desc }));
@@ -277,7 +278,7 @@ const Battle = {
     if (I.flee) { if (this.B.opts.noflee || this.B.opts.boss) { await this.say('Can\'t escape this one!', 600); return 1 } this.B.result = 'flee'; return 1 }
     if (I.el) { await this.strike(u, t, { mag: I.pow, el: I.el, fixedMag: 10 + avgLv() * 2.2 }); return .8 }
     if (I.revive) { if (!t.ko) { addItem(it); this.pop(t, 'No effect', '#ccc'); return 1 } t.ko = false; t.hp = Math.round(t.mhp * I.revive * boost); this.num(t, t.hp, '#7dffa8'); return .8 }
-    if (t.ko) { addItem(it); this.pop(t, 'No effect', '#ccc'); return 1 }
+    if (t.ko) { addItem(it); this.pop(t, 'Needs a Feather', '#ccc'); await this.say(t.name + ' is knocked out. Potions can\'t revive; use a Phoenix Feather.', 1400); return null }
     if (I.heal) this.heal(t, Math.round(Math.min(9999, I.heal * boost)));
     if (I.mp) { t.mp = Math.min(t.mmp, t.mp + I.mp); this.num(t, I.mp, '#8fd3ff') }
     if (I.cleanse) for (const k of ['poison', 'sleep', 'blind', 'slow']) delete t.st[k];
@@ -519,10 +520,11 @@ const Battle = {
     return new Promise(res => {
       const B = this.B, w = document.getElementById('bcmd'); B.cmdResolve = res;
       const names = { attack: 'Attack', magic: 'Magic', item: 'Item', tech: 'Tech', form: 'Form', sing: 'Sing', gadget: 'Gadget', steal: 'Steal' };
+      const hints = { attack: 'Hit one foe · tap ring to crit', magic: 'Shard spells & summon', item: 'Potions, feathers, gems', tech: 'Sword arts', form: 'Chi ' + (u.chi || 0) + '/5 · motion strikes', sing: 'Songs & Resonate', gadget: 'Marks, bombs, scan', steal: 'Take an item', flee: 'Run away' };
       const cmds = DB.CHARS[u.id].cmds.slice(); if (!B.opts.noflee && !B.opts.boss) cmds.push('flee');
       w.innerHTML = '<h3>' + esc(u.name) + '</h3>';
       const g = UI.el('div', 'grid2', null, w);
-      for (const k of cmds) { const b = UI.el('button', 'opt', names[k] || 'Flee', g); b.onclick = () => { AUD.sfx('ok'); B.cmdResolve = null; res(k) } }
+      for (const k of cmds) { const b = UI.el('button', 'opt', (names[k] || 'Flee') + '<span class="desc">' + esc(hints[k] || '') + '</span>', g); b.onclick = () => { AUD.sfx('ok'); B.cmdResolve = null; res(k) } }
       if (Game.auto) setTimeout(() => res('attack'), 5);
     });
   },
@@ -544,12 +546,16 @@ const Battle = {
         if (Game.auto) setTimeout(() => done(this.alive(kind === 'enemies' ? 'e' : 'p')), 5);
         return;
       }
-      const list = kind === 'enemy' ? this.alive('e') : kind === 'allyAny' ? B.party : this.alive('p');
+      const list = kind === 'enemy' ? this.alive('e') : kind === 'allyAny' ? B.party : B.party;
       UI.el('h3', null, 'Choose a target (or tap one)', w);
       const g = UI.el('div', 'grid2', null, w);
-      for (const u of list) { const b = UI.el('button', 'opt', esc(u.name) + (u.aura ? ' <span class="tag" style="color:' + DB.AURA[u.aura.k].col + '">' + DB.AURA[u.aura.k].name + '</span>' : ''), g); b.onclick = () => done(u) }
+      for (const u of list) {
+        const koBlock = u.ko && kind !== 'allyAny' && kind !== 'enemy';
+        const hp = '<span class="desc">' + u.hp + ' / ' + u.mhp + ' HP' + (u.ko ? ' · KO' + (koBlock ? ' — needs a Phoenix Feather or Revive' : '') : '') + (u.aura ? ' · ' + DB.AURA[u.aura.k].name : '') + (u.exposed ? ' · weak to ' + DB.EL[u.exposed.el].name : '') + '</span>';
+        const b = UI.el('button', 'opt', esc(u.name) + hp, g); if (koBlock) b.disabled = true; b.onclick = () => done(u) }
+      B.picking && null;
       const bk = UI.el('button', 'opt', '<span class="dim">Back</span>', g); bk.onclick = () => done(null);
-      B.picking = { kind, list, cb: u => done(u) };
+      B.picking = { kind, list: list.filter(u => !(u.ko && kind !== 'allyAny' && kind !== 'enemy')), cb: u => done(u) };
       if (Game.auto) setTimeout(() => done(list[0]), 5);
     });
   },
@@ -568,13 +574,13 @@ const Battle = {
     const B = this.B, r = this.canvasRect(), panel = document.getElementById('bpanel');
     const ph = panel ? panel.getBoundingClientRect().height : 260;
     B.W = r.width; B.H = Math.max(160, r.height - ph - 8);
-    B.S = clamp(Math.min(B.W / 150, B.H / 120), 1.5, 4);
-    const n = B.foes.length, slots = { 1: [[.3, .58]], 2: [[.2, .42], [.36, .72]], 3: [[.16, .36], [.36, .55], [.16, .8]], 4: [[.14, .38], [.34, .38], [.14, .78], [.34, .78]] }[Math.min(4, n)];
+    B.S = clamp(Math.round(Math.min(B.W / 190, B.H / 150)), 2, 4);
+    const n = B.foes.length, slots = { 1: [[.32, .62]], 2: [[.22, .44], [.4, .78]], 3: [[.17, .4], [.42, .6], [.17, .86]], 4: [[.16, .4], [.42, .4], [.16, .84], [.42, .84]] }[Math.min(4, n)];
     B.foes.forEach((f, i) => { const s = slots[i] || slots[0]; f.px = s[0] * B.W; f.py = s[1] * B.H + 30 });
-    if (B.foes.some(f => f.eid === 'hcore')) { const ps = [[.16, .4], [.34, .62], [.16, .86]]; B.foes.forEach((f, i) => { f.px = ps[i][0] * B.W; f.py = ps[i][1] * B.H + 10 }) }
-    B.party.forEach((p, i) => { p.px = B.W * (.8 + i * .05); p.py = B.H * (.34 + i * .23) + 24 });
+    if (B.foes.some(f => f.eid === 'hcore')) { const ps = [[.18, .42], [.42, .64], [.18, .9]]; B.foes.forEach((f, i) => { f.px = ps[i][0] * B.W; f.py = ps[i][1] * B.H + 10 }) }
+    B.party.forEach((p, i) => { p.px = B.W * (.8 + i * .05); p.py = B.H * (.36 + i * .22) + 30 });
   },
-  pos(u) { const B = this.B, sc = (u.side === 'e' ? 32 * (u.E.scale || 1) : 26) * B.S; return { x: u.px + (u.dx || 0), y: u.py, h: sc } },
+  pos(u) { const B = this.B, sc = (u.side === 'e' ? foeArt(u) * B.S : 24 * (B.S + 1)); return { x: u.px + (u.dx || 0), y: u.py, h: sc } },
   num(t, v, col) { if (this.B.fast) return; this.B.nums.push({ t, v: String(v), col, life: 1.1, y: 0 }); this.renderParty() },
   pop(t, text, col) { if (this.B.fast) return; this.B.nums.push({ t, v: text, col, life: 1.2, y: -18, small: true }) },
   bigText(text, col) { if (this.B.fast) return; this.B.banners.push({ text, col, life: 1.3 }) },
@@ -582,8 +588,9 @@ const Battle = {
     const n = el === 'heal' ? 14 : 18; for (let i = 0; i < n; i++) B.fx.push({ x: p.x, y: p.y - p.h * .45, vx: rand(-90, 90), vy: el === 'heal' ? rand(-120, -40) : el === 'earth' ? rand(-40, 120) : rand(-140, 60), life: rand(.35, .7), col, s: rand(2, 5), kind: el });
     if (phys) B.fx.push({ x: p.x, y: p.y - p.h * .45, life: .25, slash: true, col: '#fff', r: p.h * .4 });
     if (el === 'bolt') B.fx.push({ x: p.x, y: p.y - p.h * .45, life: .3, bolt: true, col }); if (!el && phys && !B.fast) AUD.sfx('hit') },
-  castFx(u, el) { const B = this.B; if (B.fast) return; const p = this.pos(u), col = el ? DB.EL[el].col : '#fff6c8'; for (let i = 0; i < 16; i++) { const a = i / 16 * 6.28; B.fx.push({ x: p.x + Math.cos(a) * 30, y: p.y - p.h * .5 + Math.sin(a) * 30, vx: -Math.cos(a) * 60, vy: -Math.sin(a) * 60, life: .45, col, s: 3 }) } },
-  async lunge(u) { if (this.B.fast || Game.auto) return; const d = u.side === 'p' ? -1 : 1; for (let i = 0; i <= 6; i++) { u.dx = d * Math.sin(i / 6 * Math.PI) * 26; await sleep(16) } u.dx = 0 },
+  castFx(u, el) { const B = this.B; if (B.fast) return; this.setPose(u, 'cast', 800); const p = this.pos(u), col = el ? DB.EL[el].col : '#fff6c8'; for (let i = 0; i < 16; i++) { const a = i / 16 * 6.28; B.fx.push({ x: p.x + Math.cos(a) * 30, y: p.y - p.h * .5 + Math.sin(a) * 30, vx: -Math.cos(a) * 60, vy: -Math.sin(a) * 60, life: .45, col, s: 3 }) } },
+  setPose(u, p, ms) { const B = this.B; if (B.fast || u.side !== 'p') return; B.poses = B.poses || {}; B.poses[u.id] = p; clearTimeout(u.poseT); u.poseT = setTimeout(() => { if (B.poses[u.id] === p) delete B.poses[u.id] }, ms || 600) },
+  async lunge(u) { if (this.B.fast || Game.auto) return; this.setPose(u, 'attack', 700); const d = u.side === 'p' ? -1 : 1; for (let i = 0; i <= 8; i++) { u.dx = d * Math.sin(i / 8 * Math.PI) * 30; await sleep(16) } u.dx = 0 },
 
   draw(ctx, W, H, dt) {
     const B = this.B; if (!B) return;
@@ -603,28 +610,29 @@ const Battle = {
       ctx.globalAlpha = u.side === 'e' ? u.alpha : 1;
       ctx.fillStyle = '#0006'; ctx.beginPath(); ctx.ellipse(x, y, p.h * .32, p.h * .08, 0, 0, 7); ctx.fill();
       if (u.side === 'e') {
-        const img = GFX.monster(u.E.tpl, u.E.pal), s = p.h;
-        const bob = u.E.tpl === 'bat' || u.E.tpl === 'wisp' || u.E.tpl === 'dragon' ? Math.sin(B.t * 4 + u.slot) * 4 : 0;
-        if (u.ko) { ctx.globalCompositeOperation = 'source-over'; ctx.filter = 'sepia(1) saturate(4) hue-rotate(-50deg)' }
-        if (u.flash > 0 && (u.flash * 20 | 0) % 2) ctx.filter = 'brightness(3)';
+        const img = GFX.monster(u.E.tpl, u.E.pal, foeArt(u)), s = img.width * B.S;
+        const bob = u.E.tpl === 'bat' || u.E.tpl === 'wisp' || u.E.tpl === 'dragon' || u.E.tpl === 'core' ? Math.round(Math.sin(B.t * 3 + u.slot) * 3) * B.S / 2 : 0;
+        if (u.ko) ctx.filter = 'sepia(1) saturate(4) hue-rotate(-50deg) brightness(.8)';
+        if (u.flash > 0 && (u.flash * 20 | 0) % 2) ctx.filter = 'brightness(2.2)';
         ctx.drawImage(img, Math.round(x - s / 2), Math.round(y - s + bob), s, s); ctx.filter = 'none';
-        if (u.charge) { const tx = '! ' + DB.ESKILL[u.charge.sk].name + ' in ' + u.charge.t; ctx.font = 'bold 13px "Pixelify Sans",monospace'; const tw = ctx.measureText(tx).width + 10; ctx.fillStyle = '#5a1010ee'; ctx.fillRect(x - tw / 2, y - s - 34 + bob, tw, 18); ctx.fillStyle = '#ffd86b'; ctx.textAlign = 'center'; ctx.fillText(tx, x, y - s - 21 + bob) }
-        let bx = x - s / 2;
-        if (u.aura) { this.badge(ctx, bx, y - s - 2, DB.AURA[u.aura.k].name, DB.AURA[u.aura.k].col); bx += 66 }
-        if (u.exposed) this.badge(ctx, bx, y - s - 2, 'Exp:' + DB.EL[u.exposed.el].name, '#ffd86b');
-        ctx.font = '12px "Pixelify Sans",monospace'; ctx.textAlign = 'center'; ctx.fillStyle = '#fff';
-        const b = Game.s.bestiary[u.eid];
+        if (u.charge) { const tx = '! ' + DB.ESKILL[u.charge.sk].name + ' in ' + u.charge.t; ctx.font = 'bold 13px system-ui,sans-serif'; const tw = ctx.measureText(tx).width + 10; ctx.fillStyle = '#5a1010ee'; ctx.fillRect(x - tw / 2, y - s - 6 + bob, tw, 18); ctx.fillStyle = '#ffd86b'; ctx.textAlign = 'center'; ctx.fillText(tx, x, y - s + 7 + bob) }
+        let bx = x - s / 2 + 4;
+        if (u.aura) { this.badge(ctx, bx, y - s + 26, DB.AURA[u.aura.k].name, DB.AURA[u.aura.k].col); bx += 70 }
+        if (u.exposed) this.badge(ctx, bx, y - s + 26, 'Exposed: ' + DB.EL[u.exposed.el].name, '#ffd86b');
         const stt = Object.keys(u.st).filter(k => k !== 'stunned').join(' ');
-        ctx.fillText(u.name + (stt ? ' · ' + stt : ''), x, y + 14);
-        if (b && b.scanned) { ctx.fillStyle = '#0008'; ctx.fillRect(x - 30, y + 18, 60, 4); ctx.fillStyle = '#7dffa8'; ctx.fillRect(x - 30, y + 18, 60 * u.hp / u.mhp, 4) }
-        if (u.E.aegis) this.badge(ctx, x - 40, y + 22, 'Aegis: ' + DB.EL[B.aegisEl].name, DB.EL[B.aegisEl].col);
+        ctx.font = '600 12px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.lineWidth = 3; ctx.strokeStyle = '#000';
+        const label = u.name + (stt ? ' · ' + stt : ''); ctx.strokeText(label, x, y + 14); ctx.fillStyle = '#fff'; ctx.fillText(label, x, y + 14);
+        const bw = Math.max(56, Math.min(110, s * .7)); ctx.fillStyle = '#000a'; ctx.fillRect(x - bw / 2, y + 19, bw, 6); ctx.fillStyle = u.hp / u.mhp < .3 ? '#ff6b6b' : '#ff9a5a'; ctx.fillRect(x - bw / 2 + 1, y + 20, (bw - 2) * u.hp / u.mhp, 4);
+        ctx.font = '11px system-ui,sans-serif'; ctx.strokeText(u.hp + ' / ' + u.mhp, x, y + 37); ctx.fillStyle = '#ffe0c8'; ctx.fillText(u.hp + ' / ' + u.mhp, x, y + 37);
+        if (u.E.aegis) this.badge(ctx, x - 50, y + 52, 'Aegis: only ' + DB.EL[B.aegisEl].name, DB.EL[B.aegisEl].col);
       } else {
-        const img = GFX.person(DB.CHARS[u.id].spr, 2, (B.t * 3 | 0) % 2 && B.actor === u ? 1 : 0), s = p.h;
+        const pose = u.ko ? 'idle' : (B.poses && B.poses[u.id]) || (u.hp < u.mhp * .25 ? 'hurt' : 'idle');
+        const PS = B.S + 1, spec = DB.CHARS[u.id].spr, img = GFX.battler(spec, pose, pose === 'idle' && B.actor === u ? (B.t * 3 | 0) % 2 : 0), sw = img.width * PS, sh = img.height * PS;
         ctx.save(); ctx.translate(Math.round(x), Math.round(y));
-        if (u.ko) { ctx.rotate(-Math.PI / 2); ctx.globalAlpha = .7; ctx.drawImage(img, -s, -s / 2, s, s) }
-        else { if (u.flash > 0 && (u.flash * 20 | 0) % 2) ctx.filter = 'brightness(3)'; ctx.drawImage(img, -s / 2, -s, s, s); ctx.filter = 'none' }
+        if (u.ko) { ctx.rotate(-Math.PI / 2); ctx.globalAlpha = .75; ctx.drawImage(img, -sh + 4 * PS, -sw / 2, sw, sh) }
+        else { if (u.flash > 0 && (u.flash * 20 | 0) % 2) ctx.filter = 'brightness(2.2)'; if (pose === 'cast') { ctx.fillStyle = '#ffffff22'; ctx.beginPath(); ctx.arc(0, -12 * PS, 16 * PS, 0, 7); ctx.fill() } ctx.drawImage(img, -16 * PS, -25 * PS, sw, sh); ctx.filter = 'none' }
         ctx.restore();
-        if (B.actor === u && !u.ko) { ctx.fillStyle = '#ffd86b'; ctx.beginPath(); ctx.moveTo(x, y - s - 6); ctx.lineTo(x - 6, y - s - 14); ctx.lineTo(x + 6, y - s - 14); ctx.fill() }
+        if (B.actor === u && !u.ko) { const t = y - 27 * (B.S + 1); ctx.fillStyle = '#ffd86b'; ctx.beginPath(); ctx.moveTo(x, t); ctx.lineTo(x - 6, t - 8); ctx.lineTo(x + 6, t - 8); ctx.fill() }
       }
       ctx.globalAlpha = 1;
     }
@@ -657,6 +665,18 @@ const Battle = {
     if (best) { AUD.sfx('ok'); B.picking.cb(best) }
   },
 };
+function bigFoe(u) { return !!(u.E && u.E.boss && (u.E.scale || 1) >= 1.5) }
+function foeArt(u) { const n = Battle.B ? Battle.B.foes.length : 1; let s = u.E.boss ? ((u.E.scale || 1) >= 1.5 ? (n > 1 ? 72 : 88) : 64) : 56; if (n >= 3) s = Math.round(s * .82 / 8) * 8; return s }
 function avgSpd(us) { return us.reduce((a, u) => a + u.spd, 0) / us.length }
 function formCost(c, k) { const F = DB.FORMS[k]; if (k === 'whirl' && hasPath(c, 'flowing')) return 1; if (k === 'fists' && hasPath(c, 'tempest')) return 4; return F.chi }
-function spellInfo(k) { const S = DB.SPELLS[k]; return (S.el ? DB.EL[S.el].name + ' · ' : '') + ({ enemy: 'one foe', enemies: 'all foes', ally: 'one ally', allies: 'party' }[S.tgt]) + (S.desc ? ' · ' + S.desc : '') }
+function spellInfo(k) {
+  const S = DB.SPELLS[k], who = { enemy: 'one foe', enemies: 'all foes', ally: 'one ally', allies: 'the party' }[S.tgt], el = S.el ? DB.EL[S.el] : null;
+  if (S.kind === 'dmg') return (el ? el.name + ' damage to ' : 'Damage to ') + who + '.' + (el && el.aura ? ' Marks them ' + DB.AURA[el.aura].name + '.' : '') + (S.desc ? ' ' + S.desc : '');
+  if (S.kind === 'drain') return 'Steal HP from ' + who + '.';
+  if (S.kind === 'heal') return 'Restore HP to ' + who + '.';
+  if (S.kind === 'revive') return 'Revive a fallen ally.';
+  if (S.kind === 'cleanse') return 'Cure poison, sleep, blind and slow.';
+  if (S.kind === 'buff') return ({ ward: 'Ward: damage taken -40% for a while.', haste: 'Haste: act much more often.', regen: 'Regen: heal a little every turn.' })[S.st] || '';
+  if (S.kind === 'status') return ({ poison: 'Poison one foe.', sleep: 'Put one foe to sleep.', slow: 'Slow one foe on the timeline.' })[S.st] || '';
+  return '';
+}

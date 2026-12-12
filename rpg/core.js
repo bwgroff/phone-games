@@ -134,9 +134,9 @@ const UI = {
       if (title) UI.el('h3', null, esc(title), w);
       if (opts.desc) { const d = UI.el('div', 'small dim', esc(opts.desc), w); d.style.marginBottom = '6px' }
       const box = UI.el('div', opts.grid ? 'grid2' : '', null, w);
-      const info = opts.info ? UI.el('div', 'small dim', '', w) : null;
+      const info = null;
       items.forEach(it => {
-        const b = UI.el('button', 'opt', esc(it.label) + (it.right != null ? '<span class="r">' + esc(it.right) + '</span>' : ''), box);
+        const b = UI.el('button', 'opt', esc(it.label) + (it.right != null ? '<span class="r">' + esc(it.right) + '</span>' : '') + (it.info && !opts.noDesc ? '<span class="desc">' + esc(it.info) + '</span>' : ''), box);
         if (it.disabled) b.disabled = true;
         b.onclick = () => { AUD.unlock(); AUD.sfx('ok'); w.remove(); res(it.value !== undefined ? it.value : it.label) };
         if (info) { b.onpointerenter = () => info.textContent = it.info || ''; b.onfocus = () => info.textContent = it.info || '' }

@@ -1,7 +1,7 @@
 /* Skyshard menus: party, items, field magic, equipment, shards, Paths, formation, config, shops, save. */
 const Menu = {
   layer: null,
-  frame(title) { const f = UI.el('div', 'full', null); const w = UI.el('div', 'win body scroll', title ? '<h3>' + esc(title) + '</h3>' : '', f); return [f, w] },
+  frame(title) { const f = UI.el('div', 'full', null); const w = title === undefined ? null : UI.el('div', 'win body scroll', title ? '<h3>' + esc(title) + '</h3>' : '', f); return [f, w] },
   async open() {
     Game.mode = 'menu';
     for (;;) {
@@ -22,24 +22,27 @@ const Menu = {
   canSave() { const M = Field.map, c = Field.cell(Field.px, Field.py); return M.canSave || (c && c.L.save) },
   charRow(c) {
     const s = stats(c), pend = c.pendingPath.length ? ' <span class="gold">· Path choice!</span>' : '';
-    return '<div class="chr"><canvas data-spr="' + c.id + '" width="20" height="20"></canvas><div><div>' + cname(c.id) + ' <span class="dim small">' + DB.CHARS[c.id].role + ' · Lv ' + c.lv + '</span>' + pend + '</div>' +
+    return '<div class="chr"><canvas data-spr="' + c.id + '" width="16" height="24"></canvas><div><div>' + cname(c.id) + ' <span class="dim small">' + DB.CHARS[c.id].role + ' · Lv ' + c.lv + '</span>' + pend + '</div>' +
       '<div class="small"><span class="hpc">' + c.hp + '/' + s.mhp + '</span> HP · <span class="mpc">' + c.mp + '/' + s.mmp + '</span> MP · ' + (c.shard ? '<span style="color:' + DB.SHARDS[c.shard].col + '">' + DB.SHARDS[c.shard].name + '</span>' : '<span class="dim">no shard</span>') + '</div>' +
       '<div class="bar mp"><i style="width:' + (c.xp / DB.xpNext(c.lv) * 100) + '%;background:#ffd86b"></i></div></div></div>';
   },
-  paint(root) { root.querySelectorAll('canvas[data-spr]').forEach(cv => { const x = cv.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(GFX.person(DB.CHARS[cv.dataset.spr].spr, 0, 0), 2, 2) }) },
-  pickChar(title, all) { const ids = all ? Object.keys(Game.s.roster) : Game.s.party; return UI.choose(title, ids.map(id => ({ label: cname(id), right: 'Lv ' + Game.s.roster[id].lv, value: id })), { style: { position: 'absolute', left: '8px', right: '8px', top: '12%' } }) },
+  paint(root) { root.querySelectorAll('canvas[data-spr]').forEach(cv => { const x = cv.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(GFX.person(DB.CHARS[cv.dataset.spr].spr, 0, 0), 0, 0) }) },
+  pickChar(title, all) { const ids = all ? Object.keys(Game.s.roster) : Game.s.party; return UI.choose(title, ids.map(id => { const c = Game.s.roster[id], s = stats(c); return { label: cname(id), right: 'Lv ' + c.lv, value: id, info: c.hp + ' / ' + s.mhp + ' HP · ' + c.mp + ' / ' + s.mmp + ' MP' + (c.hp <= 0 ? ' · KO' : '') } }), { style: { position: 'absolute', left: '8px', right: '8px', top: '12%' } }) },
 
   async items() {
     for (;;) {
-      const S = Game.s, list = Object.entries(S.inv).map(([k, n]) => { const I = DB.ITEMS[k]; return { label: I.name, right: '×' + n, value: k, disabled: I.kind !== 'use' || !!I.el || !!I.flee, info: I.desc || (I.kind !== 'use' ? 'Equipment' : '') } });
-      const [f] = this.frame(); const k = await UI.choose('Items', list.length ? list : [{ label: 'Nothing', disabled: true }], { parent: f, info: true }); f.remove(); if (!k) return;
+      const S = Game.s, list = Object.entries(S.inv).map(([k, n]) => { const I = DB.ITEMS[k]; return { label: I.name, right: '×' + n, value: k, disabled: I.kind !== 'use' || !!I.el || !!I.flee, info: (I.desc || (I.kind !== 'use' ? 'Equipment: use Equip.' : '')) + (I.el || I.flee ? ' (battle only)' : '') } });
+      const hpLine = partyChars().map(c => cname(c.id) + ' ' + c.hp + '/' + stats(c).mhp).join(' · ');
+      const [f] = this.frame(); const k = await UI.choose('Items', list.length ? list : [{ label: 'Nothing', disabled: true }], { parent: f, desc: hpLine }); f.remove(); if (!k) return;
       const I = DB.ITEMS[k];
       if (I.tent) { if (!this.canSave()) { UI.toast('Tents work on the world map or at save points.'); continue } useUp(k); healAll(); AUD.sfx('heal'); UI.toast('The party rests.'); continue }
       const id = await this.pickChar('Use ' + I.name + ' on…', true); if (!id) continue;
       const c = S.roster[id], s = stats(c);
-      if (I.revive && c.hp > 0) { UI.toast('No effect.'); continue }
-      if (!I.revive && c.hp <= 0) { UI.toast('No effect.'); continue }
-      useUp(k); if (I.revive) c.hp = Math.round(s.mhp * I.revive); if (I.heal) c.hp = Math.min(s.mhp, c.hp + I.heal); if (I.mp) c.mp = Math.min(s.mmp, c.mp + I.mp); AUD.sfx('heal');
+      if (I.revive && c.hp > 0) { UI.toast(cname(id) + ' isn\'t knocked out.'); continue }
+      if (!I.revive && c.hp <= 0) { UI.toast(cname(id) + ' is KO. Use a Phoenix Feather.'); continue }
+      if (I.heal && !I.mp && c.hp >= s.mhp) { UI.toast(cname(id) + ' is already at full HP.'); continue }
+      const h0 = c.hp, m0 = c.mp; useUp(k); if (I.revive) c.hp = Math.round(s.mhp * I.revive); if (I.heal) c.hp = Math.min(s.mhp, c.hp + I.heal); if (I.mp) c.mp = Math.min(s.mmp, c.mp + I.mp); if (I.cleanse) {} AUD.sfx('heal');
+      UI.toast(cname(id) + (c.hp > h0 ? ' +' + (c.hp - h0) + ' HP' : '') + (c.mp > m0 ? ' +' + (c.mp - m0) + ' MP' : '') + ' → ' + c.hp + '/' + s.mhp + ' HP', 1800);
     }
   },
   async magic() {
