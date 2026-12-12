@@ -4,7 +4,8 @@ const Field = {
 
   enter(id, x, y, dir, quiet) {
     const S = Game.s, M = MAPS[id];
-    this.map = M; S.map = id; this.px = S.x = x; this.py = S.y = y; this.dir = S.dir = dir || 0; this.path = []; this.from = null;
+    this.map = M; S.map = id; this.px = S.x = x; this.py = S.y = y; this.trail = []; this.dir = S.dir = dir || 0; this.path = []; this.from = null;
+    { const [bx, by] = [[0, -1], [0, 1], [1, 0], [-1, 0]][this.dir] || [0, 1]; this.trail = []; let cx = x, cy = y; for (let i = 0; i < 2; i++) { const c = this.cell(cx + bx, cy + by); if (c && c.walk && !c.L.exit && !c.L.door && !c.L.enter) { cx += bx; cy += by } this.trail.push([cx, cy, this.dir]) } }
     Game.mode = 'field'; UI.clear(); this.hud(); this.fade = Game.auto ? 0 : 1; this.fadeDir = -1;
     AUD.play(M.music); AUD.ambient(M.amb || null);
     if (!quiet) UI.banner(M.name);
@@ -55,7 +56,8 @@ const Field = {
     if (this.busy || this.busyFade || Game.mode !== 'field') return;
     AUD.unlock();
     const T = 16 * this.S, cam = this.cam(), tx = Math.floor((sx + cam.x) / T), ty = Math.floor((sy + cam.y) / T);
-    const npc = this.npcs().find(n => n.x === tx && n.y === ty), chest = this.chestAt(tx, ty), obj = (this.map.objs || []).find(o => o.x === tx && o.y === ty);
+    const npc = this.npcs().find(n => n.x === tx && n.y === ty), chest = this.chestAt(tx, ty); let obj = (this.map.objs || []).find(o => o.x === tx && o.y === ty);
+    if (!npc && !chest && !obj) { const tc = this.cell(tx, ty), lore = tc && this.tileLore(tc.tile, tx, ty); if (lore) obj = { x: tx, y: ty, steps: lore } }
     const across = (npc && this.isCounterBetween(tx, ty)) ? this.acrossSpot(tx, ty) : null;
     if (npc || chest || obj) {
       let p = across ? this.findPath(across[0], across[1]) : this.findPath(tx, ty, true);
@@ -64,6 +66,25 @@ const Field = {
     }
     const c = this.cell(tx, ty); if (!c) return;
     const p = this.findPath(tx, ty, !c.walk); if (p) { this.path = p; this.pending = null } else this.badTap = { x: tx, y: ty, t: .45 }
+  },
+  tileLore(tile, x, y) { // flavour for tapping scenery
+    const h = (x * 7 + y * 13) % 5, B = ['"Songs of the Sky-Spirits", vol. II. Most pages are about weather.', '"Proper Care of Mining Lamps." Someone has underlined "never".', 'A ledger of debts. Every line ends in "the Empire".', '"A Child\'s Book of Starshards." The pictures are lovely.', 'A cookbook. One page, "Sunplum Tart", is stained and well loved.'];
+    if (/^ishelf/.test(tile)) return [['say', '', B[h]]];
+    if (tile === 'bell') return [['sfx', 'bell'], ['say', '', 'BONNNG. The note rolls down the hillside and keeps going.']];
+    if (tile === 'well') return [['say', '', 'You hear water far below. Someone dropped a coin; it glints back up at you.']];
+    if (tile === 'fountain') return [['sfx', 'water'], ['say', '', 'The fountain is full of wishes. Most of them are copper.']];
+    if (tile === 'post') return [['say', '', this.map.id === 'town' ? (y < 8 ? 'BREKK MILL · Fresh flour daily · No shard-hum refunds' : 'NORTH: Market · EAST: hills & Monastery · SOUTH: the lake road') : 'A weathered sign.']];
+    if (tile === 'windmill') return [['say', '', 'The sails creak round. The whole frame hums, very faintly.']];
+    if (tile === 'crops' ) return [['say', '', 'Rows of wheat, nearly ready. A scarecrow would help.']];
+    if (tile === 'boiler') return [['say', '', 'An Imperial steam boiler. It is warm, and it is the only warm thing here.']];
+    if (tile === 'watertower') return [['say', '', 'Frozen solid. Someone has carved "VORN STINKS" in the ice.']];
+    if (tile === 'censer') return [['say', '', 'Incense: cedar and something sweet. Your shoulders drop an inch.']];
+    if (tile === 'torii') return null;
+    if (/statue/.test(tile)) return [['say', '', 'A weathered figure holding a star. Its face has worn smooth.']];
+    if (tile === 'ialtar_s') return [['say', '', 'The altar where Gaius slept. It is still warm.']];
+    if (tile === 'forge') return [['say', '', 'The forge roars. Better not touch.']];
+    if (tile === 'fireplace') return [['say', '', 'A crackling fire. You warm your hands for a moment.']];
+    return null;
   },
   isCounterBetween(x, y) { const c = this.cell(x, y + 1); return c && /counter$/.test(c.tile) },
   acrossSpot(x, y) { return [x, y + 2] },
@@ -98,6 +119,7 @@ const Field = {
       const nx = this.px + dx, ny = this.py + dy;
       if (this.blocked(nx, ny)) { this.path = []; return }
       if (this.path.length) this.path.shift();
+      this.trail = this.trail || []; this.trail.unshift([this.px, this.py, this.dir]); this.trail.length = Math.min(this.trail.length, 6);
       this.from = [this.px, this.py]; this.px = nx; this.py = ny; this.moveT = 0; this.frame ^= 1;
     } else if (this.pending) { const p = this.pending; this.pending = null; this.interact(p) }
   },
@@ -169,7 +191,8 @@ const Field = {
         else if (op === 'battle') {
           const r = await Battle.start(a, Object.assign({ backdropKind: DB.BACKDROP[this.map.zone] || (this.map.id === 'monastery' ? 'monastery' : this.map.id === 'spire' ? 'spire' : 'plains') }, b || {}));
           if (r === 'lose') return;
-          Game.mode = 'field'; UI.clear(); this.hud(); this.fade = Game.auto ? 0 : 1; this.fadeDir = -1; AUD.play(b && b.music ? b.music : this.map.music);
+          { const [bx, by] = [[0, -1], [0, 1], [1, 0], [-1, 0]][this.dir] || [0, 1]; this.trail = []; let cx = x, cy = y; for (let i = 0; i < 2; i++) { const c = this.cell(cx + bx, cy + by); if (c && c.walk && !c.L.exit && !c.L.door && !c.L.enter) { cx += bx; cy += by } this.trail.push([cx, cy, this.dir]) } }
+    Game.mode = 'field'; UI.clear(); this.hud(); this.fade = Game.auto ? 0 : 1; this.fadeDir = -1; AUD.play(b && b.music ? b.music : this.map.music);
         }
         else if (op === 'warp') { this.busy = false; this.enter(a, b, c, d, false); this.busy = true }
         else if (op === 'shop') await Menu.shop(a);
@@ -244,6 +267,10 @@ const Field = {
     for (const h of houses.list) if (h.y1 >= y0 && h.y0 <= y1 + 2) tall.push({ y: h.y1, x: h.x0, img: GFX.house(h.w, h.h, h.roof, h.kind, h.door), house: 1 });
     for (const n of this.npcs()) { const k = n.from ? Math.min(1, n.mt) : 1, nx = n.from ? n.from[0] + (n.x - n.from[0]) * k : n.x, ny = n.from ? n.from[1] + (n.y - n.from[1]) * k : n.y; tall.push({ y: ny, x: nx, img: GFX.person(typeof n.spr === 'string' ? DB.CHARS[n.spr].spr : n.spr, n.dir || 0, n.from ? (k < .5 ? 1 : 0) : ((this.t * 1.2 | 0) % 2 && n.idle ? 1 : 0)), person: 1 }) }
     const lead = Game.s.party[0] || 'sera';
+    if (M.id !== 'world') for (let i = 1; i < Math.min(3, Game.s.party.length); i++) { // party followers trail the leader
+      const tr = this.trail || [], to = tr[i - 1], fr = tr[i] || to; if (!to) continue; const mv = !!this.from, k = mv ? this.moveT : 1, fx = mv ? fr[0] + (to[0] - fr[0]) * k : to[0], fy = mv ? fr[1] + (to[1] - fr[1]) * k : to[1];
+      const dx = to[0] - fr[0], dy = to[1] - fr[1], dir = dy > 0 ? 0 : dy < 0 ? 1 : dx < 0 ? 2 : dx > 0 ? 3 : to[2], id = Game.s.party[i]; if (!DB.CHARS[id]) continue;
+      tall.push({ y: fy - .01 * i, x: fx, img: GFX.person(DB.CHARS[id].spr, dir, mv ? (k < .5 ? this.frame ^ (i & 1) : 0) : 0), person: 1 }) }
     tall.push({ y: this.ry, x: this.rx, img: GFX.person(DB.CHARS[lead].spr, this.dir, this.from ? (this.moveT < .5 ? this.frame : 0) : 0), person: 1, me: 1 });
     tall.sort((a, b) => a.y - b.y || (a.person ? 1 : 0) - (b.person ? 1 : 0));
     for (const o of tall) {

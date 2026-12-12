@@ -146,6 +146,7 @@ const AUD = (() => {
     level() { const t = ac.currentTime; [0, 4, 7, 12, 7, 12, 16].forEach((n, i) => voice(sfxG, 0.25, 523 * Math.pow(2, n / 12), t + i * 0.08, 0.14, 0.07)) },
     chest() { const t = ac.currentTime; [0, 5, 9, 12].forEach((n, i) => voice(sfxG, 0.5, 784 * Math.pow(2, n / 12), t + i * 0.06, 0.12, 0.06)) },
     door() { noise(sfxG, ac.currentTime, 0.2, 0.2, 400, 'bandpass') },
+    bell() { const t = ac.currentTime; for (const [m, v] of [[1, .16], [2.76, .06], [5.4, .03]]) voice(sfxG, 'sine', 196 * m, t, 3.5, v, { a: 0.004, r: 3.3 }) },
     encounter() { const t = ac.currentTime; for (let i = 0; i < 6; i++) voice(sfxG, 0.5, 300 + i * 160, t + i * 0.04, 0.06, 0.07); noise(sfxG, t + 0.2, 0.3, 0.2, 1000) },
     ko() { voice(sfxG, 'square', 300, ac.currentTime, 0.5, 0.08, { slide: 60 }) },
     steal() { const t = ac.currentTime; voice(sfxG, 0.25, 1500, t, 0.05, 0.06); voice(sfxG, 0.25, 2000, t + 0.06, 0.08, 0.06) },
