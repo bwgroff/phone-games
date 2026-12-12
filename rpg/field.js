@@ -168,7 +168,7 @@ const Field = {
   /* ---------------- render ---------------- */
   draw(ctx, W, H, dt) {
     const M = this.map; if (!M) return;
-    this.vw = W; this.vh = H; this.S = Math.max(2, Math.round(W / (16 * 11.5)), Math.min(4, Math.ceil(H / (M.rows.length * 16))));
+    this.vw = W; this.vh = H; this.S = this.forceS || Math.max(2, Math.round(W / (16 * 11.5)), Math.min(4, Math.ceil(H / (M.rows.length * 16))));
     this.update(dt);
     const T = 16 * this.S, cam = this.cam(); let ox = cam.x, oy = cam.y;
     if (this.shakeT > 0) { this.shakeT -= dt; ox += rand(-6, 6); oy += rand(-6, 6) }
@@ -187,6 +187,14 @@ const Field = {
       ctx.drawImage(GFX.tile(c.tile, v, GFX.ANIM.has(c.tile) ? fr : 0), sx, sy, T, T);
       const dn = this.cell(x, y + 1); if (dn && dn.tile === 'cliff' && c.tile !== 'cliff' && c.tile !== 'stairs') { const S1 = this.S; ctx.fillStyle = '#120c18'; ctx.fillRect(sx, sy + T - S1, T, S1); ctx.fillStyle = '#285a24'; for (let i = 0; i < 16; i += 3) ctx.fillRect(sx + i * S1, sy + T - S1 * 2, S1 * 2, S1); ctx.fillStyle = '#7cc254'; for (let i = 1; i < 16; i += 5) ctx.fillRect(sx + i * S1, sy + T - S1 * 3, S1, S1) }
       if (c.tile === 'cliff' || c.tile === 'stairs') { const up2 = this.cell(x, y - 1); if (c.tile === 'stairs' && up2 && up2.tile !== 'stairs') {} }
+      if (M.night && c.walk && c.tile !== 'nsnow') { const q = this.S, wall = (a, b) => { const n = this.cell(a, b); return n && (!n.walk && n.tile !== 'nface') }, snowN = (a, b) => { const n = this.cell(a, b); return n && n.tile === 'nsnow' };
+        ctx.fillStyle = '#dce6f2'; const drift = (on, fx, fy, fw, fh) => { if (!on) return; for (let i = 0; i < 16; i += 2) { const h = 2 + ((x * 7 + y * 3 + i) % 3); ctx.fillRect(fx(i, h), fy(i, h), fw(h), fh(h)) } };
+        if (wall(x - 1, y) || snowN(x - 1, y)) drift(true, (i, h) => sx, (i, h) => sy + i * q, h => h * q, h => q * 2);
+        if (wall(x + 1, y) || snowN(x + 1, y)) drift(true, (i, h) => sx + T - h * q, (i, h) => sy + i * q, h => h * q, h => q * 2);
+        if (snowN(x, y + 1)) drift(true, (i, h) => sx + i * q, (i, h) => sy + T - h * q, h => q * 2, h => h * q);
+        ctx.fillStyle = '#b4c4d8'; if (wall(x - 1, y)) ctx.fillRect(sx + q * 2, sy, q, T) }
+      if (c.tile === 'nface') { const up3 = this.cell(x, y - 1); if (up3 && up3.tile !== 'nface') { const q = this.S; ctx.fillStyle = '#dce6f2'; ctx.fillRect(sx, sy, T, q * 2); for (let i = 0; i < 16; i += 3) ctx.fillRect(sx + i * q, sy + q * 2, q, q * (1 + (x + i) % 3)) } }
+      if (M.night) { const u4 = this.cell(x, y - 1); if (u4 && u4.tile === 'nface' && c.tile !== 'nface') { ctx.fillStyle = '#0008'; ctx.fillRect(sx, sy, T, this.S * 3); ctx.fillStyle = '#0004'; ctx.fillRect(sx, sy + this.S * 3, T, this.S * 3) } }
       const upc = this.cell(x, y - 1); if (upc && upc.tile === 'cliff' && c.tile !== 'cliff') { ctx.fillStyle = '#0006'; ctx.fillRect(sx, sy, T, this.S * 3); ctx.fillStyle = '#0003'; ctx.fillRect(sx, sy + this.S * 3, T, this.S * 3) }
       const up = this.cell(x, y - 1); if (up && GFX.isWall(up.tile)) { ctx.fillStyle = '#0005'; ctx.fillRect(sx, sy, T, this.S * 3); ctx.fillStyle = '#0003'; ctx.fillRect(sx, sy + this.S * 3, T, this.S * 2) }
       if (WATER.has(c.tile)) { const S1 = this.S, band = S1 * 5, sh = c.tile === 'sea' ? '#5aa8f0' : '#4a8ae0';
@@ -199,8 +207,9 @@ const Field = {
       if (c.tile === 'road') { const S2 = this.S * 2, ok = (xx, yy) => { const n = this.cell(xx, yy); return !n || ['road', 'bridge', 'vbridge', 'town', 'cave', 'monastery', 'ruins', 'tower', 'barricade'].includes(n.tile) || (n.L && n.L.enter) };
         ctx.fillStyle = '#4aa040'; if (!ok(x, y - 1)) ctx.fillRect(sx, sy, T, S2); if (!ok(x, y + 1)) ctx.fillRect(sx, sy + T - S2, T, S2); if (!ok(x - 1, y)) ctx.fillRect(sx, sy, S2, T); if (!ok(x + 1, y)) ctx.fillRect(sx + T - S2, sy, S2, T);
         ctx.fillStyle = '#8a6a3a66'; if (!ok(x, y - 1)) ctx.fillRect(sx, sy + S2, T, this.S); if (!ok(x, y + 1)) ctx.fillRect(sx, sy + T - S2 - this.S, T, this.S) }
-      const twin = (c.tile === 'boiler' || c.tile === 'minemouth'); const lc = twin ? this.cell(x - 1, y) : null;
-      const pr = twin && lc && lc.tile === c.tile ? null : GFX.prop(c.tile, v, GFX.ANIM.has(c.tile) ? fr : 0); if (pr) tall.push({ y, x: twin ? x + .5 : x, img: pr, prop: 1 });
+      const multi = ['boiler', 'minemouth', 'watertower', 'gate'].includes(c.tile); let skip = false, cx2 = x, cy2 = y;
+      if (multi) { const same = (a, b) => { const n = this.cell(a, b); return n && n.tile === c.tile }; if (same(x - 1, y) || same(x, y + 1)) skip = true; let w = 1; while (same(x + w, y)) w++; if (c.tile === 'gate') { w = 6; cx2 = x + 2.5 } else cx2 = x + (w - 1) / 2 }
+      const pr = skip ? null : GFX.prop(c.tile, v, GFX.ANIM.has(c.tile) ? fr : 0); if (pr) tall.push({ y: cy2, x: cx2, img: pr, prop: 1 });
       if (M.night && c.tile === 'nlamp') lamps.push([x, y]);
       if (this.chestAt(x, y)) tall.push({ y, x, isChest: 1, open: !!Game.s.flags['chest:' + M.id + ':' + x + ',' + y] });
     }

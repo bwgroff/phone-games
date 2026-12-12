@@ -186,26 +186,39 @@ const GFX = (() => {
   function mineMouth() { const [c, x] = canvas(32, 28); ell(x, 16, 18, 15, 12, '#2e3852'); ell(x, 15, 17, 13, 11, '#3c4866'); ell(x, 16, 20, 9, 9, '#0c0a10'); x.fillStyle = '#0c0a10'; x.fillRect(7, 20, 18, 8);
     x.fillStyle = '#5c4028'; x.fillRect(6, 10, 3, 18); x.fillRect(23, 10, 3, 18); x.fillRect(5, 9, 22, 3); x.fillStyle = '#80603c'; x.fillRect(6, 10, 1, 18); x.fillRect(5, 9, 22, 1);
     x.fillStyle = '#dce6f2'; x.fillRect(4, 7, 24, 2); outline(c, '#120c18'); return c }
-  let _boiler, _mouth;
-  function special(name) { if (name === 'boiler') return _boiler || (_boiler = boiler()); if (name === 'minemouth') return _mouth || (_mouth = mineMouth()); return null }
+  function waterTower() { const [c, x] = canvas(32, 48), wood = '#5c4028';
+    for (const lx of [5, 25]) { x.fillStyle = R(wood, 1); x.fillRect(lx, 22, 3, 25); x.fillStyle = R(wood, 3); x.fillRect(lx, 22, 1, 25) }
+    x.fillStyle = R(wood, 1); x.fillRect(8, 32, 17, 2); for (let i = 0; i < 4; i++) { x.fillRect(8 + i * 4, 34 - i * 3, 2, 2) }
+    x.fillStyle = R(wood, 2); x.fillRect(2, 12, 28, 14); for (let X = 2; X < 30; X += 4) { x.fillStyle = R(wood, 3); x.fillRect(X, 12, 1, 14); x.fillStyle = R(wood, 1); x.fillRect(X + 3, 12, 1, 14) }
+    x.fillStyle = R('#5a5a70', 3); x.fillRect(2, 15, 28, 1); x.fillRect(2, 22, 28, 1);
+    poly(x, [[16, 0], [32, 12], [0, 12]], R('#8e9eb8', 2)); poly(x, [[16, 0], [0, 12], [12, 12]], R('#dce6f2', 4)); x.fillStyle = '#dce6f2'; x.fillRect(0, 11, 32, 2);
+    x.fillStyle = R('#5a5a70', 2); x.fillRect(22, 26, 2, 10); outline(c, '#120c18'); return c }
+  function gate() { const [c, x] = canvas(64, 40), wood = '#5c4028';
+    for (const lx of [2, 56]) { x.fillStyle = R(wood, 1); x.fillRect(lx, 8, 6, 32); x.fillStyle = R(wood, 3); x.fillRect(lx, 8, 2, 32); x.fillStyle = '#dce6f2'; x.fillRect(lx - 1, 6, 8, 3) }
+    x.fillStyle = R(wood, 2); x.fillRect(0, 10, 64, 6); x.fillStyle = R(wood, 4); x.fillRect(0, 10, 64, 1); x.fillStyle = '#dce6f2'; x.fillRect(0, 8, 64, 2);
+    x.fillStyle = R(wood, 1); x.fillRect(20, 16, 24, 9); x.fillStyle = R('#c48a4a', 3); x.fillRect(21, 17, 22, 7);
+    x.fillStyle = '#3a200e'; x.font = 'bold 6px monospace'; x.textBaseline = 'top'; x.fillText('FROST', 23, 18);
+    x.fillStyle = '#ffd040'; x.fillRect(4, 20, 2, 3); x.fillRect(58, 20, 2, 3); outline(c, '#120c18'); return c }
+  let _boiler, _mouth, _tower, _gate;
+  function special(name) { if (name === 'watertower') return _tower || (_tower = waterTower()); if (name === 'gate') return _gate || (_gate = gate()); if (name === 'boiler') return _boiler || (_boiler = boiler()); if (name === 'minemouth') return _mouth || (_mouth = mineMouth()); return null }
   function house(w, h, roof, kind, doorCol) { if (roof === 'night') { const k = ['N', w, h, kind, doorCol].join(); return bldCache[k] || (bldCache[k] = nightHouse(w, h, kind, doorCol)) } const k = [w, h, roof, kind, doorCol].join(); return bldCache[k] || (bldCache[k] = handHouse(w, h, roof, kind, doorCol)) }
   /* which tile names get which prop, and what ground they stand on */
   const PROPOF = { forest: ['forest', 'darkgrass'], pine: ['pine', 'snow'], mountain: ['mountain', 'grass'], snowmtn: ['snowmtn', 'snow'], hills: ['hill', 'grass'], rocks: ['rocks', 'sand'], barricade: ['barricade', 'road'],
     town: ['town', 'grass'], cave: ['cave', 'snow'], monastery: ['monastery', 'grass'], ruins: ['ruins', 'sand'], tower: ['tower', 'grass'], crystal: ['crystal', 'cavefloor'], pillar: ['pillar', 'stone'],
     statue: ['statue', 'stone'], shelf: ['shelf', 'wood'], machine: ['machine', 'metal'], altar: ['altar', 'stone'], well: ['well', 'grass'], counter: ['counter', 'wood'], table: ['table', 'wood'], bed: ['bed', 'wood'],
-    fence: ['fence', 'grass'], sign: ['sign', 'grass'], stall: ['stall', 'cobble'], boiler: ['boiler', 'ncobble'], minemouth: ['minemouth', 'ncobble'], coal: ['coal', 'ncobble'], snowbarrel: ['snowbarrel', 'ncobble'], nlamp: ['lamp', 'ncobble'], barrel: ['barrel', 'cobble'], crate: ['crate', 'cobble'], lamp: ['lamp', 'cobble'], bush: ['bush', 'grass'], towntree: ['tree', 'grass'], door: ['door', 'dirt'], lever: ['leverup', 'ruinfloor'], leverdown: ['leverdn', 'ruinfloor'] };
+    fence: ['fence', 'grass'], sign: ['sign', 'grass'], stall: ['stall', 'cobble'], boiler: ['boiler', 'ncobble'], minemouth: ['minemouth', 'ncobble'], coal: ['coal', 'ncobble'], snowbarrel: ['snowbarrel', 'ncobble'], nlamp: ['lamp', 'ncobble'], ncrate: ['ncrate', 'ncobble'], nfence: ['fence', 'ncobble'], cart: ['cart', 'nrail'], pipe: ['pipe', 'ncobble'], watertower: ['watertower', 'ncobble'], gate: ['gate', 'ncobble'], barrel: ['barrel', 'cobble'], crate: ['crate', 'cobble'], lamp: ['lamp', 'cobble'], bush: ['bush', 'grass'], towntree: ['tree', 'grass'], door: ['door', 'dirt'], lever: ['leverup', 'ruinfloor'], leverdown: ['leverdn', 'ruinfloor'] };
   const tileCache = {};
   function tile(name, variant, frame) {
     if (PROPOF[name]) name = PROPOF[name][1];
-    if ((name === 'cliff' || name === 'stairs' || name[0] === 'n' && PIX.has(name)) && PIX.has(name)) return PIX.get(name);
+    if ((name === 'cliff' || name === 'stairs' || name[0] === 'n') && PIX.has(name)) return PIX.get(name);
     const k = name + variant + '|' + (frame || 0); if (tileCache[k]) return tileCache[k];
     const [c, x] = canvas(T, T); (TILE[name] || TILE.void)(x, rng(name.length * 977 + variant * 131 + 7), frame || 0, variant % 3);
     return tileCache[k] = c;
   }
   function prop(name, variant, frame) {
     const p = PROPOF[name]; if (!p) return null; const k = 'P' + name + variant + '|' + (frame || 0); if (tileCache[k]) return tileCache[k];
-    if (name === 'boiler' || name === 'minemouth') return tileCache[k] = special(name);
-    const hand = { towntree: 'tree', bush: 'bush', barrel: 'barrel', crate: 'crate', lamp: 'lamp', stall: 'stall', counter: 'counter', well: 'well', fence: 'fence', coal: 'ncoal', snowbarrel: 'nbarrel', nlamp: 'lamp' }[name];
+    if (['boiler', 'minemouth', 'watertower', 'gate'].includes(name)) return tileCache[k] = special(name);
+    const hand = { towntree: 'tree', bush: 'bush', barrel: 'barrel', crate: 'crate', lamp: 'lamp', stall: 'stall', counter: 'counter', well: 'well', fence: 'fence', coal: 'ncoal', snowbarrel: 'nbarrel', nlamp: 'lamp', ncrate: 'ncrate', cart: 'cart', pipe: 'pipe', nfence: 'fence' }[name];
     if (hand && PIX.has(hand)) return tileCache[k] = PIX.get(hand);
     if (name === 'mountain' || name === 'snowmtn') return tileCache[k] = PIX.get(variant % 3 === 1 ? 'mountain2' : 'mountain', name === 'snowmtn' ? 'snow' : null);
     if (name === 'forest') { const [c, x] = canvas(24, 24), st = PIX.get('smalltree'), r = rng(variant * 11 + 3); x.drawImage(st, 1 + (r() * 2 | 0), 2); x.drawImage(st, 11 + (r() * 2 | 0), 1 + (r() * 2 | 0)); x.drawImage(st, 6 + (r() * 3 | 0), 10); return tileCache[k] = c }

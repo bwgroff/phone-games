@@ -94,6 +94,12 @@ const PIX = (() => {
   def('ncliff', grid(16, 16, (x, y) => { const by = Math.floor(y / 5), off = by % 2 ? 4 : 0, bx = (x + off) % 8; if (y % 5 === 4) return 'O'; if (bx === 7) return 'P'; if (y % 5 === 0) return bx < 3 ? 'S' : 'R'; return (x + y) % 9 === 0 ? 'R' : 'Q' }));
   def('ncoal', ['....8888......', '..88R8888.....', '.888888R888...', '88R88888888R8.', '8888888R888888', '.8888R88888888', '..O8888888888O']);
   def('nbarrel', ['...WWWWWWWW...', '..WWVWWWWVWW..', '.NVVVVVVVVVVN.', '.NZZZZZZZZZZN.', 'NopqqqqqqqqpoN', 'NY0ZZYYYYYYXXN', 'NY0ZYYYYYYYXXN', 'NY0ZYYYYYYYXXN', 'NopqqqqqqqqpoN', 'NY0ZYYYYYYYXXN', 'NY0ZYYYYYYXXXN', '.NYYYYYYYYXXN.', '.NopppppppooN.', '..NNXXXXXXNN..', '...NNNNNNNN...']);
+  def('nface', ['TUUTSTUUUTSSTUUT', 'STTSRSTTTSRRSTTS', 'RSSRQRSSSRQQRSSR', 'QRRQPQRRRQPPQRRQ', 'PQQPOPQQQPOOPQQP', 'OOOOOOOOOOOOOOOO', 'UTSTUUUTSTUUTSUU', 'TSRSTTTSRSTTSRTT', 'SRQRSSSRQRSSRQSS', 'RQPQRRRQPQRRQPRR', 'QPOPQQQPOPQQPOQQ', 'OOOOOOOOOOOOOOOO', 'TUUUTSTUUTSTUUUT', 'STTTSRSTTSRSTTTS', 'QRRRQPQRRQPQRRRQ', 'OPPPOOOPPOOOPPPO']);
+  def('nrail', grid(16, 16, (x, y) => { if (x === 3 || x === 12) return 'U'; if (x === 4 || x === 13) return 'R'; if (y % 4 === 1 && x > 1 && x < 15) return (x === 2 || x === 14) ? 'X' : 'Z'; if (y % 4 === 2 && x > 1 && x < 15) return 'Y'; return ART.ncobble[y][x] }));
+  def('nstair', grid(16, 16, (x, y) => { const r = y % 4; return x === 0 || x === 15 ? 'X' : r === 0 ? '0' : r === 1 ? 'Z' : r === 2 ? 'Y' : 'X' }));
+  def('ncrate', ['..WWWWWWWWWW..', '.WWVWWWWWVWWW.', 'NVVVVVVVVVVVVN', 'NllllllllllljN', 'NlkkkkkkkkkkiN', 'NlkjjjjjjjlkiN', 'NlkjjjjjjlkjiN', 'NlkhhhhhlkhhiN', 'NlkjjjjlkjjjiN', 'NlkjjjlkjjjjiN', 'NlkjjlkjjjjjiN', 'NlkiiiiiiiiiiN', 'NjiiiiiiiiiihN', 'NNNNNNNNNNNNNN']);
+  def('cart', ['....................', '.WWWWVWWWWWWVWWWWW..', 'NVVVVVVVVVVVVVVVVVN.', 'NoqqqqqqqqqqqqqqqpN.', 'NoppppppppppppppppnN', 'NnZZZ0ZZZZZZ0ZZZZnN.', 'NnYYYZYYYYYYZYYYYnN.', 'NnYYYZYYYYYYZYYYYnN.', 'NnnnnnnnnnnnnnnnnnN.', '.NNN8NNNNNNNN8NNNN..', '..NQ8QN....NQ8QN....', '...NNN......NNN.....']);
+  def('pipe', ['....NNNN....', '...NqqpnN...', '...NqppnN...', 'NNNNqppnNNNN', 'N76NqppnN65N', 'N65NqppnN54N', 'NNNNqppnNNNN', '...NqppnN...', '...NqppnN...', '..NNNNNNNN..', '..N7766554N.', '..N6655443N.', '..NNNNNNNN..', '...NqppnN...', '...NqppnN...', '..NNNNNNNN..']);
   const out = {}; // cache
   function canvasFor(name, swap) {
     const k = name + (swap || ''); if (out[k]) return out[k];
