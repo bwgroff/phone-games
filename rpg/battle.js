@@ -264,7 +264,9 @@ const Battle = {
   },
   async summon(u) {
     const B = this.B, sh = DB.SHARDS[u.c.shard], sm = sh.summon; u.mp -= sm.mp; B.used.summon[u.id] = true;
-    await this.say(sh.name + ': ' + sm.name + '!', 900); this.bigText(sh.name.toUpperCase(), sh.col); if (!B.fast) { AUD.sfx('big'); B.shakeT = .45; buzz(120) } await this.sleep(500);
+    await this.say(sh.name + ': ' + sm.name + '!', 700);
+    if (!B.fast && !Game.auto) await this.summonScene(u.c.shard);
+    this.bigText(sh.name.toUpperCase(), sh.col); if (!B.fast) { AUD.sfx('big'); B.shakeT = .45; buzz(120) } await this.sleep(400);
     const fixedMag = u.mag * 1.2 + 10;
     if (sm.pow) for (const t of this.alive('e')) await this.strike(u, t, { mag: sm.pow, el: sm.el, fixedMag });
     if (sm.revive) for (const p of B.party) if (p.ko) { p.ko = false; p.hp = Math.round(p.mhp * sm.revive); this.num(p, p.hp, '#7dffa8') }
@@ -602,6 +604,21 @@ const Battle = {
   setPose(u, p, ms) { const B = this.B; if (B.fast || u.side !== 'p') return; B.poses = B.poses || {}; B.poses[u.id] = p; clearTimeout(u.poseT); u.poseT = setTimeout(() => { if (B.poses[u.id] === p) delete B.poses[u.id] }, ms || 600) },
   async lunge(u) { if (this.B.fast || Game.auto) return; this.setPose(u, 'attack', 700); const d = u.side === 'p' ? -1 : 1; for (let i = 0; i <= 8; i++) { u.dx = d * Math.sin(i / 8 * Math.PI) * 30; await sleep(16) } u.dx = 0 },
 
+  summonScene(key) { // the spirit swoops in over a darkened field before the summon lands
+    const B = this.B, sh = DB.SHARDS[key], tpl = { emberwing: 'drake', rimefang: 'beast', gaius: 'golem', mareth: 'eel', nyx: 'wisp', thundris: 'dragon' }[key] || 'wisp';
+    const c = sh.col, img = GFX.monster(tpl, { a: c, b: GFX.shade(c, -.45), c: GFX.shade(c, .55), e: '#ffffff' }, 96);
+    AUD.sfx('holy'); return new Promise(r => { let fin = false; const done = () => { if (!fin) { fin = true; B.scene = null; r() } }; B.scene = { img, col: c, t: 0, d: 1.6, done }; setTimeout(done, 2600) }) },
+  drawScene(ctx, W, H, dt) {
+    const B = this.B, S = B.scene; S.t += dt; const k = S.t / S.d, H2 = B.H, dark = k < .15 ? k / .15 : k > .85 ? (1 - k) / .15 : 1;
+    ctx.fillStyle = 'rgba(4,2,16,' + .74 * dark + ')'; ctx.fillRect(0, 0, W, H2);
+    for (let i = 0; i < 26; i++) { const a = i * 2.39 + S.t * .6, rr = (i * 37 % 100) / 100, x = W / 2 + Math.cos(a) * W * .45 * rr, y = H2 * .45 + Math.sin(a) * H2 * .4 * rr; ctx.globalAlpha = dark * (.4 + .6 * Math.abs(Math.sin(S.t * 4 + i))); ctx.fillStyle = S.col; ctx.fillRect(Math.round(x), Math.round(y), 3, 3) }
+    const sc = Math.max(2, B.S) * 1.6, w = S.img.width * sc, ph = k < .35 ? 1 - Math.pow(1 - k / .35, 3) : k < .7 ? 1 : 1 + (k - .7) / .3 * 1.4;
+    const x = W * 1.1 - (W * .6 + w / 2) * Math.min(1, ph) - (ph > 1 ? (ph - 1) * W * .7 : 0), y = H2 * .5 - w * .55 + Math.sin(S.t * 5) * 6;
+    ctx.globalAlpha = dark; ctx.globalCompositeOperation = 'lighter'; const g = ctx.createRadialGradient(x + w / 2, y + w / 2, 0, x + w / 2, y + w / 2, w * .8); g.addColorStop(0, S.col); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.globalAlpha = .45 * dark; ctx.fillStyle = g; ctx.fillRect(x - w * .3, y - w * .3, w * 1.6, w * 1.6);
+    for (let i = 1; i <= 3; i++) { ctx.globalAlpha = .18 * dark / i; ctx.drawImage(GFX.tinted(S.img, S.col), x + i * 18 * (ph > 1 ? 2 : 1), y, w, w) }
+    ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = dark * .6; ctx.drawImage(S.img, x, y, w, w); ctx.globalCompositeOperation = 'lighter'; ctx.globalAlpha = dark * (.35 + .1 * Math.sin(S.t * 12)); ctx.drawImage(GFX.tinted(S.img, S.col), x, y, w, w); ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+    if (k >= 1) { const d = S.done; B.scene = null; d() }
+  },
   drawSpx(ctx, dt) {
     const B = this.B, q = Math.max(2, B.S), sq = (x, y, w, h, c) => { ctx.fillStyle = c; ctx.fillRect(Math.round(x / q) * q, Math.round(y / q) * q, Math.max(q, Math.round(w / q) * q), Math.max(q, Math.round(h / q) * q)) };
     for (const e of B.spx) {
@@ -654,6 +671,7 @@ const Battle = {
           ctx.drawImage(img, X0, Y0, s, s); ctx.globalAlpha = Math.min(1, k * 3) * .8; ctx.drawImage(GFX.tinted(img, '#b03a8a'), X0, Y0, s, s); ctx.restore(); ctx.globalAlpha = 1;
           for (let i = 0; i < 10; i++) { const sx = X0 + ((i * 37 + (B.t * 60 | 0) * 7) % s), sy = cut - ((i * 13 + (B.t * 90 | 0)) % (s * .25)); ctx.fillStyle = i % 2 ? '#ffd0f0' : '#c86ad8'; ctx.fillRect(sx, sy, q, q) } ctx.globalAlpha = u.alpha * u.alpha
         } else ctx.drawImage(fl ? GFX.tinted(img, '#ffffff') : img, X0, Y0, s, s);
+        if (u.aura && !u.ko && Math.random() < dt * 10) { const ak = u.aura.k, col = DB.AURA[ak].col; B.fx.push({ x: X0 + Math.random() * s, y: Y0 + s * (.3 + Math.random() * .6), vx: rand(-8, 8), vy: ak === 'soaked' ? rand(30, 60) : ak === 'charged' ? rand(-30, 30) : rand(-50, -25), life: rand(.4, .8), col: Math.random() < .3 ? '#ffffff' : col, s: Math.max(2, B.S), kind: ak === 'burning' ? 'fire' : '' }) }
         if (u.charge) { const tx = '! ' + DB.ESKILL[u.charge.sk].name + ' in ' + u.charge.t; ctx.font = 'bold 13px system-ui,sans-serif'; const tw = ctx.measureText(tx).width + 10; ctx.fillStyle = '#5a1010ee'; ctx.fillRect(x - tw / 2, y - s - 6 + bob, tw, 18); ctx.fillStyle = '#ffd86b'; ctx.textAlign = 'center'; ctx.fillText(tx, x, y - s + 7 + bob) }
         let bx = x - s / 2 + 4;
         if (u.aura) { this.badge(ctx, bx, y - s + 26, DB.AURA[u.aura.k].name, DB.AURA[u.aura.k].col); bx += 70 }
@@ -680,6 +698,7 @@ const Battle = {
         R(-1, -1, 12, 7, '#1a1424'); R(0, 0, 6, 5, '#ffffff'); R(6, 1, 4, 2, '#ffffff'); R(0, 3, 6, 2, '#c8d0e0'); R(2, 2, 3, 1, '#1a1424') } }
     // element spell effects (chunky pixel art drawn procedurally)
     this.drawSpx(ctx, dt);
+    if (B.scene) this.drawScene(ctx, W, H, dt);
     // effects
     for (const f of B.fx) {
       f.life -= dt; if (f.life <= 0) continue;
