@@ -2,7 +2,7 @@
 const Main = {
   cv: null, ctx: null, W: 0, H: 0, last: 0, stars: [],
   boot() {
-    UI.root = $('#ui'); this.cv = $('#cv'); this.ctx = this.cv.getContext('2d');
+    UI.root = $('#ui'); this.cv = $('#cv'); try { applyTextSize() } catch (e) {} this.ctx = this.cv.getContext('2d');
     const ro = new ResizeObserver(() => this.size()); ro.observe(this.cv); this.size();
     this.cv.addEventListener('pointerdown', e => { AUD.unlock(); const r = this.cv.getBoundingClientRect(), x = e.clientX - r.left, y = e.clientY - r.top;
       if (Game.mode === 'field') { Field.tap(x, y); this.held = { t: performance.now() } } else if (Game.mode === 'battle') Battle.tap(x, y) });

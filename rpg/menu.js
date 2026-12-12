@@ -11,7 +11,7 @@ const Menu = {
       const bench = Object.keys(S.roster).filter(id => !S.party.includes(id)); if (bench.length) w.innerHTML += '<div class="small dim">Bench: ' + bench.map(cname).join(', ') + ' (half XP)</div>';
       this.paint(w);
       const canSave = this.canSave();
-      const items = [['Items', 'items'], ['Magic', 'magic'], ['Equip', 'equip'], ['Shards', 'shards'], ['Paths', 'paths'], ['Party', 'party', Object.keys(S.roster).length < 2 || !canSave], ['Config', 'config'], ['Save', 'save', !canSave], ['Close', 'close']];
+      const items = [['Items', 'items'], ['Magic', 'magic'], ['Equip', 'equip'], ['Status', 'status'], ['Shards', 'shards'], ['Paths', 'paths'], ['Party', 'party', Object.keys(S.roster).length < 2 || !canSave], ['Config', 'config'], ['Save', 'save', !canSave], ['Close', 'close']];
       const v = await UI.choose(null, items.map(([l, k, dis]) => ({ label: l, value: k, disabled: dis, right: k === 'party' && dis && Object.keys(S.roster).length > 1 ? 'at save points' : k === 'save' ? (dis ? 'world map, towns, save points' : savedLabel()) : '' })), { parent: f, grid: true, back: false });
       f.remove();
       if (v === 'close' || v === null) break;
@@ -70,6 +70,24 @@ const Menu = {
       const ns = stats(c); c.hp = Math.min(c.hp, ns.mhp); c.mp = Math.min(c.mp, ns.mmp); AUD.sfx('ok');
     }
   },
+  async status() {
+    const ids = Object.keys(Game.s.roster); let i = Math.max(0, ids.indexOf(Game.s.party[0]));
+    for (;;) {
+      const id = ids[i], c = Game.s.roster[id], s = stats(c), D = DB.CHARS[id], [f, w] = this.frame(null), nx = DB.xpNext(c.lv);
+      const eq = ['weapon', 'armor', 'relic'].map(k => '<div class="small"><span class="dim">' + k[0].toUpperCase() + k.slice(1) + '</span> ' + (c.equip[k] ? esc(DB.ITEMS[c.equip[k]].name) : '<span class="dim">—</span>') + '</div>').join('');
+      const sh = c.shard ? DB.SHARDS[c.shard] : null, sp = spellList(c).map(k => DB.SPELLS[k].name);
+      const paths = DB.PATHS[id].map((pair, j) => { const p = pair.find(x => x.id === c.paths[j]); return '<span class="tag">' + (p ? '★ ' + esc(p.name) : 'Lv ' + DB.PATH_LV[j] + ' —') + '</span>' }).join('');
+      w.innerHTML = '<div class="stathead"><canvas data-big="' + id + '" width="16" height="24"></canvas><div><div style="font-size:20px;font-weight:700">' + esc(D.name) + '</div><div class="dim small">' + esc(D.role) + ' · Lv ' + c.lv + '</div>' +
+        '<div class="small" style="margin-top:4px"><span class="hpc">' + c.hp + '/' + s.mhp + '</span> HP · <span class="mpc">' + c.mp + '/' + s.mmp + '</span> MP</div><div class="small dim">' + c.xp + ' / ' + nx + ' XP to next level</div><div class="bar"><i style="width:' + (c.xp / nx * 100) + '%;background:var(--gold)"></i></div></div></div>' +
+        '<div class="stat" style="margin:10px 0">' + [['ATK', s.atk], ['MAG', s.mag], ['DEF', s.def], ['MDEF', s.mdef], ['SPD', s.spd], ['STR', s.str]].map(([a, b]) => '<span><span class="dim">' + a + '</span> ' + b + '</span>').join('') + '</div>' +
+        '<h3>Equipment</h3>' + eq + '<h3 style="margin-top:8px">Starshard</h3><div class="small">' + (sh ? '<span style="color:' + sh.col + '">' + esc(sh.name) + '</span> · ' + Object.keys(sh.spells).map(k => esc(DB.SPELLS[k].name) + ' <span class="prog"><i style="width:' + Math.min(100, c.spells[k] || 0) + '%"></i></span>').join(' ') : '<span class="dim">none equipped</span>') + '</div>' +
+        '<h3 style="margin-top:8px">Spells</h3><div class="small">' + (sp.length ? esc(sp.join(', ')) : '<span class="dim">none yet</span>') + '</div>' +
+        '<h3 style="margin-top:8px">Paths</h3><div>' + paths + '</div>';
+      w.querySelectorAll('canvas[data-big]').forEach(cv => { const x = cv.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(GFX.person(D.spr, 0, 0), 0, 0) });
+      const v = await UI.choose(null, [{ label: '◀ Prev', value: 'p', disabled: ids.length < 2 }, { label: 'Next ▶', value: 'n', disabled: ids.length < 2 }], { parent: f, grid: true }); f.remove();
+      if (v === 'p') i = (i + ids.length - 1) % ids.length; else if (v === 'n') i = (i + 1) % ids.length; else return;
+    }
+  },
   async shards() {
     for (;;) {
       const S = Game.s, owned = Object.keys(S.shards);
@@ -114,6 +132,7 @@ const Menu = {
       const v = await UI.choose('Config', [
         { label: 'Assist mode', right: o.assist ? 'ON' : 'off', value: 'assist', info: 'Auto-perform timed hits, songs, gestures and tilt at a decent grade.' },
         { label: 'Text speed', right: o.textSpeed >= 2 ? 'Instant' : 'Normal', value: 'text' },
+        { label: 'Text size', right: o.big ? 'Large' : 'Normal', value: 'big', info: 'Larger menus and dialogue.' },
         { label: 'Music', right: Math.round(AUD.vol.music * 100) + '%', value: 'music' },
         { label: 'Sound effects', right: Math.round(AUD.vol.sfx * 100) + '%', value: 'sfx' },
         { label: 'Motion sensors', right: SENS.motion() ? 'live' : 'tap to enable', value: 'sens' },
@@ -121,6 +140,7 @@ const Menu = {
       if (!v) return;
       if (v === 'assist') o.assist = !o.assist;
       if (v === 'text') o.textSpeed = o.textSpeed >= 2 ? 1 : 2;
+      if (v === 'big') { o.big = !o.big; applyTextSize() }
       if (v === 'music') AUD.setVol('music', AUD.vol.music >= .9 ? 0 : Math.round((AUD.vol.music + .25) * 100) / 100);
       if (v === 'sfx') AUD.setVol('sfx', AUD.vol.sfx >= .9 ? 0 : Math.round((AUD.vol.sfx + .25) * 100) / 100);
       if (v === 'sens') await SENS.enable();
@@ -167,3 +187,5 @@ function diff(c, slot, k) {
   const parts = []; for (const [a, n] of [['atk', 'ATK'], ['mag', 'MAG'], ['def', 'DEF'], ['mdef', 'MDF'], ['spd', 'SPD'], ['mhp', 'HP']]) { const d = after[a] - before[a]; if (d) parts.push(n + (d > 0 ? '+' : '') + d) }
   return parts.join(' ') || '±0';
 }
+
+function applyTextSize() { const u = document.getElementById('ui'); if (u) u.style.zoom = Game.opts.big ? 1.15 : '' }

@@ -33,7 +33,7 @@ const Battle = {
       const snap = Game.auto ? null : Main.snap();
       Game.mode = 'battle'; const mb = document.getElementById('menuBtn'); if (mb) mb.remove(); const dl = document.getElementById('dlg'); B.backdrop = opts.backdrop || DB.BACKDROP[Field.zoneAt ? Field.zoneAt() : 'plains'] || 'plains';
       if (opts.backdropKind) B.backdrop = opts.backdropKind;
-      AUD.play(opts.music || (opts.boss ? 'boss' : 'battle')); AUD.ambient(null);
+      AUD.play(opts.music || (opts.boss ? 'boss' : ['ruins', 'lake', 'spire'].includes(B.backdrop) ? 'battle2' : 'battle')); AUD.ambient(null);
       this.layout(); if (snap) await Main.shatter(snap); this.buildUI(); this.layout();
       if (opts.boss && !Game.auto) { const boss = B.foes.find(f => f.E.boss) || B.foes[0], card = UI.el('div', null, '<div class="bk">— boss —</div><div class="bn">' + esc(boss.name) + '</div>'); card.id = 'bosscard'; B.shakeT = .5; AUD.sfx('big'); buzz([80, 60, 160]); await sleep(1500); card.remove() }
       else await this.say(ids.length > 1 ? 'Foes appear!' : B.foes[0].name + ' appears!', 700);

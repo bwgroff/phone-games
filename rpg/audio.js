@@ -66,6 +66,8 @@ const AUD = (() => {
       mel: 'E5 . . . G5 . A5 . | G5 . E5 . . . - - | C5 . D5 . E5 . . . | D5 . . . . . - - | A5 . . . G5 . E5 . | G5 . . . D5 . E5 . | D5 . C5 . A4 . . . | B4 . . . . . - - ' },
     battle: { bpm: 152, chords: 'Em C D B Em C Am B', arp: 'up', bass: 'oct8', drum: 'k.h.s.h.k.k.s.hh', lead: 0.25,
       mel: 'E5 . B4 . E5 . G5 . | F#5 . E5 . D5 . E5 . | F#5 . . . A5 . F#5 . | D#5 . . . B4 . . . | G5 . F#5 . E5 . B5 . | A5 . G5 . E5 . C5 . | C5 . D5 . E5 . A5 . | F#5 . . . D#5 . B4 . ' },
+    battle2: { bpm: 158, chords: 'Am F G E Am F Dm E', arp: 'up', bass: 'oct8', drum: 'k.hsk.h.k.hsk.hh', lead: 0.25,
+      mel: 'A4 . C5 . E5 . A5 . | G5 . F5 . E5 . C5 . | D5 . . . B4 . G4 . | G#4 . B4 . E5 . . . | A5 . G5 . A5 . E5 . | F5 . E5 . D5 . C5 . | D5 . F5 . A5 . D5 . | E5 . . . G#5 . B5 . ' },
     boss: { bpm: 164, chords: 'Dm Bb C A Dm Gm Bb A7', arp: 'up', bass: 'oct8', drum: 'k.hsk.h.k.hsk.ss', lead: 0.5,
       mel: 'D5 . F5 . A5 . G#5 A5 | F5 . . . D5 . Bb4 . | C5 . E5 . G5 . F5 E5 | C#5 . . . E5 . A5 . | D6 . C6 . A5 . F5 . | G5 . A5 . Bb5 . D6 . | C6 . Bb5 . A5 . F5 . | E5 . . . C#5 . A4 . ' },
     final: { bpm: 150, chords: 'Bm G A F# Bm G Em F#', arp: 'up', bass: 'oct8', drum: 'k.hsk.hsk.hsk.ss', lead: 0.25,
