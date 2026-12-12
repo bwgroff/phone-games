@@ -186,7 +186,7 @@ const Field = {
         ctx.fillStyle = '#4aa040'; if (!ok(x, y - 1)) ctx.fillRect(sx, sy, T, S2); if (!ok(x, y + 1)) ctx.fillRect(sx, sy + T - S2, T, S2); if (!ok(x - 1, y)) ctx.fillRect(sx, sy, S2, T); if (!ok(x + 1, y)) ctx.fillRect(sx + T - S2, sy, S2, T);
         ctx.fillStyle = '#8a6a3a66'; if (!ok(x, y - 1)) ctx.fillRect(sx, sy + S2, T, this.S); if (!ok(x, y + 1)) ctx.fillRect(sx, sy + T - S2 - this.S, T, this.S) }
       const pr = GFX.prop(c.tile, v, GFX.ANIM.has(c.tile) ? fr : 0); if (pr) tall.push({ y, x, img: pr, prop: 1 });
-      if (this.chestAt(x, y)) tall.push({ y, x, chest: Game.s.flags['chest:' + M.id + ':' + x + ',' + y] });
+      if (this.chestAt(x, y)) tall.push({ y, x, isChest: 1, open: !!Game.s.flags['chest:' + M.id + ':' + x + ',' + y] });
     }
     for (const n of this.npcs()) tall.push({ y: n.y, x: n.x, img: GFX.person(typeof n.spr === 'string' ? DB.CHARS[n.spr].spr : n.spr, n.dir || 0, (this.t * 1.2 | 0) % 2 && n.idle ? 1 : 0), person: 1 });
     const lead = Game.s.party[0] || 'sera';
@@ -194,9 +194,12 @@ const Field = {
     tall.sort((a, b) => a.y - b.y || (a.person ? 1 : 0) - (b.person ? 1 : 0));
     for (const o of tall) {
       const sx = Math.round(o.x * T - ox), sy = Math.round(o.y * T - oy);
-      if (o.chest !== undefined && !o.img) { this.drawChest(ctx, sx, sy, T, o.chest); continue }
+      try {
+      if (o.isChest) { this.drawChest(ctx, sx, sy, T, o.open); continue }
+      if (!o.img) continue;
       if (o.person) { ctx.fillStyle = '#0004'; ctx.beginPath(); ctx.ellipse(sx + T / 2, sy + T - this.S * 1.5, T * .34, this.S * 2, 0, 0, 7); ctx.fill(); ctx.drawImage(o.img, sx, sy - T / 2 - this.S, T, T * 1.5); continue }
       ctx.drawImage(o.img, sx, sy - T / 2, T, T * 1.5);
+      } catch (e) { console.error(e) } // one bad sprite must never hide the rest of the scene
     }
     if (this.path.length) { const [gx, gy] = this.path[this.path.length - 1]; ctx.strokeStyle = '#ffd86bcc'; ctx.lineWidth = 2; ctx.strokeRect(gx * T - ox + 3, gy * T - oy + 3, T - 6, T - 6) }
     if (M.id !== 'town') { const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .4, W / 2, H / 2, Math.max(W, H) * .78); g.addColorStop(0, '#0000'); g.addColorStop(1, M.id === 'world' ? '#0002' : '#0008'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H) }
