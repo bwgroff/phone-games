@@ -49,4 +49,6 @@ A short 16-bit RPG that lives in `rpg/` and is loaded by `games/6.html`. It does
 | `people.js` | 16×24 chibi character sprites with shading, four facings and battle poses |
 | `gfx.js`, `audio.js` | Tiles, wall faces, tall props and battle backdrops, plus the chiptune sequencer and soundtrack |
 
+Map features (set on a map in `maps.js`): `houses` turns groups of `W`/`D` cells into buildings (roof styles: red, blue, green, slate, night, temple); `links` makes a door enter an interior map built with `INSIDE(...)`; `night`, `warm` and `dusk` set the lighting; `glow` adds dungeon light (`cave`, `ruins`, `spire`); `ambient` adds butterflies or falling leaves; `amb` picks the background ambience (wind, birds, bell, drip, hearth); `ducks` puts ducks on a river. NPCs can `wander: n` tiles from home or stay `still`.
+
 Testing hooks: `games/6.html?autotest` boots without the title screen and auto-advances dialogue. With `Game.autoBattle = true`, battles use the AI. `Battle.start(form, { sim: 1 })` runs a battle instantly with no rendering, which the balance simulator uses.

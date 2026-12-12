@@ -58,6 +58,7 @@ const Main = {
     const opt = (label, fn, dis) => { const b = UI.el('button', 'opt', label, box); if (dis) b.disabled = true; b.onclick = async () => { AUD.unlock(); AUD.sfx('ok'); await SENS.enable(); fn() } };
     opt('New Game', () => this.newGame());
     opt('Continue', () => { if (loadGame()) { UI.clear(); Field.enter(Game.s.map, Game.s.x, Game.s.y, Game.s.dir) } }, !hasSave());
+    try { const sv = hasSave() && JSON.parse(localStorage.getItem(SAVE_KEY)); if (sv && sv.roster) { const b = box.lastChild, M = MAPS[sv.map], lv = Math.max(...sv.party.map(id => sv.roster[id].lv)); b.insertAdjacentHTML('beforeend', '<span class="desc">' + esc((M ? M.name : '') + ' · Lv ' + lv + ' · ' + fmtTime(sv.time || 0)) + '</span>') } } catch (e) {}
     opt('Assist: ' + (Game.opts.assist ? 'ON' : 'off'), () => { Game.opts.assist = !Game.opts.assist; saveOpts(); this.title() });
     const ver = UI.el('div', 'skip', 'v' + ((document.querySelector('meta[name="skyshard:version"]') || {}).content || '1.9')); ver.style.pointerEvents = 'none'; ver.style.opacity = .6;
     const back = UI.el('a', 'skip', '‹ Arcade'); back.href = '../index.html'; back.style.left = '12px'; back.style.right = 'auto';
