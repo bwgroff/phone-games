@@ -31,8 +31,9 @@ const GFX = (() => {
   /* ---------------- ground tiles ---------------- */
   const G = '#4aa040', SN = '#dfe8f8', SA = '#e0c888', DI = '#b08a52';
   const TILE = {
-    grass(x, r) { tex(x, 16, 16, G, r, 2.2, 3.4, .55); for (let i = 0; i < 7; i++) { const X = r() * 15 | 0, Y = 2 + r() * 13 | 0; P(x, X, Y, 1, 2, R(G, 1)); P(x, X + 1, Y - 1, 1, 1, R(G, 4)) } },
-    plains(x, r) { TILE.grass(x, r); for (let i = 0; i < 3; i++) { const X = 1 + r() * 13 | 0, Y = 1 + r() * 13 | 0, c = ['#ff9ec7', '#ffe27a', '#ffffff', '#b8a0ff'][i % 4]; P(x, X, Y + 1, 1, 1, R(G, 1)); P(x, X - 1, Y, 3, 1, c); P(x, X, Y - 1, 1, 3, c); P(x, X, Y, 1, 1, '#fff8') } },
+    grass(x, r, f, v) { const g = ['#3c9236', '#4aa040', '#58ac46'][v == null ? 1 : v]; tex(x, 16, 16, g, r, 2.2, 3.4, .55); for (let i = 0; i < 7; i++) { const X = r() * 15 | 0, Y = 2 + r() * 13 | 0; P(x, X, Y, 1, 2, R(g, 1)); P(x, X + 1, Y - 1, 1, 1, R(g, 4)) } },
+    cobble(x, r) { const B = '#b8a88e'; P(x, 0, 0, 16, 16, R(B, 2)); for (let y = 0; y < 16; y += 4) for (let bx = (y % 8 ? -2 : 0); bx < 16; bx += 4) { const c = 3 + (r() < .35 ? -1 : 0); P(x, bx, y, 3, 3, R(B, c)); P(x, bx, y, 3, 1, R(B, c + 1)) } },
+    plains(x, r, f, v) { TILE.grass(x, r, f, v); for (let i = 0; i < 3; i++) { const X = 1 + r() * 13 | 0, Y = 1 + r() * 13 | 0, c = ['#ff9ec7', '#ffe27a', '#ffffff', '#b8a0ff'][i % 4]; P(x, X, Y + 1, 1, 1, R(G, 1)); P(x, X - 1, Y, 3, 1, c); P(x, X, Y - 1, 1, 3, c); P(x, X, Y, 1, 1, '#fff8') } },
     darkgrass(x, r) { tex(x, 16, 16, '#3a8a3a', r, 1.6, 2.8, .6) },
     road(x, r) { tex(x, 16, 16, DI, r, 2.3, 3.5, .9); speck(x, r, 6, [R(DI, 1), R(DI, 4)]) },
     dirt(x, r) { tex(x, 16, 16, DI, r, 2.2, 3.6, .8); speck(x, r, 6, [R(DI, 1), R(DI, 4)]) },
@@ -78,13 +79,18 @@ const GFX = (() => {
 
   /* ---------------- tall props (drawn bottom-aligned, overlapping the tile above) ---------------- */
   const PROP = {
+    forest(x, r, f, v) { const L = '#2f8a34', crowns = [[6, 9, 7], [17, 8, 7], [11, 15, 8]];
+      for (const [cx, cy, rr] of crowns) { const jx = (r() * 3 | 0) - 1, jy = (r() * 3 | 0) - 1; P(x, cx + jx - 1, cy + jy + rr - 2, 3, 5, R('#6a4422', 1)); }
+      for (const [cx, cy, rr] of crowns) { const jx = (r() * 3 | 0) - 1, jy = (r() * 3 | 0) - 1, X = cx + jx, Y = cy + jy;
+        ell(x, X, Y, rr, rr - 1, R(L, 1)); ell(x, X - 1, Y - 1, rr - 1, rr - 2, R(L, 2)); ell(x, X - 2, Y - 2, rr - 3, rr - 4, R(L, 3)); ell(x, X - 3, Y - 3, 2, 1, R(L, 4));
+        for (let i = 0; i < 5; i++) P(x, X - rr + 2 + r() * (rr * 2 - 3) | 0, Y - rr + 3 + r() * (rr * 2 - 4) | 0, 1, 1, R(L, i & 1 ? 4 : 0)) } },
     tree(x, r) { const L = '#3a9a3a'; P(x, 7, 15, 3, 6, R('#7a4a22', 2)); P(x, 7, 15, 1, 6, R('#7a4a22', 4)); ell(x, 8, 21, 6, 2, '#0003');
       ell(x, 8, 10, 7, 7, R(L, 1)); ell(x, 7, 9, 6, 6, R(L, 2)); ell(x, 6, 8, 4, 4, R(L, 3)); ell(x, 5, 6, 2, 2, R(L, 4)); for (let i = 0; i < 6; i++) P(x, 2 + r() * 12 | 0, 4 + r() * 10 | 0, 1, 1, R(L, i & 1 ? 4 : 1)) },
     pine(x, r) { const L = '#2c6a5a'; P(x, 7, 17, 2, 5, R('#7a4a22', 2)); ell(x, 8, 21, 5, 1, '#0003');
       for (const [y, w] of [[3, 3], [8, 5], [13, 7]]) { poly(x, [[8, y - 4], [8 + w, y + 5], [8 - w, y + 5]], R(L, 2)); poly(x, [[8, y - 4], [8 - w, y + 5], [7, y + 5]], R(L, 3)); P(x, 8 - w + 1, y + 4, w * 2 - 1, 1, R(SN, 4)); P(x, 7, y - 3, 1, 2, R(SN, 5)) } },
-    mountain(x, r) { const B = '#9a7a5a'; poly(x, [[8, 0], [16, 21], [0, 21]], R(B, 2)); poly(x, [[8, 0], [0, 21], [6, 21]], R(B, 3)); poly(x, [[8, 0], [3, 13], [6, 12]], R(B, 4)); poly(x, [[8, 0], [16, 21], [12, 21]], R(B, 1)); poly(x, [[8, 0], [11, 6], [9, 7], [7, 5], [5, 7]], R('#f0f4ff', 4)); P(x, 2, 21, 13, 1, '#0003') },
-    snowmtn(x, r) { const B = '#8c96b8'; poly(x, [[8, 0], [16, 21], [0, 21]], R(B, 2)); poly(x, [[8, 0], [0, 21], [6, 21]], R(B, 3)); poly(x, [[8, 0], [16, 21], [12, 21]], R(B, 1)); poly(x, [[8, 0], [13, 10], [10, 9], [8, 11], [5, 9], [3, 10]], R(SN, 4)); poly(x, [[8, 0], [3, 10], [6, 8]], R(SN, 5)) },
-    hill(x, r) { const L = '#5aaa4a'; ell(x, 8, 17, 7, 4, R(L, 1)); ell(x, 7, 16, 6, 3, R(L, 3)); ell(x, 5, 15, 3, 1, R(L, 4)) },
+    mountain(x, r, f, v) { mtn(x, r, v, '#9a7a5a', '#f0f4ff') },
+    snowmtn(x, r, f, v) { mtn(x, r, v, '#8c96b8', SN) },
+    hill(x, r, f, v) { const L = '#5aaa4a'; if (v % 3 === 1) { P(x, 4 + (r() * 6 | 0), 19, 3, 1, R(L, 1)); return } const ox = (r() * 4 | 0) - 2, w = 5 + (r() * 3 | 0); ell(x, 8 + ox, 18, w, 3, R(L, 1)); ell(x, 7 + ox, 17, w - 1, 2, R(L, 3)); ell(x, 5 + ox, 16, 2, 1, R(L, 4)) },
     rocks(x, r) { const B = '#8a8070'; ell(x, 5, 16, 4, 4, R(B, 2)); ell(x, 4, 15, 3, 3, R(B, 3)); ell(x, 11, 17, 4, 3, R(B, 1)); ell(x, 10, 16, 3, 2, R(B, 3)); P(x, 3, 13, 2, 1, R(B, 5)) },
     barricade(x) { const B = '#6a6f7a'; P(x, 0, 10, 16, 9, R(B, 2)); P(x, 0, 10, 16, 1, R(B, 4)); for (let i = 0; i < 16; i += 4) { P(x, i, 11, 2, 8, R('#c23b3b', 3)); P(x, i, 11, 1, 8, R('#c23b3b', 4)) } P(x, 1, 6, 2, 13, R('#5a3a2a', 2)); P(x, 13, 6, 2, 13, R('#5a3a2a', 2)); P(x, 0, 19, 16, 2, '#0004') },
     town(x, r) { const W = '#e8d8b0'; P(x, 1, 12, 7, 8, R(W, 3)); P(x, 1, 12, 1, 8, R(W, 4)); poly(x, [[0, 12], [4, 6], [9, 12]], R('#b5462f', 3)); poly(x, [[4, 6], [9, 12], [6, 12]], R('#b5462f', 1)); P(x, 3, 15, 2, 5, R('#5a3a1c', 2));
@@ -105,25 +111,58 @@ const GFX = (() => {
     bed(x) { P(x, 1, 3, 14, 15, R('#8a5a2a', 2)); P(x, 2, 4, 12, 4, '#f0f0f8'); P(x, 2, 8, 12, 9, R('#3a6ac8', 3)); P(x, 2, 8, 12, 1, R('#3a6ac8', 5)) },
     fence(x) { const B = '#a8743f'; P(x, 0, 10, 16, 2, R(B, 3)); P(x, 0, 14, 16, 2, R(B, 2)); for (const X of [2, 12]) { P(x, X, 7, 2, 11, R(B, 2)); P(x, X, 7, 1, 11, R(B, 4)) } },
     sign(x) { P(x, 7, 12, 2, 8, R('#6a4422', 2)); P(x, 2, 5, 12, 7, R('#a8743f', 3)); P(x, 2, 5, 12, 1, R('#a8743f', 5)); P(x, 4, 8, 8, 1, R('#a8743f', 0)) },
+    stall(x, r) { const B = '#6a4422'; P(x, 1, 8, 14, 13, R(B, 2)); for (let i = 2; i < 14; i += 3) { P(x, i, 11, 2, 3, R(['#e8c84a', '#c23b3b', '#4aa84a', '#3a6ac8'][(i / 3 | 0) % 4], 3)); P(x, i, 16, 2, 3, R(['#a8743f', '#e8e8f0', '#ff9a3a'][(i / 3 | 0) % 3], 3)) }
+      for (let i = 0; i < 16; i += 4) { P(x, i, 0, 4, 6, R(i % 8 ? '#f0f0f0' : '#c8384a', 3)); P(x, i, 5, 4, 2, R(i % 8 ? '#f0f0f0' : '#c8384a', 1)) } P(x, 0, 0, 16, 1, R('#c8384a', 4)); P(x, 0, 7, 16, 1, '#0004') },
+    barrel(x) { const B = '#8a5428'; ell(x, 8, 15, 5, 6, R(B, 2)); P(x, 3, 10, 10, 11, R(B, 3)); P(x, 3, 10, 2, 11, R(B, 4)); P(x, 11, 10, 2, 11, R(B, 1)); P(x, 3, 12, 10, 1, R('#5a5f6a', 2)); P(x, 3, 18, 10, 1, R('#5a5f6a', 2)); ell(x, 8, 10, 5, 1, R(B, 1)); P(x, 3, 21, 10, 1, '#0004') },
+    crate(x) { const B = '#b07a3a'; P(x, 2, 9, 12, 12, R(B, 3)); P(x, 2, 9, 12, 2, R(B, 5)); P(x, 2, 9, 2, 12, R(B, 4)); P(x, 12, 9, 2, 12, R(B, 1)); P(x, 4, 14, 8, 1, R(B, 1)); P(x, 7, 11, 1, 9, R(B, 1)); P(x, 2, 21, 12, 1, '#0004') },
+    lamp(x) { P(x, 7, 6, 2, 16, R('#3a3f4c', 2)); P(x, 7, 6, 1, 16, R('#3a3f4c', 4)); P(x, 4, 1, 8, 6, R('#3a3f4c', 1)); P(x, 5, 2, 6, 4, '#ffe48a'); P(x, 6, 3, 2, 2, '#fff'); P(x, 5, 21, 6, 2, R('#3a3f4c', 2)); P(x, 4, 23, 8, 1, '#0004') },
+    bush(x, r) { const L = '#3a8a3a'; ell(x, 8, 15, 7, 6, R(L, 1)); ell(x, 7, 14, 6, 5, R(L, 2)); ell(x, 6, 12, 4, 3, R(L, 3)); P(x, 5, 11, 2, 1, R(L, 4)); P(x, 4, 14, 1, 1, '#ff8ab0'); P(x, 10, 12, 1, 1, '#ffe27a') },
     door(x) { P(x, 2, 0, 12, 16, R('#7a4a22', 2)); P(x, 2, 0, 12, 1, R('#7a4a22', 4)); P(x, 3, 1, 1, 15, R('#7a4a22', 4)); P(x, 10, 8, 2, 2, '#ffd86b') },
     leverup(x) { P(x, 4, 14, 8, 5, R('#5a5f6a', 2)); P(x, 7, 4, 2, 11, R('#a8a8b4', 4)); ell(x, 8, 4, 2, 2, R('#c23b3b', 3)) },
     leverdn(x) { P(x, 4, 14, 8, 5, R('#5a5f6a', 2)); P(x, 8, 12, 7, 2, R('#a8a8b4', 4)); ell(x, 14, 12, 2, 2, R('#4aa84a', 3)) },
   };
+  function mtn(x, r, v, B, cap) { // ranges: three silhouettes, rocky ramps, snow caps, foot shadow
+    const shapes = [[[12, 1], [26, 27], [-2, 27]], [[8, 4], [18, 27], [-2, 27], [16, 9], [20, 2], [27, 27]], [[13, 6], [27, 27], [0, 27]]][v % 3];
+    const peaks = v % 3 === 1 ? [[8, 4, 18, -2], [20, 2, 27, 13]] : [[shapes[0][0], shapes[0][1], shapes[1][0], shapes[2][0]]];
+    for (const [px, py, rx, lx] of peaks) {
+      poly(x, [[px, py], [rx, 27], [lx, 27]], R(B, 2)); poly(x, [[px, py], [lx, 27], [px - 2, 27]], R(B, 3)); poly(x, [[px, py], [lx + (px - lx) * .55, 18], [px - 1, 14]], R(B, 4)); poly(x, [[px, py], [rx, 27], [px + (rx - px) * .45, 27]], R(B, 1));
+      for (let i = 0; i < 6; i++) { const t = r(), yy = py + 6 + t * (20 - py), xx = px + (r() - .5) * (yy - py) * .9; P(x, xx | 0, yy | 0, 2, 1, R(B, r() < .5 ? 0 : 4)) }
+      const sc = 5 + (r() * 3 | 0); poly(x, [[px, py], [px + sc * .55, py + sc], [px + 1, py + sc - 2], [px - 1, py + sc + 1], [px - sc * .6, py + sc]], R(cap, 4)); poly(x, [[px, py], [px - sc * .6, py + sc], [px - 1, py + sc - 1]], R(cap, 5));
+    }
+    P(x, 1, 27, 24, 1, '#0004');
+  }
+  function building(w, h, roof, kind, doorCol) { // composite house: shingled roof over a timber facade
+    const W = w * 16, H = h * 16 + 10, [c, x] = canvas(W, H), r = rng(w * 13 + h * 7 + doorCol), wallTop = H - 30, plaster = '#e8dcbc', beam = '#6a4422';
+    // roof
+    for (let y = 0; y < wallTop; y++) { const k = y / wallTop, tone = y % 4 === 3 ? 1 : k < .2 ? 4 : k < .55 ? 3 : 2; for (let X = 0; X < W; X++) P(x, X, y, 1, 1, R(roof, (X + (y >> 2) * 3) % 6 === 0 && y % 4 !== 3 ? Math.max(0, tone - 1) : tone)) }
+    P(x, 0, 0, W, 2, R(roof, 5)); P(x, 0, 0, 2, wallTop, R(roof, 4)); P(x, W - 2, 0, 2, wallTop, R(roof, 0)); P(x, 0, wallTop - 2, W, 2, R(roof, 0));
+    const cx = kind === 'elder' ? W - 22 : 10; P(x, cx, -2 + 2, 7, 10, R('#8a8478', 2)); P(x, cx, 0, 7, 2, R('#8a8478', 4)); P(x, cx + 1, 2, 1, 7, R('#8a8478', 4));
+    // facade
+    P(x, 0, wallTop, W, 30, R(plaster, 3)); P(x, 0, wallTop, W, 3, '#0005'); for (let X = 0; X < W; X += 16) P(x, X, wallTop, 2, 30, R(beam, 2)); P(x, W - 2, wallTop, 2, 30, R(beam, 1)); P(x, 0, H - 4, W, 4, R('#8a8478', 2)); P(x, 0, H - 4, W, 1, R('#8a8478', 4));
+    for (let t = 0; t < w; t++) { const X = t * 16 + 4; if (t === doorCol) continue; P(x, X, wallTop + 7, 9, 9, R(beam, 1)); P(x, X + 1, wallTop + 8, 7, 7, R('#5aa8e8', 2)); P(x, X + 1, wallTop + 8, 3, 3, R('#5aa8e8', 5)); P(x, X + 4, wallTop + 8, 1, 7, R(beam, 2)); P(x, X + 1, wallTop + 11, 7, 1, R(beam, 2)); P(x, X - 1, wallTop + 17, 11, 3, R('#8a5428', 3)); P(x, X, wallTop + 16, 2, 2, '#ff8ab0'); P(x, X + 4, wallTop + 16, 2, 2, '#ffe27a'); P(x, X + 7, wallTop + 16, 2, 2, '#ff8ab0') }
+    const dx = doorCol * 16 + 3; P(x, dx - 1, wallTop + 4, 12, 26, R(beam, 0)); P(x, dx, wallTop + 5, 10, 25, R('#8a5428', 2)); P(x, dx + 1, wallTop + 6, 3, 23, R('#8a5428', 3)); P(x, dx + 7, wallTop + 17, 2, 2, '#ffd86b'); P(x, dx - 2, H - 3, 14, 3, R('#8a8478', 3));
+    if (kind) { const label = { inn: 'INN', items: 'ITEMS', gear: 'ARMS', elder: '' }[kind]; if (label) { const sw = label.length * 5 + 6, sx = dx + 5 - sw / 2; P(x, sx, wallTop - 9, sw, 9, R('#6a4422', 1)); P(x, sx + 1, wallTop - 8, sw - 2, 7, R('#d8a050', 3));
+      x.fillStyle = R('#3a200e', 1); x.font = 'bold 7px monospace'; x.textBaseline = 'top'; x.fillText(label, sx + 3, wallTop - 8) } }
+    outline(c, '#1a1424'); return c;
+  }
+  const bldCache = {};
+  function house(w, h, roof, kind, doorCol) { const k = [w, h, roof, kind, doorCol].join(); return bldCache[k] || (bldCache[k] = building(w, h, roof, kind, doorCol)) }
   /* which tile names get which prop, and what ground they stand on */
-  const PROPOF = { forest: ['tree', 'darkgrass'], pine: ['pine', 'snow'], mountain: ['mountain', 'grass'], snowmtn: ['snowmtn', 'snow'], hills: ['hill', 'grass'], rocks: ['rocks', 'sand'], barricade: ['barricade', 'road'],
+  const PROPOF = { forest: ['forest', 'darkgrass'], pine: ['pine', 'snow'], mountain: ['mountain', 'grass'], snowmtn: ['snowmtn', 'snow'], hills: ['hill', 'grass'], rocks: ['rocks', 'sand'], barricade: ['barricade', 'road'],
     town: ['town', 'grass'], cave: ['cave', 'snow'], monastery: ['monastery', 'grass'], ruins: ['ruins', 'sand'], tower: ['tower', 'grass'], crystal: ['crystal', 'cavefloor'], pillar: ['pillar', 'stone'],
     statue: ['statue', 'stone'], shelf: ['shelf', 'wood'], machine: ['machine', 'metal'], altar: ['altar', 'stone'], well: ['well', 'grass'], counter: ['counter', 'wood'], table: ['table', 'wood'], bed: ['bed', 'wood'],
-    fence: ['fence', 'grass'], sign: ['sign', 'grass'], door: ['door', 'dirt'], lever: ['leverup', 'ruinfloor'], leverdown: ['leverdn', 'ruinfloor'] };
+    fence: ['fence', 'grass'], sign: ['sign', 'grass'], stall: ['stall', 'cobble'], barrel: ['barrel', 'cobble'], crate: ['crate', 'cobble'], lamp: ['lamp', 'cobble'], bush: ['bush', 'grass'], towntree: ['tree', 'grass'], door: ['door', 'dirt'], lever: ['leverup', 'ruinfloor'], leverdown: ['leverdn', 'ruinfloor'] };
   const tileCache = {};
   function tile(name, variant, frame) {
     if (PROPOF[name]) name = PROPOF[name][1];
     const k = name + variant + '|' + (frame || 0); if (tileCache[k]) return tileCache[k];
-    const [c, x] = canvas(T, T); (TILE[name] || TILE.void)(x, rng(name.length * 977 + variant * 131 + 7), frame || 0);
+    const [c, x] = canvas(T, T); (TILE[name] || TILE.void)(x, rng(name.length * 977 + variant * 131 + 7), frame || 0, variant % 3);
     return tileCache[k] = c;
   }
   function prop(name, variant, frame) {
     const p = PROPOF[name]; if (!p) return null; const k = 'P' + name + variant + '|' + (frame || 0); if (tileCache[k]) return tileCache[k];
-    const [c, x] = canvas(T, 24); PROP[p[0]](x, rng(name.length * 7 + variant * 3), frame || 0);
+    const sz = { forest: [24, 26], mountain: [28, 28], snowmtn: [28, 28] }[p[0]] || [T, 24];
+    const [c, x] = canvas(sz[0], sz[1]); PROP[p[0]](x, rng(name.length * 7 + variant * 3), frame || 0, variant);
     if (!['hill'].includes(p[0])) outline(c, '#1a1424');
     return tileCache[k] = c;
   }
@@ -191,5 +230,5 @@ const GFX = (() => {
     return bcache[k] = c;
   }
   function portrait(spec, size) { const [c, x] = canvas(size || 20, size || 30); x.drawImage(person(spec, 0, 0), 2, 2); return c }
-  return { T, tile, prop, wallTile, isWall, ANIM, person, battler, monster, backdrop, portrait, canvas, rng, shade, hex, PROPOF };
+  return { T, tile, prop, house, wallTile, isWall, ANIM, person, battler, monster, backdrop, portrait, canvas, rng, shade, hex, PROPOF };
 })();

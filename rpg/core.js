@@ -99,7 +99,8 @@ function objective() {
 
 /* ---------- save / load ---------- */
 const SAVE_KEY = 'skyshard-save';
-function saveGame() { try { localStorage.setItem(SAVE_KEY, JSON.stringify(Game.s)); return true } catch (e) { return false } }
+function saveGame() { try { Game.s.savedAt = Date.now(); localStorage.setItem(SAVE_KEY, JSON.stringify(Game.s)); return localStorage.getItem(SAVE_KEY) !== null } catch (e) { return false } }
+function savedLabel() { const t = Game.s && Game.s.savedAt; if (!t) return 'Not saved yet'; const d = new Date(t); return 'Saved ' + d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + (Date.now() - t > 864e5 ? ' ' + d.toLocaleDateString() : '') }
 function hasSave() { try { return !!localStorage.getItem(SAVE_KEY) } catch (e) { return false } }
 function loadGame() { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s && s.roster) { Game.s = s; return true } } catch (e) {} return false }
 
@@ -145,6 +146,6 @@ const UI = {
       if (Game.auto && items.length) setTimeout(() => { const f = items.find(i => !i.disabled); w.remove(); res(f ? (f.value !== undefined ? f.value : f.label) : null) }, 5);
     });
   },
-  toast(text, ms) { const t = UI.el('div', 'win', esc(text)); t.id = 'toast'; setTimeout(() => t.remove(), ms || 1600) },
+  toast(text, ms) { const old = document.getElementById('toast'); if (old) old.remove(); const t = UI.el('div', 'win', esc(text)); t.id = 'toast'; setTimeout(() => t.remove(), ms || 1800) },
   banner(text) { const b = UI.el('div', 'win', esc(text)); b.id = 'areaName'; setTimeout(() => b.remove(), 2700) },
 };

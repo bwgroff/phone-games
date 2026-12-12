@@ -7,7 +7,7 @@ const LEG = {
     X: L('rocks', 0, { flag: 'rocks_cleared', alt: 'sand' }), B: L('barricade', 0, { flag: 'barricade_open', alt: 'road' }),
     F: L('cave', 1, { enter: 'mine' }), W: L('town', 1, { enter: 'town' }), M: L('monastery', 1, { enter: 'monastery' }), R: L('ruins', 1, { enter: 'ruins' }), I: L('tower', 1, { enter: 'spire' }) },
   mine: { '#': L('cavewall'), '.': L('cavefloor', 1, { enc: 1 }), '+': L('exit', 1, { exit: 1 }), P: L('save', 1, { save: 1 }), C: L('cavefloor', 1), c: L('crystal'), R: L('crystal') },
-  town: { H: L('hedge'), g: L('grass', 1), d: L('dirt', 1), W: L('woodwall'), D: L('door'), S: L('shelf'), k: L('counter'), f: L('fence'), '"': L('flowers', 1), u: L('well'), P: L('save', 1, { save: 1 }), '+': L('dirt', 1, { exit: 1 }) },
+  town: { H: L('hedge'), t: L('towntree'), b: L('barrel'), x: L('crate'), l: L('lamp'), o: L('bush'), g: L('grass', 1), d: L('cobble', 1), W: L('woodwall'), D: L('door'), S: L('stall'), k: L('counter'), f: L('fence'), '"': L('flowers', 1), u: L('well'), P: L('save', 1, { save: 1 }), '+': L('cobble', 1, { exit: 1 }) },
   monastery: { '#': L('wall'), '.': L('stone', 1), ',': L('carpet', 1), a: L('altar'), o: L('pillar'), g: L('grass', 1), '"': L('flowers', 1), s: L('statue'), P: L('save', 1, { save: 1 }), k: L('counter'), S: L('shelf'), '+': L('stone', 1, { exit: 1 }) },
   ruins: { '#': L('ruinwall'), '.': L('ruinfloor', 1, { enc: 1 }), w: L('water'), v: L('murk', 0, { flag: 'ruins_lever', alt: 'ruinfloor' }), L: L('lever', 0, { flagTile: 'ruins_lever', alt: 'leverdown' }), '(': L('ruinfloor', 1, { enc: 1 }), C: L('ruinfloor', 1), P: L('save', 1, { save: 1 }), '+': L('ruinfloor', 1, { exit: 1 }) },
   spire: { '#': L('metalwall'), '.': L('metal', 1, { enc: 1 }), r: L('redcarpet', 1), G: L('grate', 1, { enc: 1 }), m: L('machine'), o: L('machine'), C: L('metal', 1), P: L('save', 1, { save: 1 }), '+': L('metal', 1, { exit: 1 }) },
@@ -22,7 +22,7 @@ const MAPS = {
     npcs: [{ id: 'kaelnpc', x: 13, y: 18, spr: 'kael', dir: 3, if: 'kael_npc' }],
     objs: [{ x: 14, y: 20, steps: [['say', 'Sera', 'The crystal is quiet now. The wolf is with me.']] }],
     triggers: [{ x: 8, y: 2, once: 'mine_boss', steps: 'ironmaw' }] },
-  town: { name: 'Thornwick', music: 'town', canSave: true, exitTo: ['world', 13, 13, 0], onEnter: 'thornwick',
+  town: { name: 'Thornwick', music: 'town', canSave: true, exitTo: ['world', 13, 13, 0], onEnter: 'thornwick', houses: { '2,2': { kind: 'inn', roof: '#b0442a' }, '15,11': { kind: 'elder', roof: '#3a5aa8' } },
     npcs: [
       { id: 'inn', x: 5, y: 6, spr: { hair: '#8a5a2a', cloth: '#a8743f', pants: '#5a3a1c' }, dir: 0, talk: [['say', 'Innkeeper', 'A warm bed and a hot stew. 30 crowns for the lot of you?'], ['inn', 30]] },
       { id: 'items', x: 16, y: 3, spr: { hair: '#c8c8c8', cloth: '#3a8a6a', beard: '#c8c8c8' }, dir: 0, talk: [['say', 'Grocer', 'Potions, feathers, gems that go bang. Take a look.'], ['shop', 'thornItems']] },

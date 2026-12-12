@@ -38,7 +38,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
 /* field hud */
 .fbtn{position:absolute;top:calc(8px + env(safe-area-inset-top));padding:6px 14px;min-height:40px;font-size:16px}
 #menuBtn{right:8px}
-#areaName{position:absolute;left:50%;top:22%;transform:translateX(-50%);font-size:20px;padding:8px 18px;white-space:nowrap;animation:fadeout 2.6s forwards}
+#areaName{z-index:40;position:absolute;left:50%;top:22%;transform:translateX(-50%);font-size:20px;padding:8px 18px;white-space:nowrap;animation:fadeout 2.6s forwards}
 @keyframes fadeout{0%,70%{opacity:1}100%{opacity:0}}
 
 /* battle */
@@ -79,7 +79,7 @@ button:focus-visible{outline:2px solid var(--gold);outline-offset:1px}
 #crawl p{max-width:30ch;margin:0;animation:fadein 1.2s}
 @keyframes fadein{from{opacity:0}}
 .skip{position:absolute;right:12px;bottom:calc(14px + env(safe-area-inset-bottom));font-size:14px;color:var(--dim);padding:8px}
-#toast{position:absolute;left:50%;bottom:30%;transform:translateX(-50%);padding:8px 16px;white-space:nowrap;font-size:16px}
+#toast{position:absolute;left:50%;bottom:30%;transform:translateX(-50%);padding:10px 18px;white-space:nowrap;font-size:17px;font-weight:600;z-index:50;border-color:#ffd86b}
 
 .full > .win:only-child{flex:1}
 .full > .win:last-child{max-height:70vh}

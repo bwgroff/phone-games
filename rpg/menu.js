@@ -6,13 +6,13 @@ const Menu = {
     Game.mode = 'menu';
     for (;;) {
       const S = Game.s, [f, w] = this.frame(null);
-      w.innerHTML = '<div class="row" style="justify-content:space-between"><span class="gold">' + S.gold + ' crowns</span><span class="dim small">' + fmtTime(S.time) + '</span></div><div class="small" style="margin:4px 0 8px">Goal: ' + esc(objective()) + '</div>' +
+      w.innerHTML = '<div class="row" style="justify-content:space-between"><span class="gold">' + S.gold + ' crowns</span><span class="dim small">' + fmtTime(S.time) + ' · ' + savedLabel() + '</span></div><div class="small" style="margin:4px 0 8px">Goal: ' + esc(objective()) + '</div>' +
         partyChars().map(c => this.charRow(c)).join('');
       const bench = Object.keys(S.roster).filter(id => !S.party.includes(id)); if (bench.length) w.innerHTML += '<div class="small dim">Bench: ' + bench.map(cname).join(', ') + ' (half XP)</div>';
       this.paint(w);
       const canSave = this.canSave();
       const items = [['Items', 'items'], ['Magic', 'magic'], ['Equip', 'equip'], ['Shards', 'shards'], ['Paths', 'paths'], ['Party', 'party', Object.keys(S.roster).length < 2 || !canSave], ['Config', 'config'], ['Save', 'save', !canSave], ['Close', 'close']];
-      const v = await UI.choose(null, items.map(([l, k, dis]) => ({ label: l, value: k, disabled: dis, right: k === 'party' && dis && Object.keys(S.roster).length > 1 ? 'at save points' : k === 'save' && dis ? 'not here' : '' })), { parent: f, grid: true, back: false });
+      const v = await UI.choose(null, items.map(([l, k, dis]) => ({ label: l, value: k, disabled: dis, right: k === 'party' && dis && Object.keys(S.roster).length > 1 ? 'at save points' : k === 'save' ? (dis ? 'world map, towns, save points' : savedLabel()) : '' })), { parent: f, grid: true, back: false });
       f.remove();
       if (v === 'close' || v === null) break;
       await this[v]();
@@ -126,7 +126,7 @@ const Menu = {
       saveOpts();
     }
   },
-  async save() { if (saveGame()) { AUD.sfx('chest'); UI.toast('Journey saved.') } else UI.toast('Could not save on this device.') },
+  async save() { if (saveGame()) { AUD.sfx('chest'); UI.toast('✓ Journey saved · ' + new Date().toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }), 2200) } else UI.toast('Could not save. Is private browsing on?', 3000) },
 
   async shop(key) {
     const S = Game.s; if (Game.auto) return; Game.mode = 'menu';

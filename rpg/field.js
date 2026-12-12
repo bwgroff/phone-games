@@ -168,7 +168,7 @@ const Field = {
   /* ---------------- render ---------------- */
   draw(ctx, W, H, dt) {
     const M = this.map; if (!M) return;
-    this.vw = W; this.vh = H; this.S = Math.max(2, Math.round(W / (16 * 11.5)));
+    this.vw = W; this.vh = H; this.S = Math.max(2, Math.round(W / (16 * 11.5)), Math.min(4, Math.ceil(H / (M.rows.length * 16))));
     this.update(dt);
     const T = 16 * this.S, cam = this.cam(); let ox = cam.x, oy = cam.y;
     if (this.shakeT > 0) { this.shakeT -= dt; ox += rand(-6, 6); oy += rand(-6, 6) }
@@ -176,18 +176,30 @@ const Field = {
     const x0 = Math.floor(ox / T), y0 = Math.floor(oy / T) - 1, x1 = Math.ceil((ox + W) / T), y1 = Math.ceil((oy + H) / T) + 1, fr = (this.t * 2 | 0) % 2;
     const WATER = new Set(['sea', 'water', 'murk']), wet = (x, y) => { const c = this.cell(x, y); return !c || WATER.has(c.tile) || c.tile === 'bridge' || c.tile === 'vbridge' };
     const tall = [];
+    const GRASSY = new Set(['grass', 'plains', 'hills', 'forest', 'mountain', 'town', 'monastery', 'tower', 'well', 'fence', 'sign', 'bush', 'towntree']);
+    const LANDEDGE = new Set(['grass', 'plains', 'hills', 'forest', 'road', 'mountain', 'snow', 'pine', 'town', 'monastery', 'tower', 'cave']);
+    const houses = this.houses();
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
-      const c = this.cell(x, y); if (!c) continue; const sx = x * T - ox, sy = y * T - oy, v = (x * 7 + y * 13) % 3;
+      const c = this.cell(x, y); if (!c) continue; const sx = x * T - ox, sy = y * T - oy;
+      const nz = (Math.sin(x * .37 + y * .21) + Math.sin(x * .13 - y * .29 + 1.7) + Math.sin((x + y) * .19 + .4)) / 3, v = GRASSY.has(c.tile) ? (nz < -.25 ? 0 : nz > .3 ? 2 : 1) : (x * 7 + y * 13) % 3;
+      if (houses.cells.has(x + ',' + y)) { ctx.drawImage(GFX.tile('grass', 1), sx, sy, T, T); continue }
       if (GFX.isWall(c.tile)) { const below = this.cell(x, y + 1); ctx.drawImage(GFX.wallTile(c.tile, !below || GFX.isWall(below.tile), v), sx, sy, T, T); continue }
       ctx.drawImage(GFX.tile(c.tile, v, GFX.ANIM.has(c.tile) ? fr : 0), sx, sy, T, T);
       const up = this.cell(x, y - 1); if (up && GFX.isWall(up.tile)) { ctx.fillStyle = '#0005'; ctx.fillRect(sx, sy, T, this.S * 3); ctx.fillStyle = '#0003'; ctx.fillRect(sx, sy + this.S * 3, T, this.S * 2) }
-      if (WATER.has(c.tile)) { const f = '#ffffffb0', s2 = this.S; if (!wet(x, y - 1)) { ctx.fillStyle = f; ctx.fillRect(sx, sy, T, s2); ctx.fillStyle = '#0004'; ctx.fillRect(sx, sy + s2, T, s2) } if (!wet(x, y + 1)) { ctx.fillStyle = f; ctx.fillRect(sx, sy + T - s2, T, s2) } if (!wet(x - 1, y)) { ctx.fillStyle = f; ctx.fillRect(sx, sy, s2, T) } if (!wet(x + 1, y)) { ctx.fillStyle = f; ctx.fillRect(sx + T - s2, sy, s2, T) } }
+      if (WATER.has(c.tile)) { const S1 = this.S, band = S1 * 5, sh = c.tile === 'sea' ? '#5aa8f0' : '#4a8ae0';
+        const edges = [[!wet(x, y - 1), sx, sy, T, band], [!wet(x, y + 1), sx, sy + T - band, T, band], [!wet(x - 1, y), sx, sy, band, T], [!wet(x + 1, y), sx + T - band, sy, band, T]];
+        for (const [on, a, b, w, h] of edges) if (on) { ctx.fillStyle = sh + '88'; ctx.fillRect(a, b, w, h) }
+        ctx.fillStyle = '#ffffffcc'; if (edges[0][0]) ctx.fillRect(sx, sy, T, S1); if (edges[1][0]) ctx.fillRect(sx, sy + T - S1, T, S1); if (edges[2][0]) ctx.fillRect(sx, sy, S1, T); if (edges[3][0]) ctx.fillRect(sx + T - S1, sy, S1, T);
+        if (((this.t * 1.5 + x * .7 + y * 1.3) | 0) % 4 === 0) { ctx.fillStyle = '#ffffff55'; if (edges[0][0]) ctx.fillRect(sx + S1 * 3, sy + S1 * 2, T - S1 * 6, S1) } }
+      else if (M.id === 'world' && LANDEDGE.has(c.tile)) { const S1 = this.S, bw = S1 * 3, sand = '#e0c888', w4 = [[wet(x, y - 1) && this.cell(x, y - 1), sx, sy, T, bw], [wet(x, y + 1) && this.cell(x, y + 1), sx, sy + T - bw, T, bw], [wet(x - 1, y) && this.cell(x - 1, y), sx, sy, bw, T], [wet(x + 1, y) && this.cell(x + 1, y), sx + T - bw, sy, bw, T]];
+        for (const [on, a, b, w, h] of w4) if (on && !['bridge', 'vbridge'].includes(on.tile)) { ctx.fillStyle = sand; ctx.fillRect(a, b, w, h); ctx.fillStyle = '#c8a86a'; ctx.fillRect(a + (w > h ? 0 : (a === sx ? bw - S1 : 0)), b + (w > h ? (b === sy ? bw - S1 : 0) : 0), w > h ? w : S1, w > h ? S1 : h) } }
       if (c.tile === 'road') { const S2 = this.S * 2, ok = (xx, yy) => { const n = this.cell(xx, yy); return !n || ['road', 'bridge', 'vbridge', 'town', 'cave', 'monastery', 'ruins', 'tower', 'barricade'].includes(n.tile) || (n.L && n.L.enter) };
         ctx.fillStyle = '#4aa040'; if (!ok(x, y - 1)) ctx.fillRect(sx, sy, T, S2); if (!ok(x, y + 1)) ctx.fillRect(sx, sy + T - S2, T, S2); if (!ok(x - 1, y)) ctx.fillRect(sx, sy, S2, T); if (!ok(x + 1, y)) ctx.fillRect(sx + T - S2, sy, S2, T);
         ctx.fillStyle = '#8a6a3a66'; if (!ok(x, y - 1)) ctx.fillRect(sx, sy + S2, T, this.S); if (!ok(x, y + 1)) ctx.fillRect(sx, sy + T - S2 - this.S, T, this.S) }
       const pr = GFX.prop(c.tile, v, GFX.ANIM.has(c.tile) ? fr : 0); if (pr) tall.push({ y, x, img: pr, prop: 1 });
       if (this.chestAt(x, y)) tall.push({ y, x, isChest: 1, open: !!Game.s.flags['chest:' + M.id + ':' + x + ',' + y] });
     }
+    for (const h of houses.list) if (h.y1 >= y0 && h.y0 <= y1 + 2) tall.push({ y: h.y1, x: h.x0, img: GFX.house(h.w, h.h, h.roof, h.kind, h.door), house: 1 });
     for (const n of this.npcs()) tall.push({ y: n.y, x: n.x, img: GFX.person(typeof n.spr === 'string' ? DB.CHARS[n.spr].spr : n.spr, n.dir || 0, (this.t * 1.2 | 0) % 2 && n.idle ? 1 : 0), person: 1 });
     const lead = Game.s.party[0] || 'sera';
     tall.push({ y: this.ry, x: this.rx, img: GFX.person(DB.CHARS[lead].spr, this.dir, this.from ? (this.moveT < .5 ? this.frame : 0) : 0), person: 1, me: 1 });
@@ -198,11 +210,22 @@ const Field = {
       if (o.isChest) { this.drawChest(ctx, sx, sy, T, o.open); continue }
       if (!o.img) continue;
       if (o.person) { ctx.fillStyle = '#0004'; ctx.beginPath(); ctx.ellipse(sx + T / 2, sy + T - this.S * 1.5, T * .34, this.S * 2, 0, 0, 7); ctx.fill(); ctx.drawImage(o.img, sx, sy - T / 2 - this.S, T, T * 1.5); continue }
-      ctx.drawImage(o.img, sx, sy - T / 2, T, T * 1.5);
+      if (o.house) { const hh = o.img.height / 16 * T; ctx.drawImage(o.img, sx, sy + T - hh, o.img.width / 16 * T, hh); continue }
+      const pw = o.img.width / 16 * T, ph = o.img.height / 16 * T; ctx.drawImage(o.img, Math.round(sx - (pw - T) / 2), Math.round(sy + T - ph), pw, ph);
       } catch (e) { console.error(e) } // one bad sprite must never hide the rest of the scene
     }
     if (this.path.length) { const [gx, gy] = this.path[this.path.length - 1]; ctx.strokeStyle = '#ffd86bcc'; ctx.lineWidth = 2; ctx.strokeRect(gx * T - ox + 3, gy * T - oy + 3, T - 6, T - 6) }
     if (M.id !== 'town') { const g = ctx.createRadialGradient(W / 2, H / 2, Math.min(W, H) * .4, W / 2, H / 2, Math.max(W, H) * .78); g.addColorStop(0, '#0000'); g.addColorStop(1, M.id === 'world' ? '#0002' : '#0008'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H) }
+  },
+  houses() { // group woodwall+door cells into composite buildings (cached per map)
+    const M = this.map; if (M._houses) return M._houses; const cells = new Set(), list = [];
+    if (M.houses) { const seen = new Set();
+      for (let y = 0; y < M.rows.length; y++) for (let x = 0; x < M.rows[y].length; x++) { const ch = M.rows[y][x]; if ((ch === 'W' || ch === 'D') && !seen.has(x + ',' + y)) {
+        const q = [[x, y]], pts = []; seen.add(x + ',' + y);
+        while (q.length) { const [a, b] = q.pop(); pts.push([a, b]); for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const k = (a + dx) + ',' + (b + dy), c2 = (M.rows[b + dy] || '')[a + dx]; if ((c2 === 'W' || c2 === 'D') && !seen.has(k)) { seen.add(k); q.push([a + dx, b + dy]) } } }
+        const xs = pts.map(p => p[0]), ys = pts.map(p => p[1]), x0 = Math.min(...xs), y0 = Math.min(...ys), x1 = Math.max(...xs), y1 = Math.max(...ys), d = pts.find(p => M.rows[p[1]][p[0]] === 'D') || [x0, y1];
+        const cfg = M.houses[x0 + ',' + y0] || { roof: '#8a3a2a' }; list.push({ x0, y0, x1, y1, w: x1 - x0 + 1, h: y1 - y0 + 1, door: d[0] - x0, roof: cfg.roof, kind: cfg.kind }); pts.forEach(p => cells.add(p[0] + ',' + p[1])) } } }
+    return M._houses = { cells, list };
   },
   drawChest(ctx, x, y, T, open) { const s = T / 16; ctx.fillStyle = '#0004'; ctx.fillRect(x + 2 * s, y + 14 * s, 13 * s, 2 * s); ctx.fillStyle = '#3a200e'; ctx.fillRect(x + 1 * s, y + 3 * s, 14 * s, 12 * s); ctx.fillStyle = '#8a5428'; ctx.fillRect(x + 2 * s, y + 8 * s, 12 * s, 6 * s); ctx.fillStyle = open ? '#1a0e06' : '#b07038'; ctx.fillRect(x + 2 * s, y + 4 * s, 12 * s, 4 * s); ctx.fillStyle = '#d8a050'; ctx.fillRect(x + 2 * s, y + 4 * s, 12 * s, 1 * s); ctx.fillStyle = '#d8b04a'; ctx.fillRect(x + 2 * s, y + 8 * s, 12 * s, 1 * s); ctx.fillStyle = '#ffe48a'; ctx.fillRect(x + 7 * s, y + 7 * s, 2 * s, 3 * s) },
 };
