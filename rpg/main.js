@@ -51,6 +51,7 @@ const Main = {
       for (let x = 0; x <= W + px; x += px) { const k = x / W; const y = H * h - Math.abs(Math.sin(k * (5 + seed) + seed) * 60 + Math.sin(k * 17 + seed) * 18) * (H / 700); c.lineTo(x, Math.round(y / px) * px) }
       c.lineTo(W, H); c.fill();
     }
+    if (this.endParty && Game.s) { const ps = Game.s.party.slice(0, 4), sc = Math.max(3, Math.round(W / 130)); ps.forEach((id, i) => { const img = GFX.person(DB.CHARS[id].spr, 3, (this.t * 4 | 0) % 2); const x = W / 2 - (ps.length * 20 * sc) / 2 + i * 20 * sc, y = H * .86 - 24 * sc + (i % 2 ? 2 : 0); c.imageSmoothingEnabled = false; c.drawImage(img, Math.round(x), Math.round(y), 16 * sc, 24 * sc) }) }
   },
 
   title() {
@@ -88,7 +89,7 @@ const Main = {
     await this.crawl(['Vorn fell, and the sky-spirits rose from Ironspire like sparks from a dying fire.', 'Valdris circled once over the Shardlands, and the clouds remembered how to sing.', 'Some spirits stayed. Most went home, to wherever the sky keeps its dead.', 'Sera still hears them. On quiet nights, she sings back.'], 'prelude');
     Game.mode = 'crawl';
     const c = UI.el('div', null, null); c.id = 'crawl';
-    const ps = partyChars();
+    const ps = partyChars(); this.endParty = true;
     c.innerHTML = '<p><b style="font-size:28px;color:#fff">SKYSHARD</b><br>The End<br><br><span style="font-size:15px">Time ' + fmtTime(S.time) + ' · ' + S.battles + ' battles<br>' + ps.map(p => cname(p.id) + ' Lv ' + p.lv).join(' · ') + '<br><br>Thank you for playing.</span></p>';
     const b = UI.el('button', 'win skip', 'Title ›'); b.style.color = '#fff'; b.onclick = () => location.reload();
     AUD.play('victory');

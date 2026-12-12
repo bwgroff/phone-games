@@ -3,7 +3,7 @@ const Menu = {
   layer: null,
   frame(title) { const f = UI.el('div', 'full', null); const w = title === undefined ? null : UI.el('div', 'win body scroll', title ? '<h3>' + esc(title) + '</h3>' : '', f); return [f, w] },
   async open() {
-    Game.mode = 'menu';
+    Game.mode = 'menu'; Field.path = []; Field.pending = null; AUD.sfx('ok');
     for (;;) {
       const S = Game.s, [f, w] = this.frame(null);
       w.innerHTML = '<div class="row" style="justify-content:space-between"><span class="gold">' + S.gold + ' crowns</span><span class="dim small">' + fmtTime(S.time) + ' · ' + savedLabel() + '</span></div><div class="small" style="margin:4px 0 8px">Goal: ' + esc(objective()) + '</div>' +

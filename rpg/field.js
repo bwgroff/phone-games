@@ -127,6 +127,7 @@ const Field = {
       if (this.path.length) this.path.shift();
       this.trail = this.trail || []; this.trail.unshift([this.px, this.py, this.dir]); this.trail.length = Math.min(this.trail.length, 6);
       { const dc = this.cell(nx, ny); if (dc && /snow/.test(dc.tile)) { this.prints = (this.prints || []).filter(p => p.map === this.map.id).slice(-40); this.prints.push({ map: this.map.id, x: nx, y: ny, dir: this.dir, t: 8, f: this.frame }) } }
+      { const dc = this.cell(nx, ny); if (dc && /snow/.test(dc.tile)) AUD.sfx('steps'); else if (this.map.inside && /ifloor|irug/.test(dc && dc.tile || '')) AUD.sfx('stepw') }
       this.from = [this.px, this.py]; this.px = nx; this.py = ny; this.moveT = 0; this.frame ^= 1;
     } else if (this.pending) { const p = this.pending; this.pending = null; this.interact(p) }
   },
