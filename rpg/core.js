@@ -90,7 +90,7 @@ function objective() {
   const f = Game.s.flags;
   if (!f.intro) return 'Wake up.';
   if (!f.mine_boss) return 'Escape the Frosthollow Mines (north exit).';
-  if (!f.thornwick) return 'Head south along the road to Thornwick.';
+  if (!f.thornwick) return f.frost_seen ? 'Leave Frosthollow by the south gate and follow the road to Thornwick.' : 'Head south along the road to Thornwick.';
   if (!f.monastery_done) return 'Go east into the hills: the Monastery of Dawn.';
   if (!f.ruins_boss) return 'Cross the causeway south of Thornwick to the Sunken Ruins.';
   if (!f.vorn_done) return f.thundris ? 'Climb Ironspire and face General Vorn.' : 'Cross the western bridge and storm Ironspire.';

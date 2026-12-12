@@ -9,6 +9,10 @@ const PIX = (() => {
     x: '#10203a', y: '#1e3c6a', z: '#2e5c9a', A: '#4a86c8', B: '#7ab8ec', C: '#c4e8ff',            // blues / glass
     D: '#fff0b0', E: '#ffd040', F: '#e8a020', G: '#ffffff', H: '#dfe8f8', I: '#ff8ab0', J: '#c84a7a', // light, snow, flowers
     K: '#f0e4c8', L: '#c8b898', M: '#9a8a6a', N: '#120c18',                                        // plaster, outline
+    O: '#161a28', P: '#222a3e', Q: '#2e3852', R: '#3c4866', S: '#4e5c7c', T: '#6a7a96', U: '#8e9eb8', V: '#b4c4d8', W: '#dce6f2', // night slate & snow
+    X: '#24180f', Y: '#3e2a1a', Z: '#5c4028', 0: '#80603c',                                        // night wood
+    1: '#fae8b8', 2: '#e4c488', 3: '#b48c58', 4: '#2c2214',                                        // lit windows
+    5: '#6e5426', 6: '#a88438', 7: '#dcb860', 8: '#0c0a10', 9: '#7a6e94',                          // brass, coal, grate
   };
   const SWAP = { blue: { s: 'x', t: 'y', u: 'z', v: 'A', w: 'B' }, green: { s: 'a', t: 'b', u: 'c', v: 'd', w: 'e' },
     snow: { l: 'G', k: 'H', j: 'q', i: 'p', h: 'o' }, slate: { s: 'm', t: 'n', u: 'o', v: 'p', w: 'q' } };
@@ -66,6 +70,30 @@ const PIX = (() => {
     '..NlkjjjjNiiiiijiihhhN..', '.NlkkjjjNNiiiiijjiihhN..', '.NlkjjjjNiiiiiiijiihhhN.', 'NlkkjjjjNiiiiiiijjiihhN.', 'NlkjjjjNNiiiiiiiijiihhhN', 'NkjjjjjNiiiiiiiiijjiihhN', 'NNNNNNNNNNNNNNNNNNNNNNNN']);
   def('mountain2', ['......NN.........NN.....', '.....NlkN.......NlkN....', '....NlkkjN.....NlkjiN...', '....NlkjjiN...NlkjjihN..', '...NlkkjjiN...NlkjjihN..', '...NlkjjNiihN.NlkjNiihN.', '..NlkkjNjiihNNlkkjNiihhN',
     '..NlkjjNijiihNlkjjNiiihN', '.NlkkjNNiijiihlkjNNiiihN', '.NlkjjNiiijiihkjjNiiiihN', 'NlkkjjNiiiijiihjjNiiiihN', 'NlkjjjNiiiiijiihjNiiiihN', 'NkjjjNNiiiiiijiihNiiiihN', 'NNNNNNNNNNNNNNNNNNNNNNNN']);
+  /* ---------- Frosthollow (night, Narshe-like): textures built from hand rules ---------- */
+  const grid = (w, h, fn) => Array.from({ length: h }, (_, y) => Array.from({ length: w }, (_, x) => fn(x, y)).join(''));
+  const hatch = (x, y) => ['W', 'V', 'U', 'V', 'U', 'T'][((x - y) % 6 + 6) % 6];
+  const roofPx = (x, y) => x === 15 ? 'S' : x === 14 ? (y % 3 === 0 ? 'W' : 'T') : x === 0 ? 'V' : hatch(x, y);
+  def('nroof', grid(16, 16, roofPx));
+  def('nridge', grid(16, 16, (x, y) => y === 0 ? 'O' : y === 1 ? 'R' : y === 2 ? 'W' : y === 3 ? 'V' : roofPx(x, y)));
+  def('neave', grid(16, 16, (x, y) => y < 10 ? roofPx(x, y) : y === 10 ? 'W' : y === 11 ? 'V' : y === 12 ? 'S' : y === 13 ? ([1, 4, 5, 9, 12, 13].includes(x) ? 'W' : 'Y') : y === 14 ? ([4, 12].includes(x) ? 'V' : 'X') : 'O'));
+  const plankPx = (x, y) => y === 0 || y === 15 ? 'X' : x % 4 === 3 ? 'X' : x % 4 === 0 ? 'Z' : (y + x * 3) % 11 === 0 ? 'X' : 'Y';
+  def('nwall', grid(16, 16, (x, y) => y === 8 ? 'X' : (y === 9 && x % 4 === 1) ? '0' : plankPx(x, y)));
+  const lit = (x, y, x0, y0, w, h) => { const X = x - x0, Y = y - y0; if (X < 0 || Y < 0 || X >= w || Y >= h) return null; if (X === 0 || Y === 0 || X === w - 1 || Y === h - 1) return '4'; if (X === (w >> 1)) return '4'; return Y < 3 ? '1' : Y < h - 3 ? '2' : '3' };
+  def('nwin', grid(16, 16, (x, y) => lit(x, y, 2, 2, 12, 11) || plankPx(x, y)));
+  def('nband', grid(16, 16, (x, y) => y >= 3 && y <= 10 ? (y === 3 || y === 10 ? '4' : x % 4 === 3 ? '4' : y < 6 ? '1' : y < 9 ? '2' : '3') : plankPx(x, y)));
+  def('ndoor', grid(16, 16, (x, y) => (x < 3 || x > 12) ? plankPx(x, y) : y < 1 ? 'X' : (x === 3 || x === 12) ? 'O' : y < 5 ? (y === 1 || y === 4 || x === 7 || x === 8 ? '4' : y === 2 ? '1' : '2') : x === 10 && y === 10 ? '7' : ((x - 4) % 3 === 2 ? 'X' : 'Y')));
+  // irregular cobbles: staggered stones with lit tops and dark joints
+  { const rows = []; let seed = 7; const rnd = () => (seed = (seed * 9301 + 49297) % 233280) / 233280;
+    const cells = Array.from({ length: 16 }, () => Array(16).fill('Q'));
+    for (let by = 0; by < 16; by += 4) { let x = by % 8 ? -2 : 0; while (x < 16) { const w = 3 + (rnd() * 3 | 0), tone = rnd() < .3 ? 'R' : 'Q';
+      for (let yy = 0; yy < 4; yy++) for (let xx = 0; xx < w; xx++) { const X = x + xx, Y = by + yy; if (X < 0 || X > 15) continue; cells[Y][X] = yy === 3 || xx === w - 1 ? 'P' : yy === 0 ? (tone === 'R' ? 'S' : 'R') : tone } x += w } }
+    def('ncobble', cells.map(r => r.join(''))) }
+  def('ngrate', grid(16, 16, (x, y) => y === 0 || y === 15 ? 'P' : y === 1 ? 'T' : y === 14 ? 'O' : (y === 7 || y === 8) ? (y === 7 ? 'T' : 'P') : ['O', '9', 'T', 'P'][x % 4]));
+  def('nsnow', grid(16, 16, (x, y) => ((x * 7 + y * 13) % 17 === 0) ? 'U' : ((x * 3 + y * 5) % 11 === 0) ? 'V' : 'W'));
+  def('ncliff', grid(16, 16, (x, y) => { const by = Math.floor(y / 5), off = by % 2 ? 4 : 0, bx = (x + off) % 8; if (y % 5 === 4) return 'O'; if (bx === 7) return 'P'; if (y % 5 === 0) return bx < 3 ? 'S' : 'R'; return (x + y) % 9 === 0 ? 'R' : 'Q' }));
+  def('ncoal', ['....8888......', '..88R8888.....', '.888888R888...', '88R88888888R8.', '8888888R888888', '.8888R88888888', '..O8888888888O']);
+  def('nbarrel', ['...WWWWWWWW...', '..WWVWWWWVWW..', '.NVVVVVVVVVVN.', '.NZZZZZZZZZZN.', 'NopqqqqqqqqpoN', 'NY0ZZYYYYYYXXN', 'NY0ZYYYYYYYXXN', 'NY0ZYYYYYYYXXN', 'NopqqqqqqqqpoN', 'NY0ZYYYYYYYXXN', 'NY0ZYYYYYYXXXN', '.NYYYYYYYYXXN.', '.NopppppppooN.', '..NNXXXXXXNN..', '...NNNNNNNN...']);
   const out = {}; // cache
   function canvasFor(name, swap) {
     const k = name + (swap || ''); if (out[k]) return out[k];

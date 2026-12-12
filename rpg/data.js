@@ -183,6 +183,7 @@ DB.ITEMS = {
   chibead: { name: 'Chi Bead', kind: 'relic', chiStart: 2, price: 900, desc: 'Brann starts battles with 2 Chi. Others: +10% attack.' },
 };
 DB.SHOPS = {
+  frostItems: ['potion', 'ether', 'feather', 'remedy', 'tent', 'icegem', 'firegem'],
   thornItems: ['potion', 'hipotion', 'ether', 'feather', 'remedy', 'tent', 'smoke', 'firegem', 'icegem', 'boltgem', 'watergem'],
   thornGear: ['chain', 'silkrobe', 'emberrod', 'lyre', 'runeblade', 'frostbrand', 'tiger', 'stormknuckle', 'galedagger', 'kris', 'metronome', 'coin', 'mirror', 'chibead'],
   monk: ['potion', 'hipotion', 'ether', 'feather', 'remedy', 'tent', 'ironheart', 'fang', 'anklet'],
