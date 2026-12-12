@@ -35,7 +35,7 @@ const Battle = {
       if (opts.backdropKind) B.backdrop = opts.backdropKind;
       AUD.play(opts.music || (opts.boss ? 'boss' : 'battle')); AUD.ambient(null);
       this.layout(); if (snap) await Main.shatter(snap); this.buildUI(); this.layout();
-      if (opts.boss && !Game.auto) { const boss = B.foes.find(f => f.E.boss) || B.foes[0], card = UI.el('div', null, '<div class="bk">— boss —</div><div class="bn">' + esc(boss.name) + '</div>'); card.id = 'bosscard'; B.shakeT = .5; AUD.sfx('big'); await sleep(1500); card.remove() }
+      if (opts.boss && !Game.auto) { const boss = B.foes.find(f => f.E.boss) || B.foes[0], card = UI.el('div', null, '<div class="bk">— boss —</div><div class="bn">' + esc(boss.name) + '</div>'); card.id = 'bosscard'; B.shakeT = .5; AUD.sfx('big'); buzz([80, 60, 160]); await sleep(1500); card.remove() }
       else await this.say(ids.length > 1 ? 'Foes appear!' : B.foes[0].name + ' appears!', 700);
     }
     return this.loop();
@@ -148,7 +148,7 @@ const Battle = {
     }
     if (react && !B.fast) { this.bigText(react.name + '!', react.col); AUD.sfx('react'); B.shakeT = Math.max(B.shakeT || 0, .25) }
     if (label) this.pop(tgt, label, lcol);
-    this.dmg(tgt, d, o.crit > 1.3 ? '#ffd86b' : '#fff'); if (o.crit > 1.3 && !B.fast) { B.shakeT = Math.max(B.shakeT || 0, .18); this.pop(tgt, 'Critical!', '#ffd86b') }
+    this.dmg(tgt, d, o.crit > 1.3 ? '#ffd86b' : '#fff'); if (o.crit > 1.3 && !B.fast) { B.shakeT = Math.max(B.shakeT || 0, .18); buzz(35); this.pop(tgt, 'Critical!', '#ffd86b') }
     this.hitFx(tgt, el, o.phys);
     if (o.drain && src.hp) this.heal(src, Math.round(d * o.drain));
     if (o.phys && src.tr && src.tr.drain) this.heal(src, Math.round(d * src.tr.drain));
@@ -264,7 +264,7 @@ const Battle = {
   },
   async summon(u) {
     const B = this.B, sh = DB.SHARDS[u.c.shard], sm = sh.summon; u.mp -= sm.mp; B.used.summon[u.id] = true;
-    await this.say(sh.name + ': ' + sm.name + '!', 900); this.bigText(sh.name.toUpperCase(), sh.col); if (!B.fast) { AUD.sfx('big'); B.shakeT = .45 } await this.sleep(500);
+    await this.say(sh.name + ': ' + sm.name + '!', 900); this.bigText(sh.name.toUpperCase(), sh.col); if (!B.fast) { AUD.sfx('big'); B.shakeT = .45; buzz(120) } await this.sleep(500);
     const fixedMag = u.mag * 1.2 + 10;
     if (sm.pow) for (const t of this.alive('e')) await this.strike(u, t, { mag: sm.pow, el: sm.el, fixedMag });
     if (sm.revive) for (const p of B.party) if (p.ko) { p.ko = false; p.hp = Math.round(p.mhp * sm.revive); this.num(p, p.hp, '#7dffa8') }
@@ -479,7 +479,7 @@ const Battle = {
       this.clearCmd(); const fmt = m => /level|learned|Path/i.test(m) ? '<div class="vline up">' + esc(m) + '</div>' : '<div class="vline">' + esc(m) + '</div>';
       const rows = partyChars().map(c => '<div class="vrow"><img src="' + this.faceURL(c.id) + '"><span>' + esc(cname(c.id)) + ' <span class="dim small">Lv ' + c.lv + '</span></span><div class="bar"><i style="width:' + Math.min(100, c.xp / DB.xpNext(c.lv) * 100) + '%;background:var(--gold)"></i></div></div>').join('');
       const w = UI.el('div', 'win', '<h3 class="vic">Victory!</h3>' + msgs.map(fmt).join('') + '<div class="vparty">' + rows + '</div><div class="small dim" style="text-align:right;margin-top:6px">Tap to continue ▸</div>'); w.id = 'victory';
-      if (msgs.some(m => m.includes('level'))) AUD.sfx('level');
+      if (msgs.some(m => m.includes('level'))) { AUD.sfx('level'); buzz([20, 40, 20]) }
       const go = () => { w.remove(); res() }; w.onclick = go; if (Game.auto) setTimeout(go, 5);
     });
   },

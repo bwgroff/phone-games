@@ -6,7 +6,8 @@ const rand = (a, b) => a + Math.random() * (b - a);
 const pick = a => a[Math.random() * a.length | 0];
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-const Game = { s: null, mode: 'title', opts: { assist: false, textSpeed: 1 } };
+const Game = { s: null, mode: 'title', opts: { assist: false, textSpeed: 1, buzz: true } };
+function buzz(p) { try { if (Game.opts.buzz !== false && navigator.vibrate && !Game.auto) navigator.vibrate(p) } catch (e) {} }
 try { Object.assign(Game.opts, JSON.parse(localStorage.getItem('skyshard-opts') || '{}')) } catch (e) {}
 function saveOpts() { try { localStorage.setItem('skyshard-opts', JSON.stringify(Game.opts)) } catch (e) {} }
 

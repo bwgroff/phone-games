@@ -116,13 +116,15 @@ const Menu = {
         { label: 'Text speed', right: o.textSpeed >= 2 ? 'Instant' : 'Normal', value: 'text' },
         { label: 'Music', right: Math.round(AUD.vol.music * 100) + '%', value: 'music' },
         { label: 'Sound effects', right: Math.round(AUD.vol.sfx * 100) + '%', value: 'sfx' },
-        { label: 'Motion sensors', right: SENS.motion() ? 'live' : 'tap to enable', value: 'sens' }], { parent: f, info: true }); f.remove();
+        { label: 'Motion sensors', right: SENS.motion() ? 'live' : 'tap to enable', value: 'sens' },
+        ...(navigator.vibrate ? [{ label: 'Vibration', right: o.buzz !== false ? 'ON' : 'off', value: 'buzz', info: 'Short buzzes on encounters, critical hits and big moments.' }] : [])], { parent: f, info: true }); f.remove();
       if (!v) return;
       if (v === 'assist') o.assist = !o.assist;
       if (v === 'text') o.textSpeed = o.textSpeed >= 2 ? 1 : 2;
       if (v === 'music') AUD.setVol('music', AUD.vol.music >= .9 ? 0 : Math.round((AUD.vol.music + .25) * 100) / 100);
       if (v === 'sfx') AUD.setVol('sfx', AUD.vol.sfx >= .9 ? 0 : Math.round((AUD.vol.sfx + .25) * 100) / 100);
       if (v === 'sens') await SENS.enable();
+      if (v === 'buzz') { o.buzz = o.buzz === false; buzz(40) }
       saveOpts();
     }
   },

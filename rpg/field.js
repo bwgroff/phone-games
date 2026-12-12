@@ -120,7 +120,7 @@ const Field = {
   },
   async encounter() {
     const z = this.zoneAt(), list = DB.FORMATIONS[z]; if (!list) return;
-    this.busy = true; AUD.sfx('encounter');
+    this.busy = true; AUD.sfx('encounter'); buzz([30, 40, 60]);
     const r = await Battle.start(pick(list), { backdropKind: DB.BACKDROP[z] });
     this.busy = false;
     if (r === 'win' || r === 'flee') this.enter(this.map.id, this.px, this.py, this.dir, true);
