@@ -13,8 +13,10 @@ import {
   wrap,
   duel,
   duelStep,
-  sing,
-  leap,
+  dash,
+  leave,
+  migration,
+  shoot,
   polar,
 } from '../tide.js';
 const make = (k) => generate(k, rng(k));
@@ -30,13 +32,29 @@ helm(boat, 1 / 60, { steer: 0 });
 assert.ok(boat.speed < original && boat.speed > 0.9 * original);
 for (let i = 0; i < 60 * 5; i++) helm(boat, 1 / 60, { steer: 0 });
 assert.ok(boat.speed < 0.05);
-const idle = make(99),
+const port = boat.sites[0],
+  whale = migration(port, 5);
+boat.x += 90;
+boat.cam += 1;
+assert.deepEqual(migration(port, 5), whale);
+assert.ok(distance(whale, migration(port, 12)) > 10);
+const headwind = prepare(make(32));
+headwind.a = -1.47;
+for (let i = 0; i < 120; i++) helm(headwind, 1 / 60, { steer: 0 });
+assert.ok(headwind.speed > 8 && headwind.speed < original);
+for (let i = 0; i < 30; i++) helm(headwind, 1 / 60, { steer: 1 });
+assert.ok(headwind.a > -0.85);
+const idle = prepare(make(99)),
+  p = { x: idle.x, z: idle.z },
   enemy = duel(idle, 0);
-assert.equal(sing(idle, enemy), false);
-assert.equal(leap(idle, enemy), true);
-assert.equal(leap(idle, enemy), false);
-for (let i = 0; i < 6000 && idle.hp; i++) duelStep(idle, enemy, 1 / 30, 0, () => {});
-assert.equal(idle.hp, 0, 'A motionless boat should not survive the undertow');
+assert.ok(dash(idle, enemy));
+assert.ok(!dash(idle, enemy));
+assert.ok(shoot(idle, enemy, () => {}));
+assert.ok(!shoot(idle, enemy, () => {}));
+idle.z = -161;
+assert.equal(duelStep(idle, enemy, 0.05), 'escape');
+leave(idle, enemy);
+assert.equal(distance(idle, p), 0);
 for (let i = 0; i < 3; i++) {
   let results = [];
   for (let k = 0; k < 36; k++) {
@@ -63,35 +81,29 @@ for (let i = 0; i < 3; i++) {
   assert.ok(results.every(Number.isFinite));
   console.log('Trial', i, results.length, 'wins. Worst time', Math.max(...results));
 }
-for (let i = 0; i < 4; i++) {
-  let wins = 0,
-    health = 0,
-    duration = 0;
-  for (let k = 0; k < 30; k++) {
-    let s = generate(k * 123, rng(k * 123));
-    s.level = i + 1;
-    s.crew = [0, 1, 2].slice(0, i + 1);
-    let b = duel(s, i),
-      turn = 0;
-    for (let j = 0; j < 10000; j++) {
-      if (j % 6 === 0) {
-        let obs = b.events.find((o) => !o.passed && o.kind !== 'light' && o.left < 1.45),
-          orb = b.events.find((o) => o.kind === 'light' && !o.passed);
-        let x = orb?.x ?? 0;
-        if (obs && obs.left < 0.68 && b.leap <= 0) leap(s, b);
-        if (obs && obs.left < 1 && obs.kind === 'gate') x = obs.x;
-        turn = Math.sign(x - b.x) * Math.min(1, Math.abs(x - b.x) / 5);
-        if (b.charge === 1 && Math.abs(b.flank) > 0.98) sing(s, b);
+
+for (let id = 0; id < 4; id++) {
+  for (let fps of [30, 60, 90]) {
+    for (let steer of [false, true]) {
+      const s = prepare(make(321));
+      s.level = id + 1;
+      s.crew = [0, 1, 2].slice(0, id + 1);
+      const b = duel(s, id);
+      let result,
+        hot = false;
+      b.fire = true;
+      for (let j = 0; j < fps * 90 && !result; j++) {
+        if (steer && j % (fps / 5) === 0) {
+          b.goal = bearing(s, b) + (distance(s, b) > 29 ? 0.35 : 1.6);
+          b.throttle = 0.86;
+          if (['aim', 'inhale', 'dive'].includes(b.phase) && b.timer < 0.4) dash(s, b);
+        }
+        result = duelStep(s, b, 1 / fps);
+        hot ||= b.hot;
       }
-      let result = duelStep(s, b, 1 / 30, turn, () => {});
-      if (result) {
-        wins += result === 'win' ? 1 : 0;
-        health += s.hp;
-        duration += b.elapsed;
-        break;
-      }
+      assert.equal(result, steer ? 'win' : 'lost', 'dragon ' + id + ' fps ' + fps + ' steering ' + steer);
+      assert.ok(hot && b.hits > 0 && b.attacks >= 2);
+      if (fps === 60) console.log('Dragon', id, result, Math.round(b.clock), 'seconds', s.hp, 'hull');
     }
   }
-  assert.ok(wins >= 18);
-  console.log('fight', i, wins, health / 30, duration / 30);
 }

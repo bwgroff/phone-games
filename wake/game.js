@@ -24,8 +24,11 @@ import {
   runStep,
   duel,
   duelStep,
-  leap,
-  sing,
+  dash,
+  shoot,
+  leave,
+  reach,
+  rng,
   distance,
 } from './tide.js';
 const $ = (id) => document.getElementById(id),
@@ -41,7 +44,6 @@ let S,
   run = null,
   side = 0,
   ctx = {},
-  slow = 0,
   keys = {},
   paused = false,
   ac,
@@ -131,7 +133,7 @@ function notify(s, d = 2800) {
   notifyTimer = setTimeout(() => ($('pop').style.opacity = 0), d);
 }
 function save() {
-  if (!S || mode === 'title' || !S.edition || run || b) return;
+  if (!S || S.practice || mode === 'title' || !S.edition || run || b) return;
   try {
     localStorage.setItem(store, JSON.stringify(S));
   } catch {
@@ -180,7 +182,95 @@ function panel(tag, title, body, choices, name = 'story') {
     choices.map(([label, fn], i) => btn(label, fn, i ? '' : 'go')).join('') +
     '</div></section>';
 }
+const instructions =
+  'Drag on the water in the direction you want to sail. Let go to coast. Cross the gold boundary to escape.<br><br>Hold <b>Fire</b> to shoot automatically at the dragon. Release to cool down. Turn out of the red path or tap <b>Dash</b> to slip through an attack. Hit the dragon while it recovers for extra damage.';
+function practice() {
+  panel('Practice · No save changes', 'Fight Yarrow', instructions, [
+    [
+      'Start fight',
+      () => {
+        S = prepare(generate(138, rng(138)));
+        build(S.sites);
+        S.practice = true;
+        fight(S.sites[1]);
+      },
+    ],
+    ['Back', title],
+  ]);
+}
+function fireStart() {
+  if (!b || b.victory || mode !== 'fight') return;
+  b.fire = true;
+  b.burst = 0.56;
+  shoot(S, b, event);
+}
+function combatUI() {
+  b.fire = false;
+  b.burst = 0;
+  ui.innerHTML =
+    '<div class=shade></div><header><div id=hull></div><div id=readout></div>' +
+    btn('Ⅱ', pause, 'round') +
+    '</header><div id=ribbon></div><div id=stick><i></i></div><div id=wash></div><div id=danger></div><div id=arena>' +
+    '<div id=prompt></div><div class=row><button id=dodge>Dash</button><div id=temp></div><button id=fire>Fire</button></div></div>';
+  let fire = $('fire');
+  fire.onpointerdown = (e) => {
+    e.preventDefault();
+    unlock();
+    fire.setPointerCapture(e.pointerId);
+    fireStart();
+  };
+  fire.onlostpointercapture =
+    fire.onpointerup =
+    fire.onpointercancel =
+      () => {
+        if (b) b.fire = false;
+      };
+  $('dodge').onpointerdown = (e) => {
+    e.preventDefault();
+    jump();
+  };
+  combatStatus();
+}
+function combatStatus() {
+  const o = S.sites[b.id === 3 ? 9 : b.id * 3 + 1],
+    range = Math.round(distance(S, b));
+  $('hull').innerHTML = '<small>Hull ' + S.hp + ' / ' + S.max + '</small>' + meter(S.hp, S.max);
+  $('readout').innerHTML = '<b>' + o.name + ' · ' + Math.ceil(b.hp) + '</b>' + meter(b.hp, b.max);
+  const warn = b.phase === 'aim' || b.phase === 'inhale' || b.phase === 'dive';
+  $('ribbon').textContent = {
+    aim: 'Charge! Leave the red path',
+    rush: 'Dodge the charge',
+    inhale: 'Fire breath! Turn aside',
+    recover: 'Exposed · Fire now',
+    dive: 'Leave the red circle',
+    circle: range > reach(S) ? 'Close in to fire' : 'In range',
+  }[b.phase];
+  if (b.victory) $('ribbon').textContent = b.id === 3 ? 'Passage open' : o.name + ' is free';
+  $('ribbon').className = warn ? 'alert' : b.phase === 'recover' ? 'exposed' : '';
+  $('temp').innerHTML = '<small>' + (b.hot ? 'Cooling' : range + ' m') + '</small>' + meter(b.heat, 1);
+  $('temp').className = b.hot || b.heat > 0.74 ? 'hot' : '';
+  $('fire').className = b.fire ? 'held' : '';
+  $('fire').textContent = b.hot ? 'Hot' : 'Fire';
+  $('dodge').textContent = b.dashCD > 0 ? b.dashCD.toFixed(1) + 's' : 'Dash';
+  $('dodge').className = b.dashCD > 0 ? 'spent' : '';
+  $('prompt').textContent =
+    hypot(S.x, S.z) > 124
+      ? 'Turn back or cross the gold line to escape'
+      : b.hot
+        ? 'Overheated · Keep dodging'
+        : b.clock < 6
+          ? 'Drag to steer · Hold Fire to shoot'
+          : b.phase === 'dive'
+            ? 'Keep moving · Wait for it to surface'
+            : range > reach(S)
+              ? 'Fire within ' + reach(S) + ' m'
+              : b.heat > 0.73
+                ? 'Release Fire to cool down'
+                : 'Dash to dodge · Fire to strike';
+}
+
 function title() {
+  paused = false;
   page('title');
   side = 0;
   b = run = null;
@@ -197,6 +287,7 @@ function title() {
   ui.innerHTML =
     '<div class=shade></div><div class=hero><small>✦ &nbsp; The singing sea &nbsp; ✦</small><h1>Wakebound</h1></div><div class=center>' +
     btn(prior ? (prior.ending ? 'View ending' : 'Continue voyage') : 'Set sail', () => start(prior), 'go') +
+    btn('Dragon practice', practice, 'practice') +
     '</div><header><a href="../" class=round aria-label="Arcade">‹</a>' +
     (prior
       ? btn('New sea', () =>
@@ -227,13 +318,15 @@ function start(prior) {
   if (prior) {
     S.anchored = true;
     sail();
-    notify('Welcome back · Chart shows your next stop');
+    notify('Welcome back · ' + objective());
     return;
   }
   panel(
     'I   /   A letter from below',
-    'Eleven winters',
-    'Your sister vanished in a flat calm. This morning you found her handwriting on the inside of a seashell.<br><br><i>“Get the three singers to answer you. Meet me where their voices cross.”</i><br><br>Drag the lower screen to steer. Follow the gold marker to the lighthouse.',
+    'Lina is alive',
+    'Eleven years after the city sank, a letter arrives from your sister.<br><br><i>“The Undertide trapped us down here. Free the three dragons it cursed. Their songs will open a path to us. Start with Mara at ' +
+      S.sites[0].name +
+      '.”</i><br><br>Follow the gold marker to the lighthouse. Tap <b>Dock</b> to meet Mara.',
     [
       [
         'Take the helm',
@@ -252,15 +345,24 @@ function next() {
   }
   return 9;
 }
+function objective(j = next()) {
+  let p = S.sites[j];
+  return (p.kind === 'port' ? 'Dock at ' : p.kind === 'crown' ? 'Defeat ' : 'Free ') + p.name;
+}
+function routeChoice(j = next()) {
+  const p = S.sites[j];
+  return dist(p) < 34
+    ? ['Visit ' + p.name, () => visit(p)]
+    : ['Auto-sail to ' + p.name, () => courseTo(j, true)];
+}
 const stationName = (k) => (k < 0 ? 'Port' : k > 0 ? 'Starboard' : 'Helm');
 function switchTo(k) {
-  if (!['fight', 'sail'].includes(mode)) return;
+  if (mode !== 'sail') return;
   side = k;
   held = null;
   ctx.target = null;
   ctx.salvage = null;
-  slow = k ? 2.45 : 0;
-  if (!b && k) {
+  if (k) {
     S.rudder = S.turn = 0;
     S.cam = S.a;
   }
@@ -271,6 +373,9 @@ function switchTo(k) {
 function target() {
   return run ? run.route[run.index] : S.sites[S.dest];
 }
+function iCanFight(o) {
+  return o.kind === 'crown' ? S.songs.length === 3 : S.trials[o.id];
+}
 function near() {
   return S.sites.find((o) => dist(o) < (o.kind === 'port' ? 39 : 34));
 }
@@ -279,6 +384,7 @@ function sail() {
   side = 0;
   paused = false;
   ctx = {};
+  if (b) return combatUI();
   save();
   ui.innerHTML =
     '<div class=shade></div><header><div id=hull></div><div id=readout></div>' +
@@ -286,11 +392,9 @@ function sail() {
     '</header>' +
     '<div id=ribbon></div><div id=aim hidden></div><div id=stick><i></i></div><div id=wash></div>' +
     '<div id=console><div id=prompt></div><div id=actions>' +
-    (b
-      ? btn('Leap', jump, 'go') + btn('Look', () => switchTo(side ? 0 : b.side))
-      : (run ? btn('Route', pause) : btn('Chart', () => chart())) +
-        btn('Sail', action, 'go') +
-        btn('Gust', gust)) +
+    ((run ? btn('Help', pause) : btn('Chart', () => chart())) +
+      btn('Sail', action, 'go') +
+      btn('Gust', gust)) +
     '</div><div id=stations>' +
     [-1, 0, 1].map((k) => btn(stationName(k), () => switchTo(k))).join('') +
     '</div></div>';
@@ -298,49 +402,19 @@ function sail() {
 }
 function refresh() {
   if (!$('hull')) return;
+  if (b) return combatStatus();
   let o = near(),
     g = target(),
     w = S.wind,
     buttons = ui.querySelectorAll('#actions button'),
     controls = ui.querySelectorAll('#stations button');
   controls.forEach((el, i) => {
-    el.className = i - 1 === side ? 'here' : b && b.charge === 1 && i - 1 === b.side ? 'lit' : '';
+    el.className = i - 1 === side ? 'here' : '';
   });
   $('hull').innerHTML = '<small>Hull ' + S.hp + ' / ' + S.max + '</small>' + meter(S.hp, S.max);
   let hint = '',
     label = '';
-  if (b) {
-    $('readout').innerHTML =
-      '<b>' + S.sites[b.id === 3 ? 9 : 3 * b.id + 1].name + '</b>' + meter(b.hp, b.max);
-    let ready = b.charge >= 1;
-    let approaching = b.events
-      .filter((o) => o.kind !== 'light' && o.left > 0)
-      .sort((a, b) => a.left - b.left)[0];
-    $('ribbon').innerHTML = '<span>Song ' + Math.floor(b.charge * 100) + '%</span>' + meter(b.charge, 1);
-    label = b.leap > 0 ? b.leap.toFixed(1) + ' s' : 'Leap';
-    buttons[0].disabled = b.leap > 0;
-    buttons[1].textContent = side
-      ? 'Face forward'
-      : ready
-        ? 'Turn ' + stationName(b.side).toLowerCase()
-        : 'Look aside';
-    hint = ready
-      ? side === b.side
-        ? 'Tap the gold ring on its brow'
-        : 'Look ' + stationName(b.side).toLowerCase() + ' · Song ready'
-      : side
-        ? 'Return to the helm'
-        : 'Steer through the gold lights';
-    if (!side && approaching && approaching.left < 1.52) {
-      let msg =
-        approaching.kind === 'gate'
-          ? 'Find the gap'
-          : approaching.kind === 'wall'
-            ? 'Leap the wave'
-            : 'Dodge the fire';
-      hint = (approaching.left < 0.82 ? 'Now!  ' : '') + msg + ' · ' + approaching.left.toFixed(1);
-    }
-  } else {
+  {
     let turn = g ? wrap(bearing(g) - S.a) : 0,
       deg = Math.round((abs(turn) * 180) / PI);
     let windText = w ? Math.round(w.knots) + ' kn' : '—';
@@ -358,7 +432,9 @@ function refresh() {
           ? 'Return home'
           : 'Rescue ' + (run.index + 1) + ' / 3'
         : 'Gate ' + (run.index + 1) + ' / ' + run.route.length
-      : g?.name;
+      : g && S.dest === next()
+        ? objective()
+        : g?.name;
     let arrow = deg < 8 ? '↑' : turn < 0 ? '→' : '←';
     $('ribbon').innerHTML = g
       ? '<strong>' +
@@ -371,17 +447,21 @@ function refresh() {
         Math.round(dist(g)) +
         ' m' +
         (run ? '<br>' + Math.ceil(run.limit - run.clock) + ' s left' : '')
-      : 'Open water · ' + S.songs.length + ' / 3 songs';
+      : objective() + (near() === S.sites[next()] ? '' : ' · Tap Chart');
     label = run
       ? S.autoTrim
         ? 'Trim sail'
         : 'Auto trim'
-      : o
+      : o && (!g || o === g)
         ? o.kind === 'port'
           ? 'Dock'
           : o.kind === 'cache'
             ? 'Explore'
-            : 'Approach'
+            : o.done
+              ? 'Visit'
+              : iCanFight(o)
+                ? 'Fight'
+                : 'Inspect'
         : S.anchored
           ? 'Set sail'
           : 'Anchor';
@@ -390,20 +470,18 @@ function refresh() {
     hint = S.anchored
       ? 'Anchored · Set sail when ready'
       : S.assist
-        ? 'Pilot on · Drag low for control'
+        ? 'Auto-sailing · Drag low to steer'
         : abs(S.angle ?? 1) < 0.61
-          ? 'Into wind · Bear away 50°'
+          ? 'Headwind · Turn for more speed'
           : S.autoTrim
             ? 'Auto trim · Drag low to steer'
             : 'Sail ' + Math.round(S.sheet * 100) + '% · Aim for ' + Math.round((S.ideal || 0) * 100) + '%';
     if (side)
       hint = ctx.salvage ? 'Tap the ring to recover a pearl' : stationName(side) + ' · Heading and trim held';
-    if (o && !run && !side && !S.assist)
-      hint = o.name + ' · ' + (o.kind === 'port' ? 'Safe harbor' : 'Within reach');
+    if (o && !run && !side && (!g || g === o)) hint = o.name + ' · Tap ' + label;
   }
-  buttons[b ? 0 : 1].textContent = label;
+  buttons[1].textContent = label;
   $('prompt').textContent = hint;
-  $('console').classList.toggle('ready', !!b && b.charge >= 1);
 }
 function gust() {
   if (boost > 0 || b) return;
@@ -419,7 +497,7 @@ function action() {
     return;
   }
   let o = near();
-  if (o) {
+  if (o && (!target() || target() === o)) {
     S.dest = -1;
     S.anchored = true;
     S.flight = S.boost = S.speed = 0;
@@ -436,12 +514,13 @@ function action() {
   refresh();
 }
 function jump() {
-  if (b && leap(S, b)) {
+  if (b && !b.victory && dash(S, b)) {
     note(147, 0.52, 0.13, 0, 780);
     refresh();
   }
 }
 function pause() {
+  if (b?.victory) return finish('win');
   if (!b && !run) {
     save();
     return log();
@@ -449,6 +528,10 @@ function pause() {
   paused = true;
   let go = () => sail();
   let retreat = () => {
+    if (b) {
+      if (S.practice) return title();
+      leave(S, b);
+    }
     b = null;
     run = null;
     prepare(S);
@@ -457,12 +540,11 @@ function pause() {
     sail();
   };
   panel(
-    b ? 'In the undertow' : 'Harbor trial',
-    b ? 'Answer the singer' : races[run.id],
+    b ? 'Dragon fight' : 'Harbor trial',
+    b ? 'Fight from the helm' : races[run.id],
     b
-      ? 'Drag low to steer. Gold lights charge your song. Dodge red breakers or leap just before impact.<br><br>When the song fills, tap the glowing side station, then tap the gold ring on the singer. Time slows briefly when you turn.'
-      : raceStory[run.id] +
-          '<br><br>Use Gust or Soar for headwinds. Drag low to turn. The arrow shows the bearing to your next mark.',
+      ? instructions
+      : raceStory[run.id] + '<br><br>Drag low to steer toward the arrow. Boost on straight stretches.',
     [
       ['Resume', go],
       ['Leave encounter', retreat],
@@ -490,7 +572,7 @@ function visit(o) {
     }
     let choices = [];
     if (!S.trials[i]) choices.push(['Begin · ' + races[i], () => brief(i)]);
-    else choices.push(['Chart a course', () => chart(next())]);
+    else choices.push(routeChoice());
     if (!S.crew.includes(i))
       choices.push([
         'Recruit ' + names[i],
@@ -521,7 +603,7 @@ function visit(o) {
       'Full repairs · ' + S.gold + ' pearls',
       o.name,
       S.trials[i]
-        ? 'The lighthouse burns blue. Three pearls buy six hull points, up to five upgrades.'
+        ? 'Your ship is repaired. Spend 3 pearls to add 6 hull points.<br><br>Next · ' + objective() + ''
         : stories[i],
       choices,
     );
@@ -531,10 +613,7 @@ function visit(o) {
       'Quiet water',
       o.name,
       o.kind === 'cache' ? 'You have already explored this shrine.' : memories[i],
-      [
-        ['Chart a course', () => chart(next())],
-        ['Leave', sail],
-      ],
+      [routeChoice(), ['Leave', sail]],
     );
   if (o.kind === 'cache')
     return panel(
@@ -572,41 +651,31 @@ function visit(o) {
     );
   if (i !== 3 && !S.trials[i])
     return panel(
-      'A silent voice',
+      'Dragon locked',
       o.name,
-      'Find the tuning relic at ' + S.sites[i * 3].name + ' first. Complete the harbor trial to earn it.',
-      [
-        ['Show me', () => chart(i * 3)],
-        ['Leave', sail],
-      ],
+      'Complete the trial at ' + S.sites[i * 3].name + ' to learn how to break the collar.',
+      [routeChoice(i * 3), ['Leave', sail]],
     );
   if (i === 3 && S.songs.length < 3)
     return panel(
-      'The still center',
-      'A closed eye',
-      'Three voices must sound together. You have found ' + S.songs.length + ' of them.',
-      [
-        ['Find the next voice', () => chart(next())],
-        ['Leave', sail],
-      ],
+      'The Undertide',
+      'Passage sealed',
+      'Free all three dragons to open the way to Lina. Songs recovered · ' + S.songs.length + ' / 3',
+      [routeChoice(), ['Leave', sail]],
     );
-  panel(
-    i === 3 ? 'The fourth voice' : 'Voice ' + (i + 1),
-    o.name,
-    meet[i] +
-      '<br><br>Drag to catch gold and dodge red. Leap breaking waves. When your song fills, turn to the glowing side and tap the golden ring.',
-    [
-      ['Enter the undertow', () => fight(o)],
-      ['Sail away', sail],
-    ],
-  );
+  panel(i === 3 ? 'Final battle' : 'Dragon ' + (i + 1), o.name, meet[i] + '<br><br>' + instructions, [
+    ['Start fight', () => fight(o)],
+    ['Sail away', sail],
+  ]);
 }
 function brief(i) {
   panel(
     'Harbor trial · ' + (i + 1),
     races[i],
     raceStory[i] +
-      '<br><br>Drag low to turn. The arrow points to the next target. Use Gust to cross a headwind.',
+      '<br><br>Drag low to turn. The arrow points to the next target. Tap ' +
+      (S.songs.length ? 'Soar' : 'Gust') +
+      ' for a burst of speed.',
     [
       ['Cast off', () => launch(i)],
       ['Back', () => visit(S.sites[i * 3])],
@@ -635,13 +704,14 @@ function finish(result) {
     run = null;
     prepare(S);
     S.x = o.x;
+    S.dest = -1;
     S.z = o.z + 28;
     S.anchored = true;
     if (result === 'lost')
       return panel(
         'Time ran out',
         races[i],
-        'Try a wider angle when the sail goes slack. A gust will carry you through the tightest turn.',
+        'Follow the arrow to each mark. Boost on the straights and release your turn just before the arrow points up.',
         [
           ['Retry', () => launch(i)],
           ['Back to port', () => visit(o)],
@@ -654,20 +724,54 @@ function finish(result) {
     S.hp = S.max;
     save();
     return panel(seconds + ' s · Best ' + S.best[i] + ' s', races[i], epilogues[i], [
-      ['Find ' + S.sites[i * 3 + 1].name, () => chart(i * 3 + 1)],
+      routeChoice(S.songs.includes(i) ? next() : i * 3 + 1),
+      ['Chart', () => chart(next())],
       ['Dock', () => visit(o)],
     ]);
   }
   let i = b.id,
     o = S.sites[i === 3 ? 9 : 3 * i + 1];
+  leave(S, b);
   b = null;
+  if (S.practice) {
+    return panel(
+      'Dragon practice',
+      result === 'win' ? 'Yarrow is free' : result === 'escape' ? 'You escaped' : 'Ship lost',
+      (result === 'win'
+        ? 'The curse breaks. In the story, each freed dragon gives you a song.'
+        : 'Turn across the red path, then fire while Yarrow rests.') + ' Your voyage is unchanged.',
+      [
+        [
+          'Try again',
+          () => {
+            S.hp = S.max;
+            fight(o);
+          },
+        ],
+        ['Title screen', title],
+      ],
+    );
+  }
+  if (result === 'escape') {
+    S.hp = max(1, S.hp);
+    save();
+    return panel(
+      'Out of danger',
+      'You escaped',
+      'The dragon is still out there. Dock at any port to repair your ship.',
+      [
+        ['Sail to repairs', () => courseTo(S.home, true)],
+        ['Try again', () => fight(o)],
+      ],
+    );
+  }
   if (result === 'lost') {
     S.hp = S.max;
     save();
     return panel(
       'The tide lets go',
       'Still breathing',
-      'The crew has patched your hull. Try leaping later, just before a red crest reaches the bow.',
+      'Your hull is repaired. Steer across the red path before the dragon charges. Hold Fire while it recovers.',
       [
         ['Try again', () => fight(o)],
         ['Withdraw', sail],
@@ -687,7 +791,7 @@ function finish(result) {
   boost = 0;
   save();
   panel(
-    'Song recovered · +3 pearls',
+    'Song ' + S.songs.length + ' / 3 · +3 pearls',
     o.name,
     memories[i] +
       (S.songs.length === 1
@@ -695,11 +799,10 @@ function finish(result) {
         : '') +
       '<br><br>Level ' +
       S.level +
-      ' · Your song grows stronger.',
-    [
-      ['Open chart', () => chart(next())],
-      ['Keep sailing', sail],
-    ],
+      ' · Stronger bolts<br><b>Next · ' +
+      objective() +
+      '</b>',
+    [routeChoice(), ['Chart', () => chart(next())], ['Keep sailing', sail]],
   );
 }
 const icon = (o) =>
@@ -718,7 +821,7 @@ function courseTo(j, assist) {
   if (assist) S.autoTrim = true;
   side = 0;
   sail();
-  if (assist) notify('Pilot sailing · Drag low to take over');
+  if (assist) notify('Auto-sailing · Drag low to take over');
 }
 function chartArt(j) {
   const coord = (n) => 200 + n / 3.325;
@@ -761,9 +864,9 @@ function chart(j = S.dest >= 0 ? S.dest : next()) {
     port: S.trials[o.id] ? 'Harbor · Free repairs and upgrades' : 'Harbor trial · ' + races[o.id],
     cache: 'Shrine · Recover a relic or sell it',
     beast: S.trials[o.id]
-      ? 'Singer · Enter the undertow'
+      ? 'Break the collar to earn a song'
       : 'First finish the trial in ' + S.sites[o.id * 3].name,
-    crown: 'Final voice · Requires all three songs',
+    crown: 'Reach Lina · Requires all three songs',
   }[o.kind];
   ui.innerHTML =
     '<div class=shade></div><section class=map><div class=row><small>Sea ' +
@@ -799,8 +902,10 @@ function chart(j = S.dest >= 0 ? S.dest : next()) {
     Math.round(dist(o)) +
     ' m</small></div><p id=quest>' +
     (o.done && o.kind !== 'port' ? 'Already explored' : desc) +
-    '<br><span class=muted>Tap a landmark or follow the story.</span></p><div class=row>' +
-    btn('Story', () => chart(next())) +
+    '<br><span class=muted>Next · ' +
+    objective() +
+    '</span></p><div class=row>' +
+    (j === next() ? '' : btn('Next', () => chart(next()))) +
     (dist(o) < 34
       ? btn(
           'Visit',
@@ -812,14 +917,14 @@ function chart(j = S.dest >= 0 ? S.dest : next()) {
           },
           'go',
         )
-      : btn('Pilot', () => courseTo(j, true)) + btn('Set course', () => courseTo(j, false), 'go')) +
+      : btn('Steer myself', () => courseTo(j, false)) + btn('Auto-sail', () => courseTo(j, true), 'go')) +
     '</div></section>';
 }
 function advice() {
   panel(
     'Helm guide',
     'Read the wind',
-    'The arrow by your speed shows where the wind blows. Sail across it for speed. If the wind points at you, turn 50° to one side, then cross back as the destination moves off your bow.<br><br>Drag low to turn. Manual trim lets you drag up to haul in or down to ease the sheet. Match the suggested percentage.<br><br>Swipe across the horizon to look to either side. Heading and trim stay locked. Tap a marked pearl to draw it aboard from the side. Use Helm to face forward.<br><br>On the chart, Set course marks a target. Pilot steers and tacks for you.',
+    'Drag low to steer. You can sail directly into the wind, but sailing across it is faster. Tap Gust or Soar for a burst of speed.<br><br>Swipe high to look over the side while you hold course. Tap a marked pearl to collect it. Tap Helm to face forward.<br><br>On the chart, Steer myself marks your target. Auto-sail takes you there. Drag to take over. With manual trim on, drag up or down to match the suggested percentage.',
     [['Back', log]],
   );
 }
@@ -831,7 +936,9 @@ function log() {
   panel(
     'Trials ' + S.trials.filter(Boolean).length + '/3 · Level ' + S.level + '  ·  ' + S.gold + ' pearls',
     'Captain’s log',
-    'Finish each harbor trial to wake its singer. Bring all three songs to the crown. Gold lights buy upgrades at port.<br><br>' +
+    '<b>Next · ' +
+      objective() +
+      '</b><br><br>Complete a trial at each port to unlock a dragon fight. Free all three dragons to reach Lina. Dock to repair your ship and spend pearls.<br><br>' +
       crew +
       stuff +
       S.songs.map((i) => '<div class=ledger>' + memories[i] + '</div>').join(''),
@@ -901,7 +1008,7 @@ function reveal() {
   S.sceneTime = 0;
   [82, 123, 165, 247, 330, 415, 494, 660, 830, 988, 1320].forEach((n, i) => note(n, 4, 0.097, i * 0.39));
   ui.innerHTML =
-    '<div class=shade></div><div class="center reveal"><small>The fourth voice</small><h2>The city breathes</h2>' +
+    '<div class=shade></div><div class="center reveal"><small>The Undertide falls</small><h2>The city breathes</h2>' +
     btn('Meet your sister', () => end('choice'), 'go') +
     '</div>';
 }
@@ -916,7 +1023,7 @@ function end(choice) {
     return panel(
       'The last tide',
       'A familiar face',
-      'The sea opens like a door. Your sister is there with her son, and behind them a city full of lights.<br><br>“Some of us want the sun,” she says. “Some of us have gills now.”' +
+      'The sea opens like a door. Lina is there with her son, and behind them a city full of lights.<br><br>“Some of us want the sun,” she says. “Some of us have gills now.”' +
         (S.crew.length === 3
           ? '<br><br>Your crew unfolds a map, a glass bell and a coil of rope. There is a third way.'
           : ''),
@@ -965,7 +1072,7 @@ cv.onpointerdown = (e) => {
     x: e.clientX,
     y: e.clientY,
     turn: 0,
-    high: e.clientY < innerHeight * 0.43 || !!side,
+    high: !b && (e.clientY < innerHeight * 0.43 || !!side),
     id: e.pointerId,
     sheet: S.sheet,
   };
@@ -980,6 +1087,17 @@ cv.onpointermove = (e) => {
     dy = e.clientY - held.y;
   if (held.high) {
     if (abs(dx) > 53 && abs(dx) > abs(dy)) switchTo(side ? 0 : Math.sign(dx));
+    return;
+  }
+  if (b) {
+    const r = hypot(dx, dy);
+    if (r > 6) {
+      b.goal = atan2(-dx, -dy);
+      b.throttle = cap(r / 45);
+      held.moved = true;
+    }
+    $('stick').firstChild.style.transform =
+      'translate(' + (dx * 28) / max(44, r) + 'px,' + (dy * 28) / max(44, r) + 'px)';
     return;
   }
   if (abs(dx) + abs(dy) < 5) return;
@@ -1001,19 +1119,13 @@ function resonate(x, y) {
     }
     return;
   }
-  if (!b || side !== b.side || b.charge < 1 || !ctx.target?.visible || abs(b.flank) < 0.78) return;
-  let d = hypot(x - ctx.target.x, y - ctx.target.y);
-  if (d > max(51, innerWidth * 0.118)) {
-    notify('Aim for the gold ring', 800);
-    return;
-  }
-  if (sing(S, b)) {
-    if (d < 24) b.bolts.at(-1).amount += 4;
-    [165, 330, 440, 554, 660, 880].forEach((f, i) => note(f, 1, 0.095, i * 0.048));
-  }
 }
 cv.onpointerup = (e) => {
   if (!held || e.pointerId !== held.id) return;
+  if (b && !held.moved && ctx.target && hypot(e.clientX - ctx.target.x, e.clientY - ctx.target.y) < 65) {
+    fireStart();
+    b.fire = false;
+  }
   if (held.high && hypot(e.clientX - held.x, e.clientY - held.y) < 20) resonate(e.clientX, e.clientY);
   held = null;
   if ($('stick')) $('stick').style.display = 'none';
@@ -1025,17 +1137,30 @@ cv.onlostpointercapture = () => {
 onkeydown = (e) => {
   if (!['sail', 'fight'].includes(mode) || e.repeat) return;
   keys[e.code] = true;
+  if (b && e.code === 'KeyF') fireStart();
   if (e.code === 'Space') {
     e.preventDefault();
     b ? jump() : gust();
   }
-  if (e.code === 'KeyQ') switchTo(-1);
-  if (e.code === 'KeyE') switchTo(1);
-  if (e.code === 'KeyW') switchTo(0);
+  if (!b && e.code === 'KeyQ') switchTo(-1);
+  if (!b && e.code === 'KeyE') switchTo(1);
+  if (!b && e.code === 'KeyW') switchTo(0);
   if (e.code === 'Escape') pause();
 };
-onkeyup = (e) => (keys[e.code] = false);
+onkeyup = (e) => {
+  keys[e.code] = false;
+  if (b && e.code === 'KeyF') b.fire = false;
+};
 function event(msg) {
+  if (msg === 'shoot') {
+    note(875, 0.19, 0.078, 0, 246);
+    return;
+  }
+  if (msg === 'roar') {
+    note(131, 0.95, 0.21, 0, 36);
+    note(82, 0.75, 0.12, 0, 43);
+    return;
+  }
   if (msg === 'damage') {
     note(160, 0.49, 0.22, 0, 31);
     return;
@@ -1067,20 +1192,33 @@ function step(dt) {
           : tilt && performance.now() - lastTilt < 640
             ? lean
             : 0;
-  slow = max(0, slow - dt);
   boost = max(0, boost - dt);
   if (b) {
-    let charged = b.charge >= 1;
-    if (b.returnIn > 0) {
-      b.returnIn = max(0, b.returnIn - dt);
-      if (!b.returnIn) switchTo(0);
+    if (b.victory) {
+      b.victory += dt;
+      if (b.victory >= 0.98) finish('win');
+      return;
     }
-    let result = duelStep(S, b, dt * (side && slow > 0 && !b.returnIn ? 0.32 : 1), side ? 0 : steer, event);
-    if (result) return finish(result);
-    if (!charged && b.charge >= 1) {
-      note(880);
-      note(1320, 0.7, 0.068, 0.2);
+    const dx = Number(!!keys.ArrowRight) - Number(!!keys.ArrowLeft),
+      dy = Number(!!keys.ArrowDown) - Number(!!keys.ArrowUp);
+    if (dx || dy) {
+      b.goal = atan2(-dx, -dy);
+      b.throttle = 1;
+    } else if (!held) {
+      b.throttle = 0.12;
+      if (tilt && performance.now() - lastTilt < 640) b.goal = wrap(b.goal - lean * dt * 2.7);
     }
+    const result = duelStep(S, b, dt, event);
+    if (result === 'win') {
+      b.victory = 0.001;
+      b.shots = [];
+      b.embers = [];
+      b.zones = [];
+      b.sparks = [];
+      b.fire = false;
+      b.phase = 'recover';
+      [220, 330, 440, 660, 880].forEach((n, i) => note(n, 1.2, 0.09, i * 0.105));
+    } else if (result) finish(result);
     return;
   }
   S.clock += dt;
@@ -1157,11 +1295,12 @@ function frame(ms) {
   music(dt);
   Object.assign(ctx, { side, dt, run, fight: b, goal: mode === 'sail' ? target() : null });
   draw(S, time, mode, ctx);
+  if (b && $('wash')) $('wash').style.opacity = b.flash * 1.65;
   if ($('aim')) {
     let ret = $('aim'),
-      q = b ? ctx.target : ctx.salvage;
-    ret.className = b ? '' : 'catch';
-    ret.hidden = b ? !(side === b.side && b.charge >= 1 && q?.visible && abs(b.flank) > 0.78) : !q;
+      q = ctx.salvage;
+    ret.className = 'catch';
+    ret.hidden = !q;
     if (!ret.hidden) {
       ret.style.left = q.x + 'px';
       ret.style.top = q.y + 'px';

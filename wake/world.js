@@ -1,32 +1,32 @@
 export const names = ['Mara', 'Tavi', 'Old Finn'];
 export const talents = [
-  'Draw in lights from farther away in a duel.',
-  'Resonant songs deal 2 more power.',
-  'Leap again half a second sooner.',
+  'Mara extends your firing range by 8 m.',
+  'Tavi makes every bolt hit harder.',
+  'Finn shortens your Dash cooldown by 0.8 seconds.',
 ];
 export const titles = ['The Cartographer', 'The Glassblower', 'The Last Diver'];
 export const beasts = ['Yarrow', 'Red Wake', 'Lullaby', 'The Undertide'];
 export const spoils = ['Sea-glass keel', 'Copper heart', 'Moon compass'];
 export const powers = [
-  'Charge your song 20% faster',
-  '14% more speed under sail',
-  'Start each duel fully charged',
+  'Fire longer before overheating',
+  'Sail 14% faster',
+  'Extend your firing range by 6 m',
 ];
 export const prelude = [
-  '“Your sister came through here in a boat with no shadow. She paid me to leave the lighthouse burning. That was eleven winters ago.”',
-  '“I used to make windows. Then the sea rose to the second floor. Now I make bottles for people with something left to say.”',
-  '“The city is still down there. At noon, the bakers hang out their signs. Everybody waves. I never wave back.”',
+  '“Lina? I taught her to read a chart. She marked a way into the drowned city before she left. I can show you where to start.”',
+  '“Red Wake melted half my workshop last night. I saved enough glass to focus the light from your ship.”',
+  '“I used to dive for pearls above the city. I saw your sister down there last summer. She was teaching a little boy to swim.”',
 ];
 export const meet = [
-  'A jade face surfaces in the spray. A brass bell hangs from its horns. When it rings you hear your sister counting, just as she did before diving from the pier.',
-  'Steam rises off a long red spine. Hundreds of glass bottles chime between its scales. You can just make out your name on one of them.',
-  'All around you the sea goes flat. A violet eye opens beneath the boat. A voice you remember from childhood whispers, “Don’t wake them.”',
-  'The current stops. From the flooded city below, thousands of voices sing one note. The oldest of the four rises to silence you.',
+  'A gold band cuts into Yarrow’s neck. Every time the dragon tries to sing, the band tightens. Break the spell with light.',
+  'Red Wake spits fire across the water. Watch where the flames land. They explode a second time.',
+  'Lullaby slips beneath your keel. When the water turns red, get outside the circle before the dragon bursts through.',
+  'The three songs open a passage to the city. The Undertide rises to block your boat. Defeat it to reach Lina.',
 ];
 export const memories = [
-  '“I didn’t drown,” says your sister through the bell. “I took a job. Somebody has to keep the city breathing.”',
-  'The letter is written on a paper boat. “When you find me, ask the people what they want. The sea has been their sky for a long time.”',
-  'In the mirrored eye you see your sister, grey-haired, standing on a roof under the sea. She waves at you. A little boy beside her waves too.',
+  'The gold band snaps. In Yarrow’s song you hear Lina. “I survived the sinking. Hundreds of us did. The Undertide sealed us in.”',
+  'Red Wake sings in Lina’s voice. “We built a life here. Some want to come home. Others are afraid of losing the only home they know.”',
+  'Lullaby shows you a boy with your sister’s eyes. “My son,” Lina says. “He’s never seen the sky.”',
 ];
 export function generate(seed, rand) {
   const sites = [],
@@ -124,12 +124,12 @@ export function expand(s) {
   return s;
 }
 export const stories = [
-  'A skiff lies in pieces beneath the lighthouse. Mara pushes a sealed logbook into your hands. “The courier never came back. Follow the signal fires. If the last one is burning, my brother made it.”',
-  'The keeper drops his telescope. “It’s the glass tide. Three of ours are still on the rocks.” A brass launch bell starts ringing on its own.',
-  'A black sail appears outside the harbor. Finn stops breathing for a moment. “That’s my old boat. I watched it sink. Beat it home and the sea has to give back what it took.”',
+  '“My brother took our chart of Yarrow’s reef to light the harbor lamps. Follow the arches to the last lamp and bring him home.”',
+  '“Three keepers are stranded in the storm. Bring them back. They know how to break Red Wake’s spell.”',
+  '“That ghost ship stole my chart of Lullaby’s den. Beat it around the harbor and it has to give the chart back.”',
 ];
 export const epilogues = [
-  'The last lamp is warm. A boy in a coat three sizes too big is feeding it pages of a shipping ledger. “I was starting to run out of names.” He hands you a bronze tuning fork.',
-  'The third keeper climbs out with something under her coat. A lamp, its flame burning underwater. “Take this. She said it would know your voice.”',
-  'A man steps down from the empty mast, tips his hat to Finn and vanishes. On the deck lies a silver whistle. It is still full of air.',
+  'Mara’s brother is at the last lamp, feeding it pages of his logbook. He hands you the chart. “Yarrow is trapped by a gold collar. Shoot it with light to free the dragon and claim its song.”',
+  'The keepers climb ashore. One leaves a blue lens on your deck. “This will cut through Red Wake’s collar. Free the dragon to hear its song.”',
+  'The ghost ship folds into a single sheet of paper. It’s Finn’s chart. A gold circle marks where Lullaby sleeps. Break the collar to win the dragon’s song.',
 ];

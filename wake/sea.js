@@ -1,7 +1,7 @@
-import { wave, cap, smooth, distance } from './tide.js';
+import { wave, cap, smooth, distance, migration } from './tide.js';
 import { atmosphere, U } from './weather.js';
 import * as T from './three.mjs';
-const { PI, sin, cos, abs, max, min } = Math,
+const { PI, sin, cos, abs, max, min, hypot } = Math,
   TAU = PI * 2;
 export function random(seed) {
   return () => {
@@ -596,7 +596,7 @@ const chip = new T.IcosahedronGeometry(1),
 const spray = instances(chip, pearl, 270),
   spark = instances(chip, gold, 220),
   cold = instances(chip, aqua, 180),
-  hot = instances(chip, fire, 220),
+  hot = instances(chip, fire, 450),
   redRing = instances(circle, fire, 60),
   lightRing = instances(circle, gold, 30),
   blueRing = instances(circle, aqua, 18),
@@ -753,46 +753,147 @@ function beacon(o, t, kind) {
     }
   }
 }
-function encounter(b, t, z) {
-  for (let e of b.events) {
-    const Z = z - e.left * 14,
-      progress = 1 - e.left / e.span;
-    if (e.passed && e.kind === 'light') continue;
-    if (e.kind === 'light') {
-      let y = 1.52 + 0.21 * sin(t * 4);
-      halos.put(e.x, y, Z, 2.38);
-      lightRing.put(e.x, y, Z, 1.12, 1.12, 1.12, 0, t * 0.22);
-      spark.put(e.x, y, Z, 0.51, 1, 0.51, 0, t * 3);
-      for (let k = 0; k < 10; k++)
-        spark.put(e.x + sin(t * 6 + k) * 0.48, y + cos(t * 6 + k) * 0.48, Z + k * 0.32, 0.09);
-    } else {
-      let xl = e.kind === 'flare' ? e.x - e.width : -10,
-        xr = e.kind === 'flare' ? e.x + e.width : 10;
-      for (let x = xl; x <= xr; x += 0.38) {
-        if (e.kind === 'gate' && abs(x - e.x) < e.width) continue;
-        let h = 1.37 + 0.48 * sin(x * 2 + t * 7),
-          w = wave(x, Z, t, U.storm.value);
-        hot.put(x, w + 0.44, Z, 0.54, h, 0.69);
-        spray.put(x, w + 0.42 + h, Z, 0.36, 0.24, 0.41);
-        hot.put(x, w + h + 0.76 + sin(x * 19 + t * 4) * 0.31, Z - 0.23, 0.1, 0.24, 0.1);
-      }
-      if (e.kind === 'gate') for (let j of [-1, 1]) cold.put(e.x + j * e.width, 2, Z, 0.1, 2, 0.1);
-      if (e.kind === 'flare') {
-        redRing.put(e.x, 0.9, Z, 2.42, 2.42, 2.42, PI / 2);
-        hot.put(e.x, 1.4, Z, 1.52, 1.52, 1.52);
-        spark.put(e.x, 1.62, Z + 0.77, 1.14, 1.04, 1.15);
-        lightRing.put(e.x, 1.62, Z, 1.73, 1.73, 1.73, 0, 0, t * 4);
-        for (let j = 0; j < 18; j++)
-          spark.put(e.x + sin(j * 3 + t) * 1.5, 1.9 + sin(j + t * 6) * 1.14, Z - j * 0.21, 0.132);
-        for (let j = 0; j < 9; j++)
-          hot.put(e.x + sin(t + j), 1.65 + cos(t + j), Z - j * 0.54, 0.64 - j * 0.06);
+function encounter(w, b, s, t, ctx) {
+  const dive = b.phase === 'dive',
+    warning = b.phase === 'aim' || b.phase === 'inhale';
+  w.root.position.set(0, 0, 0);
+  w.root.rotation.set(0, 0, 0);
+  w.root.scale.setScalar(1);
+  for (let i = 0; i < w.links.length; i++) {
+    const l = w.links[i],
+      p = b.chain[i],
+      q = b.chain[max(0, i - 1)],
+      a = i ? Math.atan2(q.x - p.x, q.z - p.z) : b.yaw;
+    let k = cap(i / 7),
+      r = sin(t * 3 - i * 0.39) * k * 1.24;
+    l.position.set(
+      p.x + r * cos(a),
+      b.y * (1 - k) + k * (2.4 * sin(t * 2.5 - i * 0.46) - 0.1) + (dive ? min(0, b.y) * k : 0),
+      p.z - r * sin(a),
+    );
+    l.rotation.set(i ? 0 : 0.17 + 0.13 * cos(t * 3) + b.hit * 2, a, 0, 'YXZ');
+    l.scale.setScalar((1.26 + b.id * 0.05) * (1 - 0.79 * (i / 30) ** 3));
+    if (i && abs(l.position.y) < 1.1)
+      spray.put(p.x + 1.65 * cos(a), 1, p.z - 1.65 * sin(a), 0.61, 0.18, 0.62);
+  }
+  const neck = w.links[2].position;
+  if (!b.victory) {
+    if (b.id !== 3) {
+      for (let k of [-0.27, 0, 0.27])
+        lightRing.put(neck.x + sin(b.yaw) * k, neck.y, neck.z + cos(b.yaw) * k, 3.14, 3.14, 3.14, 0, b.yaw);
+    }
+    if (b.phase === 'recover') {
+      let r = 5 + 0.65 * sin(t * 8);
+      lightRing.put(b.x, 1.35, b.z, r, r, r, PI / 2);
+      halos.put(b.x, b.y, b.z, 9);
+    }
+  } else {
+    const age = b.victory;
+    for (let i = 0; i < 88; i++) {
+      const a = i * 2.4,
+        r = age * (6 + (i % 17));
+      spark.put(
+        neck.x + cos(a) * r,
+        neck.y + age * (12 + (i % 9)) - age * age * 14,
+        neck.z + sin(a) * r,
+        0.43,
+        0.63,
+        0.34,
+        age * 5,
+        a,
+      );
+    }
+    for (let i = 0; i < 3; i++) {
+      const r = 4 + age * (12 + i * 7);
+      blueRing.put(b.x, 1.2, b.z, r, r, r, PI / 2);
+    }
+    halos.put(neck.x, neck.y, neck.z, 28 * (1 - age));
+  }
+  ctx.target = project(w.links[0].position);
+  if (warning) {
+    const length = b.phase === 'aim' ? 48 : 64;
+    for (let k = 0; k < b.fan; k++) {
+      const a = Math.atan2(b.ax, b.az) + (k - (b.fan - 1) / 2) * 0.255;
+      const width = b.phase === 'aim' ? 6.1 : 3.8;
+      for (let j = 1; j <= length; j += b.fan > 1 ? 2 : 1) {
+        const x = b.x + sin(a) * j,
+          z = b.z + cos(a) * j;
+        for (let sign of [-1, 1])
+          hot.put(
+            x + sign * cos(a) * width,
+            1.26,
+            z - sign * sin(a) * width,
+            0.19,
+            0.12,
+            b.fan > 1 ? 0.68 : 0.75,
+            0,
+            a,
+          );
+        if ((j + Math.floor(t * 12)) % 6 < 2) spark.put(x, 1.25, z, 0.36, 0.22, 0.75, 0, a);
       }
     }
+    halos.put(b.x + b.ax * 4, b.y, b.z + b.az * 4, 7);
+  }
+  for (let v of b.shots) {
+    let h = 2 + sin(PI * cap(v.age / v.span)) * 2 + max(0, b.y - 2) * cap(v.age / v.span);
+    for (let i = 0; i < 8; i++)
+      cold.put(v.x - v.vx * 0.01 * i, h - i * 0.13, v.z - v.vz * 0.01 * i, 0.73 - i * 0.08);
+    spray.put(v.x, h + 0.12, v.z, 0.56);
+  }
+  for (let e of b.embers) {
+    for (let j = 0; j < 7; j++)
+      hot.put(e.x - e.vx * 0.027 * j, 1.84, e.z - e.vz * 0.027 * j, 1.74 - j * 0.21);
+    spark.put(e.x, 2.65, e.z, 1.36);
+    halos.put(e.x, 2.6, e.z, 4);
+  }
+  for (let q of b.zones) {
+    redRing.put(q.x, 1.1, q.z, q.r, q.r, q.r, PI / 2);
+    let r = (q.r * q.time) / q.max;
+    redRing.put(q.x, 1.25, q.z, r, r, r, PI / 2);
+  }
+  for (let p of b.sparks) {
+    for (let i = 0; i < 23; i++) {
+      let r = p.age * (8 + (i % 11));
+      (p.red ? hot : cold).put(
+        p.x + cos(i * 6.9) * r,
+        1 + sin(p.age * 6) * (0.5 + (i % 7)),
+        p.z + sin(i * 6.9) * r,
+        0.6 - p.age,
+      );
+    }
+    halos.put(p.x, 4, p.z, 5 - p.age * 8);
+  }
+  const ring = b.immune > 0 ? lightRing : blueRing;
+  ring.put(s.x, 1.05, s.z, 4.32, 4.32, 4.32, PI / 2);
+  for (let i = 0; i < 3; i++)
+    cold.put(s.x - sin(s.a) * (5 + i), 1.5, s.z - cos(s.a) * (5 + i), 0.76 - 0.24 * i, 0.3, 0.6, 0, s.a);
+  if (hypot(s.x, s.z) > 119) {
+    for (let i = 0; i < 160; i++)
+      spark.put(
+        162 * sin((i * TAU) / 160),
+        1,
+        162 * cos((i * TAU) / 160),
+        0.48,
+        0.65,
+        1.63,
+        0,
+        (i * TAU) / 160 + PI / 2,
+      );
   }
 }
-const headPos = vec(),
-  from = vec();
-// The city under the eye. Three districts step up towards the observatory.
+function arenaCamera(s, b, dt) {
+  // North stays fixed. Pull out only as far as needed to frame both actors.
+  let dx = b.x - s.x,
+    dz = b.z - s.z;
+  const desired = max(56, (abs(dx) + 18) / (camera.aspect * 0.81), (abs(dz) + 22) * 1.46);
+  b.range = smooth(b.range ?? desired, min(205, desired), desired > (b.range || 0) ? 9 : 3.5, dt);
+  const x = s.x + cap(dx * 0.5, -b.range * camera.aspect * 0.355, b.range * camera.aspect * 0.355);
+  const z = s.z + cap(dz * 0.5, -b.range * 0.27, b.range * 0.27);
+  camera.position.set(x, 3 + b.range * 0.828, z + b.range * 0.56);
+  camera.lookAt(x, 3, z);
+  camera.updateMatrixWorld();
+}
+
 let city = null;
 function makeCity() {
   const root = group(scene),
@@ -932,9 +1033,9 @@ export function draw(S, t, mode, ctx = {}) {
   if (city) city.root.visible = false;
   ship.visible = true;
   let title = !S.edition,
-    a = title ? 0 : b ? 0 : S.a,
+    a = title ? 0 : S.a,
     flight = b || title ? 0 : S.flight || 0;
-  let speed = title ? 0.65 : b ? 1 : cap(S.speed / 9);
+  let speed = title ? 0.65 : cap(S.speed / 16);
   let night = title ? 0 : cap((0.32 - cos(S.clock * 0.019)) / 1.18),
     sunset = title ? 0.36 : max(0, 1 - abs(cos(S.clock * 0.019) - 0.22) * 2.06);
   let storm =
@@ -965,21 +1066,16 @@ export function draw(S, t, mode, ctx = {}) {
   sun.position.y = 25;
   scene.fog.color.setRGB(0.88, 0.78, 0.66).lerp(color(0x33518d), night).lerp(color(0x516283), storm);
   scene.fog.density = 0.0046 + storm * 0.0041;
-  let x = title ? S.x : b ? b.x : S.x,
-    z = title ? S.z : b ? -b.elapsed * 14 : S.z;
+  let x = S.x,
+    z = S.z;
   let W = (u, d) => wave(x + u * cos(a) - d * sin(a), z - u * sin(a) - d * cos(a), t, storm);
-  let jump = b ? sin(PI * b.air) * 4.3 : 0;
-  let y = flight * 17 + jump + 0.11 + W(0, 0) * (1 - flight) * 0.85;
-  ship.scale.setScalar(title ? 1 : b ? 0.66 : 0.74);
+
+  let y = flight * 17 + 0.11 + W(0, 0) * (1 - flight) * 0.85;
+  ship.scale.setScalar(title ? 1 : b ? 1.23 : 0.74);
   ship.position.set(x, y, z);
-  let roll = title ? -0.107 : b ? -0.31 * b.bank : S.heel;
+  let roll = title ? -0.107 : S.heel;
   let pitch = (W(0, 1.5) - W(0, -1.5)) * 0.26;
-  ship.rotation.set(
-    -pitch * (1 - flight) + (b ? 0.23 * sin(b.air * TAU) : 0),
-    a + PI - (b ? b.bank * 0.31 : 0),
-    roll + (W(-1, 0) - W(1, 0)) * 0.23 * (1 - flight),
-    'YXZ',
-  );
+  ship.rotation.set(-pitch * (1 - flight), a + PI, roll + (W(-1, 0) - W(1, 0)) * 0.23 * (1 - flight), 'YXZ');
   yard.rotation.y = title ? -0.34 : b ? -0.47 : S.boom;
   for (let f of sails)
     f(t, cap(0.19 + (title || b ? 0.78 : S.drive)), title ? 1 : -Math.sign(yard.rotation.y) || 1);
@@ -990,28 +1086,23 @@ export function draw(S, t, mode, ctx = {}) {
   }
   U.boat.value.copy(ship.position);
   U.forward.value.set(-sin(a), 0, -cos(a));
-  let station = side * -PI * 0.5;
-  camSwing = smooth(camSwing, station, 8, dt);
-  let pan = cap(abs(camSwing) / 1.57);
-  let view = (title ? 0.48 + 0.032 * sin(t * 0.23) : b ? 0 : S.cam) + camSwing;
-  let back = title ? 18.9 : b ? 20 : 14.9 + flight * 5 + speed * 1.6;
-  back = back * (1 - pan) + 8.75 * pan;
-  let height = title ? 5.82 : b ? 10.75 : 7.4 + flight * 20;
-  let cx = b ? x * (0.66 + 0.34 * pan) : x;
-  camera.position.set(
-    cx + sin(view) * back,
-    (1 - pan) * height + pan * (6.2 + flight * 17) + 0.17 * W(0, -2),
-    z + cos(view) * back,
-  );
-  let aimZ = z - cos(view) * 13;
-  if (b) aimZ += pan * 0.49 * b.bossX * sin(b.flank * 1.57);
-  camera.lookAt(
-    cx - sin(view) * 13,
-    title ? 5.41 : b ? 2.42 + pan * 2.37 : 2.55 + flight * 14 + pan * 1.6,
-    aimZ,
-  );
-  camera.rotateZ(-roll * 0.16 + 0.015 * sin(t * 0.93));
-  camera.updateMatrixWorld();
+  if (b) arenaCamera(S, b, dt);
+  let view = title ? 0.48 + 0.032 * sin(t * 0.23) : S.cam;
+  if (!b) {
+    let station = side * -PI * 0.5;
+    camSwing = smooth(camSwing, station, 8, dt);
+    let pan = cap(abs(camSwing) / 1.57);
+    view += camSwing;
+    const back = (title ? 18.9 : 14.9 + flight * 5 + speed * 1.6) * (1 - pan) + 8.75 * pan;
+    camera.position.set(
+      x + sin(view) * back,
+      (1 - pan) * (title ? 5.82 : 7.4 + flight * 20) + pan * (6.2 + flight * 17) + 0.17 * W(0, -2),
+      z + cos(view) * back,
+    );
+    camera.lookAt(x - sin(view) * 13, title ? 5.41 : 2.55 + flight * 14 + pan * 1.6, z - cos(view) * 13);
+    camera.rotateZ(-roll * 0.16 + 0.015 * sin(t * 0.93));
+    camera.updateMatrixWorld();
+  }
   U.shore.value.set(2000, 0, 2000);
   let closest = 999;
   for (let [j, l] of lands.entries()) {
@@ -1028,44 +1119,7 @@ export function draw(S, t, mode, ctx = {}) {
     if (b) {
       w.root.visible = b.id === o.id;
       if (!w.root.visible) continue;
-      let theta = b.flank * 1.57;
-      w.root.position.set(
-        x + sin(theta) * 23 + b.bossX * cos(theta),
-        -1.25 - 5 * sin(abs(theta) * 2),
-        z - 34 * cos(theta) + b.bossX * sin(theta),
-      );
-      w.root.rotation.y = -theta;
-      w.root.scale.setScalar(1.09 + 0.08 * b.id);
-      animateDragon(w, t + o.id, true, b.hit);
-
-      w.links[0].updateWorldMatrix(true, false);
-      headPos.set(0, 1, 2.26).applyMatrix4(w.links[0].matrixWorld);
-      if (b.charge >= 1) {
-        halos.put(headPos.x, headPos.y, headPos.z, 4.82);
-        lightRing.put(headPos.x, headPos.y, headPos.z, 2.1, 2.1, 2.1, 0, -theta);
-        for (let j = 0; j < 22; j++) {
-          const k = t * 3 + (j * TAU) / 22;
-          spark.put(
-            headPos.x + cos(theta) * cos(k) * 2.3,
-            headPos.y + sin(k) * 2.3,
-            headPos.z + sin(theta) * cos(k) * 2.3,
-            0.16,
-          );
-        }
-      }
-      ctx.target = project(headPos);
-      for (let bolt of b.bolts) {
-        for (let i = 0; i < 27; i++) {
-          const p = cap(bolt.age / 0.62 - i * 0.009);
-          from.set(x, 2, z).lerp(headPos, p);
-          cold.put(from.x, from.y + sin(PI * p) * 3, from.z, 0.89 - i * 0.03);
-        }
-      }
-      if (b.hit > 0)
-        for (let j = 0; j < 59; j++) {
-          let l = (0.5 - b.hit) * (8 + (j % 13));
-          spark.put(headPos.x + l * sin(j * 7), headPos.y + l * cos(j * 3), headPos.z + l * cos(j), 0.24);
-        }
+      encounter(w, b, S, t, ctx);
       continue;
     }
     if (o.done && flight > 0.02 && o.id < 3) {
@@ -1089,7 +1143,7 @@ export function draw(S, t, mode, ctx = {}) {
     w.root.scale.setScalar(o.id === 3 ? 2.31 : 1.4);
     animateDragon(w, t + o.id, false, 0);
   }
-  if (b) encounter(b, t, z);
+
   ghost.visible = run?.id === 2;
   if (ghost.visible) {
     const n = run.route.length,
@@ -1125,7 +1179,7 @@ export function draw(S, t, mode, ctx = {}) {
     for (let p of S.pearls || [])
       if (!p.taken && distance(p, S) < 123) {
         if (side && !run && distance(p, S) < 102) {
-          let q = project(from.set(p.x, 1.7, p.z));
+          let q = project(vec(p.x, 1.7, p.z));
           if (
             q.visible &&
             q.x > 22 &&
@@ -1144,21 +1198,19 @@ export function draw(S, t, mode, ctx = {}) {
   for (let i = 0; i < flock.length; i++) {
     let bird = flock[i],
       q = t * 0.17 + i * 0.13;
-    bird.position.set(x + 28 * sin(q), 10 + (i % 5) + 1.1 * sin(i + t * 0.72), z + 31 * cos(q));
+    bird.visible = !b;
+    let home = S.sites[3 * (i % 3)] || S.sites[0];
+    bird.position.set(home.x + 43 * sin(q), 13 + (i % 5) + 1.1 * sin(i + t * 0.72), home.z + 51 * cos(q));
     bird.rotation.y = q + PI / 2 + 0.47;
     bird.children[0].rotation.z = sin(5 * t + i) * 0.49;
     bird.children[1].rotation.z = -bird.children[0].rotation.z;
   }
-  whale.visible = !b && !title && !run && flight < 0.2;
+  whale.visible = !title && !b && !run;
   if (whale.visible) {
-    let phase = (S.clock + 1) % 44;
-    whale.position.set(
-      x + (phase - 7) * 5 * cos(a) - 32 * sin(a),
-      -5 + 12 * sin((phase * PI) / 14),
-      z - (phase - 7) * 5 * sin(a) - 32 * cos(a),
-    );
-    whale.rotation.set(-0.72 * cos((phase * PI) / 14), a + PI / 2, 0.3, 'YXZ');
-    whale.visible = phase < 14;
+    const p = migration(S.sites[0], S.clock);
+    whale.position.set(p.x, p.y, p.z);
+    whale.rotation.set(p.pitch, p.yaw, 0.18, 'YXZ');
+    whale.visible = p.y > -6 && distance(S, p) < 210;
   }
   if (storm > 0.49)
     for (let j = 0; j < 172; j++) {
