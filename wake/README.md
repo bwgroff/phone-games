@@ -4,13 +4,21 @@ Open /games/8.html over HTTP in a WebGL 2 browser. The game is self-contained. I
 
 ## Taking the helm
 
-Drag horizontally on the lower screen to steer. Wind, momentum and the angle of the sail affect your speed. You can drive through a headwind. Sail across the wind to go faster. A clean tack gives you a boost. Manual trim is optional. On the chart, Steer myself marks a target. Auto-sail steers to it until you drag to take over.
+Choose Set up motion and allow motion access. Hold the phone at your preferred angle and face forward. Test the live readout, then face forward again and tap Center & play. Pause to recalibrate. In combat, Center resets the forward direction immediately.
 
-Swipe across the upper screen or tap a side station to lock your heading and trim. Tap a marked pearl to salvage it. Tap Helm or swipe again to face forward. Enable tilt in the captain’s log. On desktop use the arrow keys, Q/W/E to switch stations and Space for a gust.
+| View | Steer left | Steer right | Faster | Slower |
+| --- | --- | --- | --- | --- |
+| Helm | Twist left | Twist right | Tip forward | Tip back |
+| Port | Tip forward | Tip back | Twist right | Twist left |
+| Starboard | Tip back | Tip forward | Twist left | Twist right |
 
-## Fighting dragons
+Turn your whole phone toward either side to look over the rail. The rudder and throttle follow the ship’s axes. Return to the center to face the bow. On the chart, Steer myself marks a target. Auto-sail steers to it until you take over. When motion is off, drag low to steer and swipe high to lock the heading and look over a rail.
 
-Complete each port’s trial to unlock its dragon. In battle the camera looks down and stays aligned with north. Drag toward your desired heading. Hold Fire to shoot light at the dragon in range. Release to cool down. Steer away from red paths and circles. Dash grants brief protection. Strike while the dragon recovers for bonus damage. Sail across the gold boundary to escape. Keyboard controls are arrows, F and Space. Dragon practice runs separately from your save.
+## Dragon races
+
+Try Dragon practice without changing your voyage. When a dragon draws alongside, turn toward it. Use smaller turns to pan the sight and slight tilts to adjust its height. Hold Fire to send pulses through the sight. Release to cool the light cannon. Larger movements change course and speed. When the dragon roars it commits to a collision point. Change speed or course to evade, then look to the opposite side.
+
+Without sensors, switch stations with the buttons or Q/W/E. Drag at the helm to steer and adjust speed, or drag at a side station to aim. The arrow keys steer and change speed. F or Space fires in battle.
 
 ## Source and verification
 

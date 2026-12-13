@@ -112,6 +112,7 @@ export function helm(s, dt, input) {
   s.drive = smooth(s.drive, s.anchored ? 0 : s.eff, 8, dt);
   let speed =
     (11 + w.knots * 0.325) * s.drive * (1 - 0.17 * abs(s.rudder)) * (s.relics.includes(1) ? 1.14 : 1);
+  speed *= 1 + (input.throttle || 0) * 0.58;
   if (s.anchored) speed = 0;
   if (s.boost > 0 && !s.anchored) speed = max(speed, flying ? 31 : 24);
   s.speed = smooth(s.speed, speed, s.anchored ? 4.2 : speed > s.speed ? 2.6 : 1.8, dt);
@@ -215,52 +216,87 @@ export function migration(port, clock) {
   };
 }
 
-// Local battle coordinates, north at the top. Creature, ship and shots
-// advance in metres independently of the framing and zoom.
+// Convert deviceorientation (intrinsic ZXY) to right, forward and up
+// in the phone's calibrated frame. Project the neutral forward vector
+// onto the horizon so that twisting the screen doesn't turn the camera.
+const rad = PI / 180;
+export function basis({ alpha, beta, gamma }, angle = 0) {
+  const a = alpha * rad,
+    p = beta * rad,
+    r = gamma * rad,
+    h = angle * rad;
+  const X = [
+      cos(a) * cos(r) - sin(a) * sin(p) * sin(r),
+      sin(a) * cos(r) + cos(a) * sin(p) * sin(r),
+      -cos(p) * sin(r),
+    ],
+    Y = [-sin(a) * cos(p), cos(a) * cos(p), sin(p)],
+    Z = [
+      cos(a) * sin(r) + sin(a) * sin(p) * cos(r),
+      sin(a) * sin(r) - cos(a) * sin(p) * cos(r),
+      cos(p) * cos(r),
+    ];
+  return [X.map((v, i) => v * cos(h) - Y[i] * sin(h)), Y.map((v, i) => v * cos(h) + X[i] * sin(h)), Z];
+}
+const dot = (u, v) => u.reduce((a, n, i) => a + n * v[i], 0);
+function azimuth(m, f) {
+  const axis = (i) => m.reduce((a, v, k) => a + f[k] * v[i], 0);
+  return atan2(axis(0), axis(1));
+}
+export function neutral(m) {
+  const up = m.map((v) => v[2]),
+    p = atan2(up[1], up[2]);
+  const f = [0, cos(p), -sin(p)],
+    right = [hypot(up[1], up[2]), -up[0] * sin(p), -up[0] * cos(p)];
+  return { f, right, az: azimuth(m, f) };
+}
+export function readMotion(m, n, last = 0) {
+  const yaw = wrap(azimuth(m, n.f) - n.az) / rad;
+  const u = m.map((v) => v[2]);
+  const side = abs(yaw) > (last && Math.sign(yaw) === last ? 27 : 43) ? Math.sign(yaw) : 0;
+  const roll = -Math.asin(cap(dot(u, n.right), -1, 1)) / rad;
+  const pitch = -Math.asin(cap(dot(u, n.f), -1, 1)) / rad;
+  const axis = (v) => Math.sign(v) * cap((abs(v) - 5) / 16);
+  // A left look maps forward lean to left rudder and right twist to speed.
+  const turn = axis(side ? side * pitch : roll),
+    power = axis(side ? -side * roll : pitch);
+  const look = side ? side * cap(84 + (abs(yaw) - 78) * 0.78, 56, 127) : yaw * 0.68;
+  return { side, turn, power, look: look * rad, lift: cap(-pitch / 6, -1, 1) };
+}
 export function duel(s, id) {
-  const hp = [185, 254, 307, 417][id];
-  let b = {
+  const hp = [150, 204, 256, 330][id],
+    flank = id % 2 ? 1 : -1;
+  const b = {
     id,
     hp,
     max: hp,
-    x: 0,
-    z: -17,
-    y: 4,
-    vx: 0,
-    vz: 3,
-    yaw: 0,
+    flank,
+    x: -flank * 6,
+    z: -38,
+    y: 5,
+    vx: flank * 13,
+    vz: -7,
+    yaw: flank * 2,
     clock: 0,
-    phase: 'circle',
-    timer: 1.85,
-    pattern: 0,
-    goal: 0,
-    throttle: 0.12,
-    fire: false,
-    cd: 0,
-    dash: 0,
-    dashCD: 0,
-    immune: 0,
+    phase: 'race',
+    timer: 8,
+    attacks: 0,
+    turn: 0,
+    power: 0,
     flash: 0,
     hit: 0,
-    heat: 0,
-    hot: false,
     shots: [],
-    embers: [],
-    zones: [],
-    chain: [],
     sparks: [],
-    attacks: 0,
-    hits: 0,
+    heat: 0,
+    cd: 0,
+    hot: false,
+    chain: [],
     landing: { x: s.x, z: s.z, a: s.a },
   };
-  s.x = 0;
-  s.z = 13;
-  s.a = s.cam = 0;
-  s.speed = 5;
-  s.boost = s.flight = s.heel = s.turn = 0;
-  s.anchored = false;
-  s.assist = false;
-  for (let i = 0; i < 30; i++) b.chain.push({ x: 0, z: b.z - i * 1.38 });
+  s.x = s.z = s.a = s.cam = s.flight = s.boost = s.heel = s.turn = 0;
+  s.speed = 16;
+  s.anchored = s.assist = false;
+  for (let i = 0; i < 30; i++) b.chain.push({ x: b.x - flank * i * 1.25, z: b.z + i * 0.72 });
   return b;
 }
 export function leave(s, b) {
@@ -269,216 +305,138 @@ export function leave(s, b) {
   s.anchored = true;
   s.speed = s.turn = s.rudder = s.heel = 0;
 }
-export function dash(s, b) {
-  if (b.dashCD > 0) return false;
-  b.dash = 0.55;
-  b.immune = max(b.immune, 0.63);
-  b.dashCD = s.crew.includes(2) ? 2.1 : 2.9;
-  s.a = b.goal;
-  s.speed = 32;
-  return true;
-}
 export const reach = (s) => 38 + (s.crew.includes(0) ? 8 : 0) + (s.relics.includes(2) ? 6 : 0);
-export function shoot(s, b, event) {
-  const r = distance(s, b);
-  if (b.hot || b.cd > 0 || r > reach(s) || b.phase === 'dive') return false;
-  const lead = r / 66,
-    dx = b.x + b.vx * lead - s.x,
-    dz = b.z + b.vz * lead - s.z,
-    v = 66 / max(0.01, hypot(dx, dz));
-  b.shots.push({ x: s.x, z: s.z, vx: dx * v, vz: dz * v, age: 0, span: lead });
-  b.heat += s.relics.includes(0) ? 0.118 : 0.151;
+// Light pulses follow the sight line captured at the moment of firing.
+export function shoot(s, b, aim, event = () => {}) {
+  if (!aim?.side || b.hot || b.cd > 0 || b.victory) return false;
+  const { x, y, z, dx, dy, dz } = aim;
+  b.shots.push({ x, y, z, dx, dy, dz, age: 0, side: aim.side });
+  b.cd = 0.46;
+  b.heat += s.relics.includes(0) ? 0.16 : 0.21;
   if (b.heat >= 1) b.hot = true;
-  b.cd = 0.245;
   event('shoot');
   return true;
 }
 function burst(b, p, red = false) {
-  b.sparks.push({ x: p.x, z: p.z, age: 0, red });
+  b.sparks.push({ x: p.x, y: p.y || 1, z: p.z, age: 0, red });
 }
-function damage(s, b, event, amount) {
-  if (b.immune > 0) return;
-  b.immune = 1.1;
-  s.hp = max(0, s.hp - amount);
-  b.flash = 0.43;
-  burst(b, s, true);
-  event('damage');
+function phase(b, name, time) {
+  b.phase = name;
+  b.timer = time;
 }
-function set(b, phase, timer) {
-  b.phase = phase;
-  b.timer = timer;
-}
-function plan(s, b) {
-  let moves = [
-    ['rush', 'breath', 'rush'],
-    ['breath', 'rush', 'breath'],
-    ['dive', 'rush', 'breath'],
-    ['rush', 'dive', 'breath', 'rush'],
-  ][b.id];
-  let move = moves[b.pattern++ % moves.length];
-  if (move === 'dive') {
-    set(b, 'dive', 2.25);
-    b.tx = s.x - 6 * sin(s.a);
-    b.tz = s.z - 6 * cos(s.a);
-    b.zones.push({ x: b.tx, z: b.tz, r: 10, time: 2.25, max: 2.25 });
-    return;
-  }
-  const lead = move === 'rush' ? 1.42 : 1.61;
-  const x = s.x - sin(s.a) * s.speed * lead - b.x,
-    z = s.z - cos(s.a) * s.speed * lead - b.z;
-  const angle = atan2(x, z);
-  b.ax = sin(angle);
-  b.az = cos(angle);
-  b.fan = move === 'rush' || b.id === 0 ? 1 : b.hp < b.max * 0.45 ? 5 : 3;
-  set(b, move === 'rush' ? 'aim' : 'inhale', 1.42 - b.id * 0.1);
-}
-function moveDragon(s, b, dt, event) {
-  let d = max(0.01, distance(s, b)),
-    nx = (s.x - b.x) / d,
-    nz = (s.z - b.z) / d;
-  let vx = 0,
-    vz = 0,
-    response = 6,
-    side = b.pattern % 2 ? -1 : 1,
-    low = b.hp < b.max * 0.45;
+function chase(s, b, dt, event) {
+  const fx = -sin(s.a),
+    fz = -cos(s.a),
+    rx = cos(s.a),
+    rz = -sin(s.a);
   b.timer -= dt;
-  switch (b.phase) {
-    case 'circle': {
-      const speed = cap((d - 21) * 1.15, -10, 21),
-        orbit = 7 + b.id * 1.1;
-      vx = nx * speed + nz * side * orbit;
-      vz = nz * speed - nx * side * orbit;
-      if (b.timer <= 0 && d < 37) plan(s, b);
-      break;
-    }
-    case 'aim':
-    case 'inhale':
-      if (b.timer <= 0) {
-        b.attacks++;
-        event('roar');
-        if (b.phase === 'aim') set(b, 'rush', min(1.7, (d + 15) / 32));
-        else {
-          const count = b.fan;
-          for (let i = 0; i < count; i++) {
-            const a = atan2(b.ax, b.az) + (i - (count - 1) / 2) * 0.255;
-            b.embers.push({ x: b.x, z: b.z, vx: sin(a) * 23, vz: cos(a) * 23, age: 0 });
-          }
-          set(b, 'recover', 1.45);
-        }
-      }
-      break;
-    case 'rush':
-      vx = b.ax * 34;
-      vz = b.az * 34;
-      response = 17;
-      if (d < 6.1) damage(s, b, event, 10 + b.id);
-      if (b.timer <= 0 || hypot(b.x, b.z) > 148) set(b, 'recover', 1.44);
-      break;
-    case 'dive':
-      vx = (b.tx - b.x) * 3.1;
-      vz = (b.tz - b.z) * 3.1;
-      if (b.timer <= 0) {
-        b.attacks++;
-        event('roar');
-        set(b, 'recover', 1.6);
-      }
-      break;
-    case 'recover':
-      if (b.timer <= 0) set(b, 'circle', low ? 1.15 : 1.84);
-      break;
+  if (b.phase === 'race' && b.timer <= 0) {
+    // The destination is fixed at the warning. A later change of
+    // course or speed makes the dragon miss the moving boat.
+    b.windup = 1.65 - 0.13 * b.id + (b.id === 3 && b.attacks % 2 ? 0.6 : 0);
+    const lead = b.windup + 1.15;
+    b.tx = s.x + fx * s.speed * lead;
+    b.tz = s.z + fz * s.speed * lead;
+    phase(b, 'warn', b.windup);
+    event('roar');
+  } else if (b.phase === 'warn' && b.timer <= 0) {
+    phase(b, 'ram', 1.85);
+    b.attacks++;
+    b.struck = false;
+    b.vx = (b.tx - b.x) / 1.15;
+    b.vz = (b.tz - b.z) / 1.15;
+  } else if (b.phase === 'ram' && b.timer <= 0) {
+    if (!b.struck) event('Clean dodge');
+    b.flank *= -1;
+    phase(b, 'dive', 1.55);
+  } else if (b.phase === 'dive' && b.timer <= 0) {
+    phase(b, 'race', 5.8 - 0.55 * b.id + (b.hp > b.max * 0.4 ? 1 : 0));
   }
-  b.vx = smooth(b.vx, vx, response, dt);
-  b.vz = smooth(b.vz, vz, response, dt);
-  b.x += dt * b.vx;
-  b.z += dt * b.vz;
-  const face =
-    b.phase === 'aim' || b.phase === 'inhale' || b.phase === 'rush' ? atan2(b.ax, b.az) : atan2(nx, nz);
+  if (b.phase !== 'ram') {
+    const wide = 25 + sin(b.clock * 1.32) * 2.5 + (b.id === 2 ? 5 * cos(1.8 * b.clock) : 0);
+    const ahead = b.phase === 'warn' ? 2 : 3 + sin(b.clock * (0.94 + 0.12 * b.id)) * (b.id === 1 ? 7 : 4);
+    const dx = s.x + fx * ahead + rx * b.flank * wide - b.x,
+      dz = s.z + fz * ahead + rz * b.flank * wide - b.z;
+    const gain = min(1.82, 29 / max(0.1, hypot(dx, dz)));
+    b.vx = smooth(b.vx, fx * s.speed + dx * gain, 4, dt);
+    b.vz = smooth(b.vz, fz * s.speed + dz * gain, 4, dt);
+  }
+  b.x += b.vx * dt;
+  b.z += b.vz * dt;
+  const face = b.phase === 'warn' ? atan2(s.x - b.x, s.z - b.z) : atan2(b.vx, b.vz);
   b.yaw += wrap(face - b.yaw) * min(1, dt * 6);
   b.y = smooth(
     b.y,
     b.phase === 'dive'
-      ? -11
-      : b.phase === 'rush'
+      ? -10
+      : b.phase === 'ram'
         ? 1.6
-        : b.phase === 'inhale'
-          ? 8
-          : 4.5 + 1.6 * sin(b.clock * 2.6),
-    6,
+        : b.phase === 'warn'
+          ? 7
+          : 4.7 + (b.id === 2 ? 4 : 2) * sin(b.clock * 2.25),
+    5,
     dt,
   );
-  b.chain[0].x = b.x;
-  b.chain[0].z = b.z;
+  if (b.phase === 'ram' && !b.struck && distance(s, b) < 5.5) {
+    b.struck = true;
+    b.flash = 0.48;
+    s.hp = max(0, s.hp - 8 - b.id);
+    burst(b, s, true);
+    event('damage');
+  }
+  b.chain[0] = { x: b.x, z: b.z };
   for (let i = 1; i < b.chain.length; i++) {
-    const p = b.chain[i],
+    let p = b.chain[i],
       q = b.chain[i - 1],
-      dx = p.x - q.x,
-      dz = p.z - q.z,
-      l = hypot(dx, dz) || 1;
-    p.x = q.x + (dx / l) * 1.42;
-    p.z = q.z + (dz / l) * 1.42;
+      x = p.x - q.x,
+      z = p.z - q.z,
+      d = hypot(x, z) || 1;
+    p.x = q.x + (1.48 * x) / d;
+    p.z = q.z + (1.48 * z) / d;
   }
 }
 export function duelStep(s, b, dt, event = () => {}) {
   b.clock += dt;
-  for (let k of ['immune', 'dashCD', 'dash', 'flash', 'cd', 'hit']) b[k] = max(0, b[k] - dt);
-  let turn = wrap(b.goal - s.a);
-  s.turn = smooth(s.turn, cap(turn * 8, -5.9, 5.9), 15, dt);
-  s.a = wrap(s.a + s.turn * dt);
+  for (let k of ['flash', 'hit', 'cd']) b[k] = max(0, b[k] - dt);
+  s.turn = smooth(s.turn, -b.turn * 0.83, 6, dt);
+  s.a = wrap(s.a + dt * s.turn);
+  s.cam = s.a;
+  s.heel = smooth(s.heel, s.turn * 0.4, 5, dt);
   s.speed = smooth(
     s.speed,
-    b.dash > 0 ? 32 : (4 + 10 * b.throttle) * (s.relics.includes(1) ? 1.14 : 1),
-    5,
+    (16 + 10 * b.power) * (s.relics.includes(1) ? 1.14 : 1),
+    s.crew.includes(2) ? 5 : 2.7,
     dt,
   );
   s.x -= sin(s.a) * s.speed * dt;
   s.z -= cos(s.a) * s.speed * dt;
   s.drive = 1;
-  s.heel = smooth(s.heel, cap(s.turn * 0.103, -0.36, 0.36), 7, dt);
-  b.heat = max(0, b.heat - dt * (b.hot ? 0.4 : b.fire ? 0.073 : 0.75));
-  if (b.hot && b.heat < 0.15) b.hot = false;
-  b.burst = max(0, (b.burst || 0) - dt);
-  if (b.fire || b.burst) shoot(s, b, event);
-  moveDragon(s, b, dt, event);
-  for (let v of b.shots) {
+  b.heat = max(0, b.heat - dt * (b.hot ? 0.51 : b.fire ? 0.105 : 0.64));
+  if (b.hot && b.heat < 0.12) b.hot = false;
+  chase(s, b, dt, event);
+  for (const v of b.shots) {
     v.age += dt;
-    v.x += dt * v.vx;
-    v.z += dt * v.vz;
-    if (b.phase !== 'dive' && distance(v, b) < 4.8) {
-      let amt = (2.8 + 0.36 * s.level + (s.crew.includes(1) ? 0.84 : 0)) * (b.phase === 'recover' ? 1.85 : 1);
-      b.hp = max(0, b.hp - amt);
-      b.hit = 0.17;
-      b.hits++;
+    // The glowing bolt shares the boat's forward motion.
+    v.x += dt * (v.dx * 104 - sin(s.a) * s.speed);
+    v.z += dt * (v.dz * 104 - cos(s.a) * s.speed);
+    v.y += dt * v.dy * 104;
+    const neck = b.chain[2];
+    const direct = hypot(v.x - b.x, v.z - b.z, v.y - b.y) < 4.25;
+    const collar = b.id !== 3 && hypot(v.x - neck.x, v.z - neck.z, v.y - 0.72 * b.y) < 3.35;
+    if (b.phase !== 'dive' && (direct || collar)) {
+      b.hit = 0.23;
+      b.hp = max(0, b.hp - (8 + s.level + (s.crew.includes(1) ? 2 : 0)) * (b.phase === 'warn' ? 1.6 : 1));
       burst(b, v);
+      v.done = true;
       event('impact');
-      v.age = 5;
+    } else if (v.y < 0 || v.age * 104 > reach(s) + 5) {
+      v.done = true;
+      burst(b, v);
     }
   }
-  b.shots = b.shots.filter((v) => v.age < 0.92);
-  for (let f of b.embers) {
-    f.age += dt;
-    f.x += dt * f.vx;
-    f.z += dt * f.vz;
-    if (distance(f, s) < 3.8) {
-      damage(s, b, event, 8 + b.id);
-      f.age = 4;
-    }
-    if (b.id === 1 && f.age > 1.05 && !f.marked) {
-      f.marked = true;
-      b.zones.push({ x: f.x, z: f.z, r: 6, time: 1.55, max: 1.55 });
-    }
-  }
-  b.embers = b.embers.filter((f) => f.age < 2.85);
-  for (let q of b.zones) {
-    q.time -= dt;
-    if (q.time <= 0) {
-      burst(b, q, true);
-      if (distance(s, q) < q.r) damage(s, b, event, 10);
-    }
-  }
-  b.zones = b.zones.filter((q) => q.time > 0);
-  for (let q of b.sparks) q.age += dt;
-  b.sparks = b.sparks.filter((q) => q.age < 0.52);
-  if (!b.hp) return 'win';
+  b.shots = b.shots.filter((v) => !v.done);
+  for (const p of b.sparks) p.age += dt;
+  b.sparks = b.sparks.filter((p) => p.age < 0.48);
   if (!s.hp) return 'lost';
-  if (hypot(s.x, s.z) > 162) return 'escape';
+  if (!b.hp) return 'win';
 }

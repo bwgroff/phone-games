@@ -2,7 +2,7 @@ export const names = ['Mara', 'Tavi', 'Old Finn'];
 export const talents = [
   'Mara extends your firing range by 8 m.',
   'Tavi makes every bolt hit harder.',
-  'Finn shortens your Dash cooldown by 0.8 seconds.',
+  'Finn helps you change speed faster in battle.',
 ];
 export const titles = ['The Cartographer', 'The Glassblower', 'The Last Diver'];
 export const beasts = ['Yarrow', 'Red Wake', 'Lullaby', 'The Undertide'];
@@ -19,8 +19,8 @@ export const prelude = [
 ];
 export const meet = [
   'A gold band cuts into Yarrow’s neck. Every time the dragon tries to sing, the band tightens. Break the spell with light.',
-  'Red Wake spits fire across the water. Watch where the flames land. They explode a second time.',
-  'Lullaby slips beneath your keel. When the water turns red, get outside the circle before the dragon bursts through.',
+  'Red Wake comes up on your right. Watch for the red glow before it rams you.',
+  'Lullaby dives under your keel after each charge. Look to the other side when it disappears.',
   'The three songs open a passage to the city. The Undertide rises to block your boat. Defeat it to reach Lina.',
 ];
 export const memories = [

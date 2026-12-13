@@ -13,7 +13,9 @@ import {
   wrap,
   duel,
   duelStep,
-  dash,
+  basis,
+  neutral,
+  readMotion,
   leave,
   migration,
   shoot,
@@ -47,12 +49,10 @@ assert.ok(headwind.a > -0.85);
 const idle = prepare(make(99)),
   p = { x: idle.x, z: idle.z },
   enemy = duel(idle, 0);
-assert.ok(dash(idle, enemy));
-assert.ok(!dash(idle, enemy));
-assert.ok(shoot(idle, enemy, () => {}));
-assert.ok(!shoot(idle, enemy, () => {}));
-idle.z = -161;
-assert.equal(duelStep(idle, enemy, 0.05), 'escape');
+assert.equal(shoot(idle, enemy, null), false);
+assert.ok(shoot(idle, enemy, { side: 1, x: 0, y: 4, z: 0, dx: 1, dy: 0, dz: 0 }));
+for (let i = 0; i < 40; i++) duelStep(idle, enemy, 1 / 60);
+assert.equal(enemy.hp, enemy.max, 'Firing into open water should miss');
 leave(idle, enemy);
 assert.equal(distance(idle, p), 0);
 for (let i = 0; i < 3; i++) {
@@ -82,6 +82,38 @@ for (let i = 0; i < 3; i++) {
   console.log('Trial', i, results.length, 'wins. Worst time', Math.max(...results));
 }
 
+// Calibrated screen frame. Twist clockwise around the horizontal
+// forward axis, then turn to face a side of the ship.
+for (const pitch of [20, 50, 82, 90]) {
+  const zero = neutral(basis({ alpha: 358, beta: pitch, gamma: 0 }));
+  for (const side of [-1, 0, 1]) {
+    const pose = (lean, twist) => {
+      let [x, y, z] = basis({ alpha: 358 - side * 72, beta: 0, gamma: twist });
+      return [
+        x,
+        y.map(
+          (v, i) =>
+            v * Math.cos(((pitch - lean) * Math.PI) / 180) +
+            z[i] * Math.sin(((pitch - lean) * Math.PI) / 180),
+        ),
+        z.map(
+          (v, i) =>
+            v * Math.cos(((pitch - lean) * Math.PI) / 180) -
+            y[i] * Math.sin(((pitch - lean) * Math.PI) / 180),
+        ),
+      ];
+    };
+    let rest = readMotion(pose(0, 0), zero);
+    assert.equal(rest.side, side);
+    assert.ok(!rest.turn && !rest.power);
+    for (const sign of [-1, 1]) {
+      let twist = readMotion(pose(0, sign * 18), zero),
+        lean = readMotion(pose(sign * 18, 0), zero);
+      assert.ok((side ? -side * twist.power : twist.turn) * sign > 0.7);
+      assert.ok((side ? side * lean.turn : lean.power) * sign > 0.7);
+    }
+  }
+}
 for (let id = 0; id < 4; id++) {
   for (let fps of [30, 60, 90]) {
     for (let steer of [false, true]) {
@@ -90,19 +122,33 @@ for (let id = 0; id < 4; id++) {
       s.crew = [0, 1, 2].slice(0, id + 1);
       const b = duel(s, id);
       let result,
-        hot = false;
-      b.fire = true;
-      for (let j = 0; j < fps * 90 && !result; j++) {
-        if (steer && j % (fps / 5) === 0) {
-          b.goal = bearing(s, b) + (distance(s, b) > 29 ? 0.35 : 1.6);
-          b.throttle = 0.86;
-          if (['aim', 'inhale', 'dive'].includes(b.phase) && b.timer < 0.4) dash(s, b);
+        hot = false,
+        switched = false,
+        missed = false;
+      for (let j = 0; j < fps * 95 && !result; j++) {
+        if (steer) {
+          b.power = b.phase === 'warn' || b.phase === 'ram' ? 1 : 0;
+          const d = distance(s, b);
+          b.fire = b.phase === 'race' && b.timer > 1 && b.clock > 2;
+          if (b.fire)
+            shoot(s, b, {
+              side: b.flank,
+              x: s.x,
+              y: 3,
+              z: s.z,
+              dx: (b.x - s.x) / d,
+              dy: (b.y - 3) / d,
+              dz: (b.z - s.z) / d,
+            });
         }
-        result = duelStep(s, b, 1 / fps);
+        result = duelStep(s, b, 1 / fps, (e) => {
+          if (e === 'Clean dodge') missed = true;
+        });
+        if (b.phase === 'dive') switched = true;
         hot ||= b.hot;
       }
       assert.equal(result, steer ? 'win' : 'lost', 'dragon ' + id + ' fps ' + fps + ' steering ' + steer);
-      assert.ok(hot && b.hits > 0 && b.attacks >= 2);
+      if (steer) assert.ok(missed && switched && hot && s.hp === 36);
       if (fps === 60) console.log('Dragon', id, result, Math.round(b.clock), 'seconds', s.hp, 'hull');
     }
   }

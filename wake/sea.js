@@ -218,6 +218,11 @@ beam(hull, [0, 6.7, 0], [0, 2, 3.6], 0.025, ivory);
 beam(hull, [0, 6.3, 0], [0, 7.7, 0], 0.046, wood);
 gem(hull, 0, 7.72, 0, 0.16, 0.16, 0.16, brass);
 for (let j of [-1, 1]) beam(hull, [0, 1, -2.84], [j * 0.93, 1.28, -2.84], 0.04, brass);
+// Twin luminous tide crystals set into the rails.
+for (let k of [-1, 1]) {
+  gem(hull, k * 1.03, 1.54, -1.28, 0.29, 0.22, 0.28, brass, 1);
+  gem(hull, k * 1.03, 1.77, -1.28, 0.17, 0.27, 0.17, 0x36ffe9, 1);
+}
 bake(hull);
 const yard = group(ship);
 beam(yard, [-2.27, 6.31, 0], [2.27, 6.31, 0], 0.069, oak);
@@ -461,6 +466,7 @@ function wyrm(id) {
     if (id === 0) {
       for (let n = 0; n < 6; n++) {
         const path = [j * (1.7 + 0.33 * n), 0.63 + sin(n * 0.56) * 1.21, 2.32 - n * 0.88];
+        beam(head, [j * 1.23, 0.47, 0.25], path, 0.083, brass);
         beam(head, path, [j * (2.9 + 0.38 * n), path[1] + 0.4, 1.75 - n * 0.91], 0.08, brass);
       }
     } else if (id === 1) {
@@ -754,8 +760,7 @@ function beacon(o, t, kind) {
   }
 }
 function encounter(w, b, s, t, ctx) {
-  const dive = b.phase === 'dive',
-    warning = b.phase === 'aim' || b.phase === 'inhale';
+  const dive = b.phase === 'dive';
   w.root.position.set(0, 0, 0);
   w.root.rotation.set(0, 0, 0);
   w.root.scale.setScalar(1);
@@ -809,91 +814,77 @@ function encounter(w, b, s, t, ctx) {
     }
     halos.put(neck.x, neck.y, neck.z, 28 * (1 - age));
   }
-  ctx.target = project(w.links[0].position);
-  if (warning) {
-    const length = b.phase === 'aim' ? 48 : 64;
-    for (let k = 0; k < b.fan; k++) {
-      const a = Math.atan2(b.ax, b.az) + (k - (b.fan - 1) / 2) * 0.255;
-      const width = b.phase === 'aim' ? 6.1 : 3.8;
-      for (let j = 1; j <= length; j += b.fan > 1 ? 2 : 1) {
-        const x = b.x + sin(a) * j,
-          z = b.z + cos(a) * j;
-        for (let sign of [-1, 1])
-          hot.put(
-            x + sign * cos(a) * width,
-            1.26,
-            z - sign * sin(a) * width,
-            0.19,
-            0.12,
-            b.fan > 1 ? 0.68 : 0.75,
-            0,
-            a,
-          );
-        if ((j + Math.floor(t * 12)) % 6 < 2) spark.put(x, 1.25, z, 0.36, 0.22, 0.75, 0, a);
-      }
-    }
-    halos.put(b.x + b.ax * 4, b.y, b.z + b.az * 4, 7);
-  }
-  for (let v of b.shots) {
-    let h = 2 + sin(PI * cap(v.age / v.span)) * 2 + max(0, b.y - 2) * cap(v.age / v.span);
-    for (let i = 0; i < 8; i++)
-      cold.put(v.x - v.vx * 0.01 * i, h - i * 0.13, v.z - v.vz * 0.01 * i, 0.73 - i * 0.08);
-    spray.put(v.x, h + 0.12, v.z, 0.56);
-  }
-  for (let e of b.embers) {
-    for (let j = 0; j < 7; j++)
-      hot.put(e.x - e.vx * 0.027 * j, 1.84, e.z - e.vz * 0.027 * j, 1.74 - j * 0.21);
-    spark.put(e.x, 2.65, e.z, 1.36);
-    halos.put(e.x, 2.6, e.z, 4);
-  }
-  for (let q of b.zones) {
-    redRing.put(q.x, 1.1, q.z, q.r, q.r, q.r, PI / 2);
-    let r = (q.r * q.time) / q.max;
-    redRing.put(q.x, 1.25, q.z, r, r, r, PI / 2);
-  }
-  for (let p of b.sparks) {
-    for (let i = 0; i < 23; i++) {
-      let r = p.age * (8 + (i % 11));
-      (p.red ? hot : cold).put(
-        p.x + cos(i * 6.9) * r,
-        1 + sin(p.age * 6) * (0.5 + (i % 7)),
-        p.z + sin(i * 6.9) * r,
-        0.6 - p.age,
-      );
-    }
-    halos.put(p.x, 4, p.z, 5 - p.age * 8);
-  }
-  const ring = b.immune > 0 ? lightRing : blueRing;
-  ring.put(s.x, 1.05, s.z, 4.32, 4.32, 4.32, PI / 2);
-  for (let i = 0; i < 3; i++)
-    cold.put(s.x - sin(s.a) * (5 + i), 1.5, s.z - cos(s.a) * (5 + i), 0.76 - 0.24 * i, 0.3, 0.6, 0, s.a);
-  if (hypot(s.x, s.z) > 119) {
-    for (let i = 0; i < 160; i++)
-      spark.put(
-        162 * sin((i * TAU) / 160),
-        1,
-        162 * cos((i * TAU) / 160),
-        0.48,
-        0.65,
-        1.63,
-        0,
-        (i * TAU) / 160 + PI / 2,
-      );
-  }
-}
-function arenaCamera(s, b, dt) {
-  // North stays fixed. Pull out only as far as needed to frame both actors.
-  let dx = b.x - s.x,
-    dz = b.z - s.z;
-  const desired = max(56, (abs(dx) + 18) / (camera.aspect * 0.81), (abs(dz) + 22) * 1.46);
-  b.range = smooth(b.range ?? desired, min(205, desired), desired > (b.range || 0) ? 9 : 3.5, dt);
-  const x = s.x + cap(dx * 0.5, -b.range * camera.aspect * 0.355, b.range * camera.aspect * 0.355);
-  const z = s.z + cap(dz * 0.5, -b.range * 0.27, b.range * 0.27);
-  camera.position.set(x, 3 + b.range * 0.828, z + b.range * 0.56);
-  camera.lookAt(x, 3, z);
-  camera.updateMatrixWorld();
-}
 
+  if (b.phase === 'warn' || b.phase === 'ram') {
+    const pulse = 0.5 + 0.5 * sin(22 * t);
+    halos.put(b.x + 4 * sin(b.yaw), b.y - 0.8, b.z + 4 * cos(b.yaw), 6 + pulse * 3);
+    for (let i = 0; i < 20; i++)
+      hot.put(b.x + sin(i * 1.4 + t) * 3, b.y + cos(i * 1.4 + t) * 3, b.z + sin(i * 3) * 2, 0.27);
+  }
+  for (const v of b.shots) {
+    const u = cap(v.age * 6);
+    const source = ship.localToWorld(vec(-v.side * 1.03, 1.8, -1.28));
+
+    if (v.age < 0.15) halos.put(source.x, source.y, source.z, 1 - v.age * 6);
+
+    const x = source.x + (v.x - source.x) * u,
+      y = source.y + (v.y - source.y) * u,
+      z = source.z + (v.z - source.z) * u;
+    for (let j = 0; j < 10; j++) {
+      let f = j * 0.056;
+      cold.put(x + (source.x - x) * f, y + (source.y - y) * f, z + (source.z - z) * f, 0.39 - j * 0.034);
+    }
+    halos.put(x, y, z, 2.1);
+  }
+  for (const p of b.sparks)
+    for (let i = 0; i < 25; i++) {
+      const r = p.age * (6 + (i % 10));
+      (p.red ? hot : cold).put(
+        p.x + cos(i * 2.4) * r,
+        p.y + sin(i * 4) * r,
+        p.z + sin(i * 2.4) * r,
+        0.52 - p.age,
+      );
+    }
+  for (let i = 0; i < 36; i++) {
+    const p = b.chain[i % 13];
+    const age = (i * 0.37 + t * 1.7) % 1;
+    spray.put(
+      p.x + sin(i * 7 + t) * (1.5 + 2.8 * age),
+      0.5 + 6 * age * (1 - age),
+      p.z + cos(i * 7 + t) * 2.7,
+      0.18 * (1 - age),
+      0.38 * (1 - age),
+      0.16 * (1 - age),
+    );
+  }
+}
+function chaseCamera(s, b, ctx, t, dt) {
+  const look = ctx.look ?? (ctx.side * PI) / 2;
+  camSwing = smooth(camSwing, look, 14, dt);
+  const pan = cap(abs(camSwing) / 1.08),
+    view = s.a - camSwing,
+    back = 10.8 - 9.5 * pan;
+  const lean = (1 - pan) * 2.18;
+  let x = s.x + sin(s.a) * back + cos(s.a) * lean,
+    z = s.z + cos(s.a) * back - sin(s.a) * lean;
+  const jolt = b.flash * 0.42 * sin(t * 53);
+  const eye = ship.localToWorld(vec(0, 2.39, -1.28));
+  x = x * (1 - pan) + eye.x * pan;
+  z = z * (1 - pan) + eye.z * pan;
+  const y = (6.2 + ship.position.y * 0.46) * (1 - pan) + pan * eye.y + jolt;
+  ctx.elevation = smooth(ctx.elevation || 0, (ctx.lift || 0) * 0.135, 13, dt);
+  const lift = ctx.elevation;
+  camera.position.set(x, y, z);
+  camera.lookAt(x - 20 * sin(view), y + 20 * (-0.122 * (1 - pan) + pan * (0.084 + lift)), z - 20 * cos(view));
+  camera.rotateZ(-s.heel * 0.27 + 0.018 * sin(t * 2.2) + jolt * 0.2);
+  camera.updateMatrixWorld();
+  const dir = vec(0, 0, -1).applyQuaternion(camera.quaternion);
+  ctx.aim =
+    ctx.side && abs(camSwing) > 1 && Math.sign(camSwing) === ctx.side
+      ? { side: ctx.side, x, y, z, dx: dir.x, dy: dir.y, dz: dir.z }
+      : null;
+}
 let city = null;
 function makeCity() {
   const root = group(scene),
@@ -1071,7 +1062,7 @@ export function draw(S, t, mode, ctx = {}) {
   let W = (u, d) => wave(x + u * cos(a) - d * sin(a), z - u * sin(a) - d * cos(a), t, storm);
 
   let y = flight * 17 + 0.11 + W(0, 0) * (1 - flight) * 0.85;
-  ship.scale.setScalar(title ? 1 : b ? 1.23 : 0.74);
+  ship.scale.setScalar(title ? 1 : b ? 1 : 0.74);
   ship.position.set(x, y, z);
   let roll = title ? -0.107 : S.heel;
   let pitch = (W(0, 1.5) - W(0, -1.5)) * 0.26;
@@ -1086,17 +1077,22 @@ export function draw(S, t, mode, ctx = {}) {
   }
   U.boat.value.copy(ship.position);
   U.forward.value.set(-sin(a), 0, -cos(a));
-  if (b) arenaCamera(S, b, dt);
+  const fov = b ? (camera.aspect > 1 ? 68 : 64) : camera.aspect > 1 ? 56 : 51;
+  if (camera.fov !== fov) {
+    camera.fov = fov;
+    camera.updateProjectionMatrix();
+  }
+  if (b) chaseCamera(S, b, ctx, t, dt);
   let view = title ? 0.48 + 0.032 * sin(t * 0.23) : S.cam;
   if (!b) {
-    let station = side * -PI * 0.5;
+    let station = -(ctx.look ?? side * PI * 0.5);
     camSwing = smooth(camSwing, station, 8, dt);
     let pan = cap(abs(camSwing) / 1.57);
     view += camSwing;
-    const back = (title ? 18.9 : 14.9 + flight * 5 + speed * 1.6) * (1 - pan) + 8.75 * pan;
+    const back = (title ? 18.9 : 12.7 + flight * 5 + speed * 1.1) * (1 - pan) + 8.75 * pan;
     camera.position.set(
       x + sin(view) * back,
-      (1 - pan) * (title ? 5.82 : 7.4 + flight * 20) + pan * (6.2 + flight * 17) + 0.17 * W(0, -2),
+      (1 - pan) * (title ? 5.82 : 6.65 + flight * 20) + pan * (6.2 + flight * 17) + 0.17 * W(0, -2),
       z + cos(view) * back,
     );
     camera.lookAt(x - sin(view) * 13, title ? 5.41 : 2.55 + flight * 14 + pan * 1.6, z - cos(view) * 13);

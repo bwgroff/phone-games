@@ -24,10 +24,12 @@ import {
   runStep,
   duel,
   duelStep,
-  dash,
+  basis,
+  neutral,
+  readMotion,
+  smooth,
   shoot,
   leave,
-  reach,
   rng,
   distance,
 } from './tide.js';
@@ -58,7 +60,6 @@ let S,
   boost = 0;
 let tilt = false,
   lean = 0,
-  origin = null,
   lastTilt = 0;
 const dist = (o) => hypot(S.x - o.x, S.z - o.z),
   bearing = (o) => atan2(S.x - o.x, S.z - o.z);
@@ -183,35 +184,48 @@ function panel(tag, title, body, choices, name = 'story') {
     '</div></section>';
 }
 const instructions =
-  'Drag on the water in the direction you want to sail. Let go to coast. Cross the gold boundary to escape.<br><br>Hold <b>Fire</b> to shoot automatically at the dragon. Release to cool down. Turn out of the red path or tap <b>Dash</b> to slip through an attack. Hit the dragon while it recovers for extra damage.';
+  'Race beside the dragon. Turn your phone toward it to take the <b>light cannon</b>. Turn a little more to move the sight. Tip the screen slightly to aim up or down. Aim at the head and hold <b>Fire</b>.<br><br>When it roars, change speed or turn to dodge the ram. It resurfaces on the other side.';
 function practice() {
-  panel('Practice · No save changes', 'Fight Yarrow', instructions, [
+  const start = () => {
+    S = prepare(generate(138, rng(138)));
+    build(S.sites);
+    S.practice = true;
+    fight(S.sites[1]);
+  };
+  panel('Practice · No save changes', 'Race Yarrow', instructions, [
+    ['Set up motion', () => sensors(start)],
     [
-      'Start fight',
+      'Start without motion',
       () => {
-        S = prepare(generate(138, rng(138)));
-        build(S.sites);
-        S.practice = true;
-        fight(S.sites[1]);
+        tilt = false;
+        start();
       },
     ],
     ['Back', title],
   ]);
 }
 function fireStart() {
-  if (!b || b.victory || mode !== 'fight') return;
+  if (!b || b.victory || mode !== 'fight' || !side) return;
   b.fire = true;
-  b.burst = 0.56;
-  shoot(S, b, event);
+  if (ctx.aim?.side === side) shoot(S, b, ctx.aim, event);
 }
 function combatUI() {
   b.fire = false;
-  b.burst = 0;
   ui.innerHTML =
     '<div class=shade></div><header><div id=hull></div><div id=readout></div>' +
-    btn('Ⅱ', pause, 'round') +
-    '</header><div id=ribbon></div><div id=stick><i></i></div><div id=wash></div><div id=danger></div><div id=arena>' +
-    '<div id=prompt></div><div class=row><button id=dodge>Dash</button><div id=temp></div><button id=fire>Fire</button></div></div>';
+    btn('❚❚', pause, 'round') +
+    '</header><div id=ribbon></div><div id=stick><i></i></div><div id=wash></div><div id=sight hidden><i></i></div><div id=console><div id=prompt></div><div id=deck>' +
+    btn(tilt ? 'Center' : 'Motion', () => {
+      if (tilt && latest) {
+        center();
+        b.fire = false;
+        ctx.aim = null;
+        notify('Forward reset', 900);
+      } else sensors();
+    }) +
+    '<div id=temp></div><button id=fire>Fire</button></div><div id=stations>' +
+    [-1, 0, 1].map((k) => btn(stationName(k), () => switchTo(k))).join('') +
+    '</div></div>';
   let fire = $('fire');
   fire.onpointerdown = (e) => {
     e.preventDefault();
@@ -225,10 +239,6 @@ function combatUI() {
       () => {
         if (b) b.fire = false;
       };
-  $('dodge').onpointerdown = (e) => {
-    e.preventDefault();
-    jump();
-  };
   combatStatus();
 }
 function combatStatus() {
@@ -236,39 +246,53 @@ function combatStatus() {
     range = Math.round(distance(S, b));
   $('hull').innerHTML = '<small>Hull ' + S.hp + ' / ' + S.max + '</small>' + meter(S.hp, S.max);
   $('readout').innerHTML = '<b>' + o.name + ' · ' + Math.ceil(b.hp) + '</b>' + meter(b.hp, b.max);
-  const warn = b.phase === 'aim' || b.phase === 'inhale' || b.phase === 'dive';
-  $('ribbon').textContent = {
-    aim: 'Charge! Leave the red path',
-    rush: 'Dodge the charge',
-    inhale: 'Fire breath! Turn aside',
-    recover: 'Exposed · Fire now',
-    dive: 'Leave the red circle',
-    circle: range > reach(S) ? 'Close in to fire' : 'In range',
-  }[b.phase];
-  if (b.victory) $('ribbon').textContent = b.id === 3 ? 'Passage open' : o.name + ' is free';
-  $('ribbon').className = warn ? 'alert' : b.phase === 'recover' ? 'exposed' : '';
-  $('temp').innerHTML = '<small>' + (b.hot ? 'Cooling' : range + ' m') + '</small>' + meter(b.heat, 1);
+  const warn = b.phase === 'warn' || b.phase === 'ram',
+    where = b.flank < 0 ? '← Left' : 'Right →';
+  const relative = wrap(S.a - bearing(b) - (ctx.look ?? (side * PI) / 2));
+  const cue = abs(relative) < 0.16 ? '' : relative < 0 ? '← ' : '→ ';
+  $('ribbon').textContent = b.victory
+    ? b.id === 3
+      ? 'Passage open'
+      : o.name + ' is free'
+    : warn
+      ? b.struck
+        ? 'Hull hit'
+        : 'Ram! Change speed now'
+      : b.phase === 'dive'
+        ? 'Diving · Look ' + where
+        : side !== b.flank
+          ? where + ' · ' + (tilt ? 'Turn to aim' : 'Tap ' + stationName(b.flank))
+          : cue + stationName(side) + ' · ' + range + ' m';
+  $('ribbon').className = warn ? 'alert' : '';
+  $('temp').innerHTML =
+    '<small>' +
+    Math.round(S.speed * 1.944) +
+    ' kn · ' +
+    (b.hot ? 'Hot' : b.turn < -0.14 ? '←' : b.turn > 0.14 ? '→' : '↑') +
+    '</small>' +
+    meter(b.heat, 1);
   $('temp').className = b.hot || b.heat > 0.74 ? 'hot' : '';
   $('fire').className = b.fire ? 'held' : '';
-  $('fire').textContent = b.hot ? 'Hot' : 'Fire';
-  $('dodge').textContent = b.dashCD > 0 ? b.dashCD.toFixed(1) + 's' : 'Dash';
-  $('dodge').className = b.dashCD > 0 ? 'spent' : '';
-  $('prompt').textContent =
-    hypot(S.x, S.z) > 124
-      ? 'Turn back or cross the gold line to escape'
-      : b.hot
-        ? 'Overheated · Keep dodging'
-        : b.clock < 6
-          ? 'Drag to steer · Hold Fire to shoot'
-          : b.phase === 'dive'
-            ? 'Keep moving · Wait for it to surface'
-            : range > reach(S)
-              ? 'Fire within ' + reach(S) + ' m'
-              : b.heat > 0.73
-                ? 'Release Fire to cool down'
-                : 'Dash to dodge · Fire to strike';
+  $('fire').disabled = !side || !!b.victory;
+  $('fire').textContent = b.hot ? 'Cool…' : 'Fire';
+  $('sight').hidden = !side || !!b.victory;
+  $('sight').className = b.hit ? 'hit' : '';
+  $('prompt').textContent = tilt
+    ? axisHint(side)
+    : side
+      ? 'Drag to aim · Hold Fire'
+      : 'Drag to steer or change speed';
+  ui.querySelectorAll('#stations button').forEach(
+    (el, i) => (el.className = i - 1 === side ? 'here' : i - 1 === b.flank ? 'lit' : ''),
+  );
 }
-
+function axisHint(k) {
+  return k
+    ? k < 0
+      ? 'Twist right to speed up · Lean forward for left'
+      : 'Twist left to speed up · Lean forward for right'
+    : 'Twist to steer · Lean forward to speed up';
+}
 function title() {
   paused = false;
   page('title');
@@ -317,9 +341,22 @@ function start(prior) {
   if (S.ending) return end(S.ending);
   if (prior) {
     S.anchored = true;
-    sail();
-    notify('Welcome back · ' + objective());
-    return;
+    return panel(
+      'Continue voyage',
+      objective(),
+      'Your voyage is saved. Set your forward direction before you sail.',
+      [
+        ['Set up motion', () => sensors(() => sail())],
+        [
+          'Continue without motion',
+          () => {
+            tilt = false;
+            motion = null;
+            sail();
+          },
+        ],
+      ],
+    );
   }
   panel(
     'I   /   A letter from below',
@@ -328,9 +365,12 @@ function start(prior) {
       S.sites[0].name +
       '.”</i><br><br>Follow the gold marker to the lighthouse. Tap <b>Dock</b> to meet Mara.',
     [
+      ['Set up motion', () => sensors(() => sail())],
       [
-        'Take the helm',
+        'Start without motion',
         () => {
+          tilt = false;
+          motion = null;
           sail();
           notify('Drag low to turn · Swipe high to look aside', 4200);
         },
@@ -357,18 +397,13 @@ function routeChoice(j = next()) {
 }
 const stationName = (k) => (k < 0 ? 'Port' : k > 0 ? 'Starboard' : 'Helm');
 function switchTo(k) {
-  if (mode !== 'sail') return;
-  side = k;
-  held = null;
-  ctx.target = null;
-  ctx.salvage = null;
-  if (k) {
-    S.rudder = S.turn = 0;
-    S.cam = S.a;
+  if (tilt) {
+    notify('Turn your phone to look · Pause for touch controls', 1500);
+    return;
   }
-  if ($('stick')) $('stick').style.display = 'none';
-  note(k ? 330 : 440, 0.4, 0.05);
-  refresh();
+  manualLook = null;
+  lift = 0;
+  chooseStation(k);
 }
 function target() {
   return run ? run.route[run.index] : S.sites[S.dest];
@@ -380,6 +415,8 @@ function near() {
   return S.sites.find((o) => dist(o) < (o.kind === 'port' ? 39 : 34));
 }
 function sail() {
+  manualLook = null;
+  lift = 0;
   page(b ? 'fight' : 'sail');
   side = 0;
   paused = false;
@@ -388,7 +425,7 @@ function sail() {
   save();
   ui.innerHTML =
     '<div class=shade></div><header><div id=hull></div><div id=readout></div>' +
-    btn('Ⅱ', pause, 'round') +
+    btn('❚❚', pause, 'round') +
     '</header>' +
     '<div id=ribbon></div><div id=aim hidden></div><div id=stick><i></i></div><div id=wash></div>' +
     '<div id=console><div id=prompt></div><div id=actions>' +
@@ -470,13 +507,16 @@ function refresh() {
     hint = S.anchored
       ? 'Anchored · Set sail when ready'
       : S.assist
-        ? 'Auto-sailing · Drag low to steer'
+        ? tilt
+          ? 'Auto-sailing · Twist to steer'
+          : 'Auto-sailing · Drag low to steer'
         : abs(S.angle ?? 1) < 0.61
           ? 'Headwind · Turn for more speed'
           : S.autoTrim
             ? 'Auto trim · Drag low to steer'
             : 'Sail ' + Math.round(S.sheet * 100) + '% · Aim for ' + Math.round((S.ideal || 0) * 100) + '%';
-    if (side)
+    if (tilt && !S.anchored && !S.assist) hint = axisHint(side);
+    if (side && (!tilt || ctx.salvage))
       hint = ctx.salvage ? 'Tap the ring to recover a pearl' : stationName(side) + ' · Heading and trim held';
     if (o && !run && !side && (!g || g === o)) hint = o.name + ' · Tap ' + label;
   }
@@ -513,14 +553,9 @@ function action() {
   }
   refresh();
 }
-function jump() {
-  if (b && !b.victory && dash(S, b)) {
-    note(147, 0.52, 0.13, 0, 780);
-    refresh();
-  }
-}
 function pause() {
   if (b?.victory) return finish('win');
+  if (b) b.fire = false;
   if (!b && !run) {
     save();
     return log();
@@ -547,6 +582,19 @@ function pause() {
       : raceStory[run.id] + '<br><br>Drag low to steer toward the arrow. Boost on straight stretches.',
     [
       ['Resume', go],
+      [tilt ? 'Recenter motion' : 'Set up motion', () => sensors(go)],
+      ...(tilt
+        ? [
+            [
+              'Use touch',
+              () => {
+                tilt = false;
+                motion = null;
+                go();
+              },
+            ],
+          ]
+        : []),
       ['Leave encounter', retreat],
     ],
     'pause',
@@ -664,7 +712,8 @@ function visit(o) {
       [routeChoice(), ['Leave', sail]],
     );
   panel(i === 3 ? 'Final battle' : 'Dragon ' + (i + 1), o.name, meet[i] + '<br><br>' + instructions, [
-    ['Start fight', () => fight(o)],
+    [tilt ? 'Start fight' : 'Set up motion', () => (tilt ? fight(o) : sensors(() => fight(o)))],
+    ...(!tilt ? [['Start without motion', () => fight(o)]] : []),
     ['Sail away', sail],
   ]);
 }
@@ -673,7 +722,9 @@ function brief(i) {
     'Harbor trial · ' + (i + 1),
     races[i],
     raceStory[i] +
-      '<br><br>Drag low to turn. The arrow points to the next target. Tap ' +
+      '<br><br>' +
+      (tilt ? 'Twist to steer. ' : 'Drag low to turn. ') +
+      'The arrow points to the next target. Tap ' +
       (S.songs.length ? 'Soar' : 'Gust') +
       ' for a burst of speed.',
     [
@@ -736,10 +787,11 @@ function finish(result) {
   if (S.practice) {
     return panel(
       'Dragon practice',
-      result === 'win' ? 'Yarrow is free' : result === 'escape' ? 'You escaped' : 'Ship lost',
+      result === 'win' ? 'Yarrow is free' : 'Ship lost',
       (result === 'win'
         ? 'The curse breaks. In the story, each freed dragon gives you a song.'
-        : 'Turn across the red path, then fire while Yarrow rests.') + ' Your voyage is unchanged.',
+        : 'Look toward Yarrow and aim at its head. Change speed when it roars.') +
+        ' Your voyage is unchanged.',
       [
         [
           'Try again',
@@ -752,26 +804,13 @@ function finish(result) {
       ],
     );
   }
-  if (result === 'escape') {
-    S.hp = max(1, S.hp);
-    save();
-    return panel(
-      'Out of danger',
-      'You escaped',
-      'The dragon is still out there. Dock at any port to repair your ship.',
-      [
-        ['Sail to repairs', () => courseTo(S.home, true)],
-        ['Try again', () => fight(o)],
-      ],
-    );
-  }
   if (result === 'lost') {
     S.hp = S.max;
     save();
     return panel(
       'The tide lets go',
       'Still breathing',
-      'Your hull is repaired. Steer across the red path before the dragon charges. Hold Fire while it recovers.',
+      'Your hull is repaired. When the dragon roars, speed up or slow down to dodge its ram.',
       [
         ['Try again', () => fight(o)],
         ['Withdraw', sail],
@@ -821,7 +860,7 @@ function courseTo(j, assist) {
   if (assist) S.autoTrim = true;
   side = 0;
   sail();
-  if (assist) notify('Auto-sailing · Drag low to take over');
+  if (assist) notify(tilt ? 'Twist to take over' : 'Auto-sailing · Drag low to take over');
 }
 function chartArt(j) {
   const coord = (n) => 200 + n / 3.325;
@@ -924,7 +963,7 @@ function advice() {
   panel(
     'Helm guide',
     'Read the wind',
-    'Drag low to steer. You can sail directly into the wind, but sailing across it is faster. Tap Gust or Soar for a burst of speed.<br><br>Swipe high to look over the side while you hold course. Tap a marked pearl to collect it. Tap Helm to face forward.<br><br>On the chart, Steer myself marks your target. Auto-sail takes you there. Drag to take over. With manual trim on, drag up or down to match the suggested percentage.',
+    'With motion on, twist to turn and tip forward to accelerate. Look left or right to keep steering from the rail. With touch, drag low to steer. You can sail directly into the wind, but sailing across it is faster. Tap Gust or Soar for a burst of speed.<br><br>Swipe high to look over the side while you hold course. Tap a marked pearl to collect it. Tap Helm to face forward.<br><br>On the chart, Steer myself marks your target. Auto-sail takes you there. Drag to take over. With manual trim on, drag up or down to match the suggested percentage.',
     [['Back', log]],
   );
 }
@@ -953,7 +992,19 @@ function log() {
         },
       ],
       ['Sea chart', () => chart()],
-      [tilt ? 'Disable tilt' : 'Enable tilt steering', sensors],
+      [tilt ? 'Recenter motion' : 'Set up motion', () => sensors()],
+      ...(tilt
+        ? [
+            [
+              'Disable motion',
+              () => {
+                tilt = false;
+                motion = null;
+                sail();
+              },
+            ],
+          ]
+        : []),
       [
         mute ? 'Sound on' : 'Sound off',
         () => {
@@ -973,36 +1024,113 @@ function log() {
     ],
   );
 }
-async function sensors() {
-  if (tilt) {
-    tilt = false;
-    return log();
+let frameZero = null,
+  motion = null,
+  latest = null,
+  screenAngle = null,
+  manualLook = null,
+  lift = 0;
+function orientation(e) {
+  if (!tilt || ![e.alpha, e.beta, e.gamma].every(Number.isFinite)) return;
+  const rotation = window.orientation ?? window.screen?.orientation?.angle ?? 0;
+  if (screenAngle !== rotation) {
+    screenAngle = rotation;
+    frameZero = null;
   }
-  try {
-    let d = window.DeviceOrientationEvent;
-    if (!d || (d.requestPermission && (await d.requestPermission()) !== 'granted')) throw Error();
-    origin = null;
-    tilt = true;
-    lastTilt = 0;
-    sail();
-    notify('Hold level to calibrate');
-    setTimeout(() => {
-      if (tilt && !lastTilt) {
-        tilt = false;
-        notify('Tilt unavailable · Drag to steer');
-      }
-    }, 1700);
-  } catch {
-    notify('Tilt unavailable · Drag to steer');
+  latest = basis(e, rotation);
+  lastTilt = performance.now();
+  if (!frameZero) center();
+  motion = readMotion(latest, frameZero, motion?.side || 0);
+  if (mode === 'setup' && $('axes')) {
+    $('axes').innerHTML =
+      '<b>' +
+      stationName(motion.side) +
+      '</b> · ' +
+      Math.round((motion.look * 180) / PI) +
+      '°<br>' +
+      axisHint(motion.side) +
+      '<br>' +
+      (motion.turn < -0.08 ? '← Left' : motion.turn > 0.08 ? 'Right →' : 'Straight') +
+      ' · ' +
+      (motion.power > 0.08 ? 'Faster' : motion.power < -0.08 ? 'Slower' : 'Cruise');
+    ui.querySelector('.go').disabled = false;
   }
 }
-addEventListener('deviceorientation', (e) => {
-  if (!tilt || e.gamma == null) return;
-  let v = e.gamma;
-  if (origin == null) origin = v;
-  lean = clamp((v - origin) / 18, -1, 1);
-  lastTilt = performance.now();
-});
+function center() {
+  if (!latest) return;
+  frameZero = neutral(latest);
+  motion = readMotion(latest, frameZero);
+  manualLook = null;
+  lift = 0;
+  side = 0;
+  lean = 0;
+}
+function setup(next) {
+  paused = true;
+  tilt = true;
+  latest = frameZero = motion = null;
+  lastTilt = 0;
+  panel(
+    'Motion check',
+    'Face forward',
+    'Hold your phone comfortably, screen facing you. Twist like a steering wheel to turn the boat. Point the phone left or right like a camera to look over the rail. Test each direction below. Face forward again and tap Center &amp; play.<br><br><span id=axes>Waiting for motion…</span>',
+    [
+      [
+        'Center & play',
+        () => {
+          center();
+          next();
+        },
+      ],
+      [
+        'Use touch instead',
+        () => {
+          tilt = false;
+          motion = null;
+          next();
+        },
+      ],
+    ],
+    'setup',
+  );
+  ui.querySelector('.go').disabled = true;
+  setTimeout(() => {
+    if (mode === 'setup' && !latest && $('axes'))
+      $('axes').textContent = 'No motion readings. Open in Safari and allow motion access, or use touch.';
+  }, 2200);
+}
+async function sensors(next = () => sail()) {
+  paused = true;
+  try {
+    const d = window.DeviceOrientationEvent;
+    if (!d || (d.requestPermission && (await d.requestPermission()) !== 'granted')) throw Error();
+    addEventListener('deviceorientation', orientation);
+    setup(next);
+  } catch {
+    tilt = false;
+    motion = null;
+    panel(
+      'Motion unavailable',
+      'No motion access',
+      'Open in Safari and allow Motion and Orientation access. You can also use the station buttons and drag to aim.',
+      [
+        ['Use touch', next],
+        ['Try again', () => sensors(next)],
+      ],
+      'setup',
+    );
+  }
+}
+function chooseStation(k) {
+  if (!['fight', 'sail'].includes(mode) || k === side) return;
+  side = k;
+  held = null;
+  ctx.aim = ctx.salvage = null;
+  if (b) b.fire = false;
+  if ($('stick')) $('stick').style.display = 'none';
+  note(k ? 330 : 440, 0.22, 0.04);
+  refresh();
+}
 function reveal() {
   page('reveal');
   S.sceneTime = 0;
@@ -1065,13 +1193,15 @@ function end(choice) {
 }
 const cv = document.querySelector('canvas');
 cv.onpointerdown = (e) => {
-  if (!['fight', 'sail'].includes(mode) || held) return;
+  if (!['fight', 'sail'].includes(mode) || held || (b && tilt)) return;
   unlock();
   cv.setPointerCapture(e.pointerId);
   held = {
     x: e.clientX,
     y: e.clientY,
     turn: 0,
+    look: manualLook ?? (side * PI) / 2,
+    lift,
     high: !b && (e.clientY < innerHeight * 0.43 || !!side),
     id: e.pointerId,
     sheet: S.sheet,
@@ -1090,14 +1220,13 @@ cv.onpointermove = (e) => {
     return;
   }
   if (b) {
-    const r = hypot(dx, dy);
-    if (r > 6) {
-      b.goal = atan2(-dx, -dy);
-      b.throttle = cap(r / 45);
-      held.moved = true;
+    if (side && !tilt) {
+      manualLook = cap(held.look + dx / 310, -2.28, 2.28);
+      lift = cap(held.lift - dy / 118, -1.7, 1.7);
+    } else {
+      held.turn = cap(dx / 60, -1, 1);
+      held.power = cap(-dy / 65, -1, 1);
     }
-    $('stick').firstChild.style.transform =
-      'translate(' + (dx * 28) / max(44, r) + 'px,' + (dy * 28) / max(44, r) + 'px)';
     return;
   }
   if (abs(dx) + abs(dy) < 5) return;
@@ -1122,10 +1251,6 @@ function resonate(x, y) {
 }
 cv.onpointerup = (e) => {
   if (!held || e.pointerId !== held.id) return;
-  if (b && !held.moved && ctx.target && hypot(e.clientX - ctx.target.x, e.clientY - ctx.target.y) < 65) {
-    fireStart();
-    b.fire = false;
-  }
   if (held.high && hypot(e.clientX - held.x, e.clientY - held.y) < 20) resonate(e.clientX, e.clientY);
   held = null;
   if ($('stick')) $('stick').style.display = 'none';
@@ -1140,19 +1265,20 @@ onkeydown = (e) => {
   if (b && e.code === 'KeyF') fireStart();
   if (e.code === 'Space') {
     e.preventDefault();
-    b ? jump() : gust();
+    b ? fireStart() : gust();
   }
-  if (!b && e.code === 'KeyQ') switchTo(-1);
-  if (!b && e.code === 'KeyE') switchTo(1);
-  if (!b && e.code === 'KeyW') switchTo(0);
+  if (e.code === 'KeyQ') switchTo(-1);
+  if (e.code === 'KeyE') switchTo(1);
+  if (e.code === 'KeyW') switchTo(0);
   if (e.code === 'Escape') pause();
 };
 onkeyup = (e) => {
   keys[e.code] = false;
-  if (b && e.code === 'KeyF') b.fire = false;
+  if (b && ['KeyF', 'Space'].includes(e.code)) b.fire = false;
 };
 function event(msg) {
   if (msg === 'shoot') {
+    note(172, 0.34, 0.18, 0, 38);
     note(875, 0.19, 0.078, 0, 246);
     return;
   }
@@ -1182,16 +1308,11 @@ function event(msg) {
   notify(msg, 1200);
 }
 function step(dt) {
-  let steer =
-    held && !held.high
-      ? held.turn
-      : keys.ArrowLeft
-        ? -1
-        : keys.ArrowRight
-          ? 1
-          : tilt && performance.now() - lastTilt < 640
-            ? lean
-            : 0;
+  const fresh = tilt && motion && performance.now() - lastTilt < 1800;
+  if (tilt && motion) chooseStation(motion.side);
+  lean = smooth(lean, fresh ? motion.turn : 0, 11, dt);
+  let steer = held && !held.high && !tilt ? held.turn : keys.ArrowLeft ? -1 : keys.ArrowRight ? 1 : lean;
+  let throttle = keys.ArrowUp ? 1 : keys.ArrowDown ? -1 : fresh ? motion.power : held?.power || 0;
   boost = max(0, boost - dt);
   if (b) {
     if (b.victory) {
@@ -1199,21 +1320,14 @@ function step(dt) {
       if (b.victory >= 0.98) finish('win');
       return;
     }
-    const dx = Number(!!keys.ArrowRight) - Number(!!keys.ArrowLeft),
-      dy = Number(!!keys.ArrowDown) - Number(!!keys.ArrowUp);
-    if (dx || dy) {
-      b.goal = atan2(-dx, -dy);
-      b.throttle = 1;
-    } else if (!held) {
-      b.throttle = 0.12;
-      if (tilt && performance.now() - lastTilt < 640) b.goal = wrap(b.goal - lean * dt * 2.7);
-    }
+    b.turn = steer;
+    b.power = throttle;
+    if (b.fire && side && ctx.aim?.side === side) shoot(S, b, ctx.aim, event);
     const result = duelStep(S, b, dt, event);
     if (result === 'win') {
       b.victory = 0.001;
       b.shots = [];
-      b.embers = [];
-      b.zones = [];
+
       b.sparks = [];
       b.fire = false;
       b.phase = 'recover';
@@ -1223,22 +1337,23 @@ function step(dt) {
   }
   S.clock += dt;
   let g = target();
+  if (tilt && (abs(steer) > 0.2 || abs(throttle) > 0.24)) S.assist = false;
   if (S.assist && g && !run) {
     steer = -pilot(S, g);
     if (!side && dist(g) > 110 && boost <= 0 && abs(wrap(bearing(g) - S.a)) < 0.19) gust();
   } else if (!side && S.assist) S.assist = false;
   let auto = S.autoTrim;
-  if (side) {
+  if (side && !tilt) {
     S.autoTrim = false;
     S.turn = S.rudder = 0;
   }
-  helm(S, dt, { steer: side ? 0 : -steer, event });
+  helm(S, dt, { steer: side && !tilt ? 0 : -steer, throttle, event });
   S.autoTrim = auto;
   if (run) {
     let result = runStep(S, run, dt, event);
     if (result) return finish(result);
   } else {
-    if (g && dist(g) < 29 && (!side || S.assist)) {
+    if (g && dist(g) < 29 && (!side || tilt || S.assist)) {
       S.anchored = true;
       S.assist = false;
       S.boost = 0;
@@ -1279,7 +1394,7 @@ function frame(ms) {
     time += dt;
     if (S.ending) S.sceneTime = (S.sceneTime || 0) + dt;
   }
-  if (['fight', 'sail'].includes(mode)) {
+  if (!paused && ['fight', 'sail'].includes(mode)) {
     let left = dt;
     while (left > 0 && ['fight', 'sail'].includes(mode)) {
       let sub = min(1 / 60, left);
@@ -1293,7 +1408,15 @@ function frame(ms) {
     if (mode === 'sail' && Math.floor(time / 4) !== Math.floor((time - dt) / 4)) save();
   }
   music(dt);
-  Object.assign(ctx, { side, dt, run, fight: b, goal: mode === 'sail' ? target() : null });
+  Object.assign(ctx, {
+    side,
+    look: tilt && motion ? motion.look : manualLook,
+    lift: tilt && motion ? motion.lift : lift,
+    dt,
+    run,
+    fight: b,
+    goal: mode === 'sail' ? target() : null,
+  });
   draw(S, time, mode, ctx);
   if (b && $('wash')) $('wash').style.opacity = b.flash * 1.65;
   if ($('aim')) {
