@@ -1,13 +1,17 @@
 export const names = ['Mara', 'Tavi', 'Old Finn'];
 export const talents = [
-  'Recover 2 hull after every chain of four or more.',
-  'Add 3 power to every Sun chain.',
-  'Carry half your unused guard into the next turn.',
+  'Draw in lights from farther away in a duel.',
+  'Resonant songs deal 2 more power.',
+  'Leap again half a second sooner.',
 ];
 export const titles = ['The Cartographer', 'The Glassblower', 'The Last Diver'];
 export const beasts = ['Yarrow', 'Red Wake', 'Lullaby', 'The Undertide'];
 export const spoils = ['Sea-glass keel', 'Copper heart', 'Moon compass'];
-export const powers = ['+10 maximum hull', '+2 power to every chain', 'Begin battles with a full chorus'];
+export const powers = [
+  'Charge your song 20% faster',
+  '14% more speed under sail',
+  'Start each duel fully charged',
+];
 export const prelude = [
   '“Your sister came through here in a boat with no shadow. She paid me to leave the lighthouse burning. That was eleven winters ago.”',
   '“I used to make windows. Then the sea rose to the second floor. Now I make bottles for people with something left to say.”',
@@ -57,7 +61,7 @@ export function generate(seed, rand) {
     );
   }
   place('crown', 3, 0, 0, beasts[3]);
-  return {
+  return expand({
     seed,
     sites,
     x: 0,
@@ -75,99 +79,57 @@ export function generate(seed, rand) {
     dest: 0,
     home: 0,
     boost: 0,
-  };
+  });
 }
-export const lesson =
-  'Drag through matching notes, including diagonals. Release to sing. Longer chains hit harder. Gold stars match anything.';
-export const symbols = ['☀', '⬡', '✚', '✦'],
-  colors = ['#eb573a', '#197ad4', '#139e76', '#ffbe3d'];
-export function begin(s, o) {
-  let id = o.id,
-    hp = [48, 86, 112, 186][id];
-  return {
-    id,
-    hp,
-    max: hp,
-    turn: 0,
-    guard: 0,
-    energy: s.relics.includes(2) ? 8 : 0,
-    tiles: Array.from({ length: 20 }, roll),
-    chain: [],
-    streak: 0,
-  };
-}
-function roll() {
-  let x = Math.random();
-  return x < 0.38 ? 0 : x < 0.69 ? 1 : x < 0.94 ? 2 : 3;
-}
-export function link(b, i) {
-  let p = b.chain,
-    last = p.at(-1);
-  if (p.length > 1 && i === p.at(-2)) {
-    p.pop();
-    return true;
+export function expand(s) {
+  let seed = s.seed,
+    next = () => {
+      seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
+      return seed / 4294967296;
+    };
+  for (let p of [...s.sites, s]) {
+    p.x *= 3.46;
+    p.z *= 3.46;
   }
-  if (p.includes(i)) return false;
-  if (
-    p.length &&
-    (Math.abs((i % 5) - (last % 5)) > 1 || Math.abs(Math.floor(i / 5) - Math.floor(last / 5)) > 1)
-  )
-    return false;
-  let type = p.map((j) => b.tiles[j]).find((x) => x !== 3);
-  if (type != null && b.tiles[i] !== 3 && b.tiles[i] !== type) return false;
-  p.push(i);
-  return true;
-}
-export function danger(b) {
-  return (
-    [
-      [4, 6, 3, 9],
-      [5, 5, 12],
-      [9, 4, 8, 14],
-      [8, 13, 5, 17],
-    ][b.id][b.turn % [4, 3, 4, 4][b.id]] + (b.turn > 14 ? 3 : 0)
-  );
-}
-export function predict(s, b) {
-  let n = b.chain.length,
-    type = b.chain.map((i) => b.tiles[i]).find((x) => x !== 3) ?? 0;
-  let base = s.level + (s.relics.includes(1) ? 2 : 0);
-  let damage = base + (type === 0 ? n * 3 + (s.crew.includes(1) ? 3 : 0) : n) + Math.max(n - 3, 0) * 2;
-  if (b.id === 1 && type === 1 && danger(b) >= 10) damage += n * 3;
-  if (b.id === 2 && type === 2) damage *= 2;
-  if (b.id === 3 && b.turn % 2 && type === 0) damage = Math.ceil(damage / 2);
-  return {
-    type,
-    n,
-    damage,
-    guard: type === 1 ? n * 4 : 0,
-    heal: (type === 2 ? n * 3 : 0) + (s.crew.includes(0) && n >= 4 ? 2 : 0),
-  };
-}
-export function resolve(s, b, chorus = false) {
-  let { type, n, damage, guard, heal } = predict(s, b);
-  if (chorus) {
-    if (b.energy < 8) return;
-    b.energy = 0;
-    damage = 19 + s.songs.length * 4;
-    guard = 30;
-    heal = 3;
-  } else {
-    if (!n) return;
-    b.energy = Math.min(8, b.energy + n);
-    for (let x = 0; x < 5; x++) {
-      let pile = [];
-      for (let i = x; i < 20; i += 5) if (!b.chain.includes(i)) pile.push(b.tiles[i]);
-      while (pile.length < 4) pile.unshift(roll());
-      for (let y = 0; y < 4; y++) b.tiles[x + y * 5] = pile[y];
+  s.trials = [false, false, false];
+  s.pearls = [];
+  s.visited = [];
+  s.upgrades = 0;
+  for (let id = 0; id < 3; id++) {
+    let a = s.sites[id * 3],
+      b = s.sites[id * 3 + 1],
+      c = s.sites[id * 3 + 2],
+      d = s.sites[((id + 1) % 3) * 3];
+    for (let [u, v] of [
+      [a, b],
+      [b, c],
+      [c, d],
+      [c, s.sites[9]],
+    ]) {
+      for (let k = 1; k <= 5; k++) {
+        let t = k / 6;
+        s.pearls.push({
+          x: u.x + (v.x - u.x) * t + 25 * (next() - 0.5),
+          z: u.z + (v.z - u.z) * t + 25 * (next() - 0.5),
+        });
+      }
     }
   }
-  b.chain = [];
-  b.hp = Math.max(0, b.hp - damage);
-  let incoming = b.hp ? danger(b) : 0,
-    loss = Math.max(0, incoming - guard - b.guard);
-  s.hp = Math.max(0, Math.min(s.max, s.hp + heal) - loss);
-  b.guard = s.crew.includes(2) ? Math.floor(Math.max(0, guard + b.guard - incoming) / 2) : 0;
-  b.turn++;
-  return { damage, loss };
+  if (!s.clock) {
+    s.z = s.sites[0].z + 147;
+    for (let j = 0; j < 3; j++) s.pearls.push({ x: 3 * Math.sin(j * 2), z: s.z - 30 * (1 + j) });
+  }
+  s.songs.forEach((i) => (s.trials[i] = true));
+  s.edition = 2;
+  return s;
 }
+export const stories = [
+  'A skiff lies in pieces beneath the lighthouse. Mara pushes a sealed logbook into your hands. “The courier never came back. Follow the signal fires. If the last one is burning, my brother made it.”',
+  'The keeper drops his telescope. “It’s the glass tide. Three of ours are still on the rocks.” A brass launch bell starts ringing on its own.',
+  'A black sail appears outside the harbor. Finn stops breathing for a moment. “That’s my old boat. I watched it sink. Beat it home and the sea has to give back what it took.”',
+];
+export const epilogues = [
+  'The last lamp is warm. A boy in a coat three sizes too big is feeding it pages of a shipping ledger. “I was starting to run out of names.” He hands you a bronze tuning fork.',
+  'The third keeper climbs out with something under her coat. A lamp, its flame burning underwater. “Take this. She said it would know your voice.”',
+  'A man steps down from the empty mast, tips his hat to Finn and vanishes. On the deck lies a silver whistle. It is still full of air.',
+];
