@@ -1,198 +1,22 @@
-<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="arcade:game" content="9"><meta name="theme-color" content="#101935"><meta name="description" content="A two-hero pixel RPG. Follow the clues, enter Bellvault and choose an ending. Tap to travel."><title>The Hollow Bell</title>
-<style>
-*{box-sizing:border-box;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
-body{margin:0;background:#080d1c;color:#fff4db;font:16px Georgia,serif;display:grid;place-items:center;min-height:100dvh}
-body:before{content:"";position:fixed;inset:-20px;background:center/cover var(--world);filter:blur(18px) brightness(.23);z-index:-1}
-main{width:min(100%,max(390px,68dvh),680px);background:#0c142a;box-shadow:0 0 50px #0009;position:relative}
-header,footer,.row{display:flex;align-items:center;gap:10px}header{height:56px;padding:0 13px;border-bottom:2px solid #d7b56e}
-strong{font-size:clamp(18px,5vw,23px);font-weight:normal;font-variant:small-caps;letter-spacing:1px;margin-right:auto}
-button{font:inherit;background:linear-gradient(#263e6e,#132347);color:inherit;cursor:pointer;border:1px solid #849ac0;border-radius:4px;min-height:42px;padding:7px 11px;box-shadow:inset 0 0 0 2px #0a1328,0 2px #060b18}
-button:active{filter:brightness(1.6)}button:disabled{opacity:.55}header button{font-size:21px;width:42px;padding:0;background:none;border:0;box-shadow:none;color:#ffe1a1}
-#scene{width:100%;aspect-ratio:1;position:relative;background:center/cover;overflow:hidden;isolation:isolate}
-canvas{image-rendering:pixelated;vertical-align:middle}
-#land,#fx{position:absolute;width:100%;height:100%;pointer-events:none;left:0;top:0}
-#fx{z-index:3}
-.pin{position:absolute;transform:translate(-50%,-50%);background:none;border:0;box-shadow:none;white-space:nowrap;padding:0;display:grid;justify-items:center;align-content:center;gap:3px;z-index:4}
-.pin span,#location{font:bold 14px Georgia;background:#09142eeb;border:1px solid #e1ca93;padding:5px 9px;border-radius:3px;box-shadow:0 2px 0 #071120;text-shadow:1px 1px #000}
-.pin.quest span{background:#53311d;color:#ffebaa;border-color:#ffdc72}
-.pin i{font:bold 21px monospace;color:#ffdf63;text-shadow:2px 2px #331720,-1px -1px #331720;animation:bob 1s infinite alternate}
-@keyframes bob{to{translate:0 -5px}}
-#hero{position:absolute;transform:translate(-50%,-85%);transition:left .45s linear,top .45s linear;z-index:2;pointer-events:none}
-#location{position:absolute;left:10px;top:10px;z-index:5}
-#panel,dialog{background:linear-gradient(125deg,#243f81,#162d62 45%,#0c1940);border:3px ridge #e4d9b9;border-radius:6px;box-shadow:inset 0 0 0 2px #080e23;padding:14px;color:#fff7e7}
-#panel{min-height:130px;position:relative;z-index:6}
-h3,small{color:#ffda87;margin:0;font: bold 13px monospace;letter-spacing:1.4px;text-transform:uppercase}
-p{line-height:1.35;margin:7px 0 11px;font-size:clamp(16px,3.9vw,19px);text-shadow:1px 2px #060e27}
-#actions{display:flex;flex-wrap:wrap;gap:6px}#actions button{flex:1;white-space:nowrap;font-size:15px}
-.primary{border-color:#ffda83;color:#ffe6aa;background:linear-gradient(#414f7b,#1a2855)}
-footer{padding:10px;justify-content:space-around}footer .row{flex:1;gap:6px}footer .row>div{flex:1}footer b{font-size:15px}footer small{display:block;font:12px monospace;letter-spacing:0;color:#d0e4ff}
-meter{width:93%;height:10px;display:block;accent-color:#5bddb5}
-dialog{width:min(92%,410px);padding:22px}dialog::backdrop{background:#04091ccc}dialog button{width:100%;margin-top:8px}input{font:18px monospace;background:#0a1537;border:1px solid #9fb9d8;color:white;width:100%;padding:10px}
-@media(max-height:700px){header{height:45px}footer{padding:5px}#panel{padding:10px}}
-</style>
-<main><header><canvas id=logo width=15 height=16 style="width:30px"></canvas><strong>The Hollow Bell</strong><button id=music aria-label="Toggle music">♫</button><button id=menu aria-label="Game menu">☰</button></header>
-<div id=scene><canvas id=land width=240 height=240></canvas><div id=pins></div><div id=hero></div><canvas id=fx width=240 height=240></canvas><div id=location></div></div>
-<section id=panel><h3 id=title></h3><p id=copy></p><div id=actions></div></section><footer></footer></main><dialog></dialog>
-<template id="card"><svg viewBox="0 0 160 110" xmlns="http://www.w3.org/2000/svg"><circle cx="80" cy="53" r="43" fill="#35477a"/><path fill="#ffce69" d="M76 22h8v7h8v6h6v10h4v21h6v6h6v6H46v-6h6v-6h6V45h4V35h6v-6h8zM73 81h14v6h-4v4h-6v-4h-4z"/><path fill="#fff4ac" d="M69 39h7v6h-5v18h-6V45h4zM20 32h4v-5h3v5h5v3h-5v5h-3v-5h-4zM123 64h6v-6h3v6h6v3h-6v6h-3v-6h-6z"/></svg></template><script>const bellMaps=[]</script><script src="../hollow-bell/map0.js"></script><script src="../hollow-bell/map1.js"></script><script src="../hollow-bell/map2.js"></script><script src="../hollow-bell/map3.js"></script><script>const images=bellMaps;document.body.style.setProperty('--world','url('+images[0]+')');
-const $=s=>document.querySelector(s),scene=$('#scene'),land=$('#land').getContext('2d'),fx=$('#fx').getContext('2d'),hero=$('#hero'),modal=$('dialog')
-function pixels(c,rows,p,x=0,y=0,n=1){rows.split('/').forEach((r,j)=>[...r].forEach((v,i)=>{if(p[v]){c.fillStyle=p[v];c.fillRect(x+i*n,y+j*n,n,n)}}))}
-pixels($('#logo').getContext('2d'),'......ggg/......g.g/.....yyyyy/....ywyyggg/...ywyyygggd/...ywyyygggd/...ywyyygggd/...yyyyggggd/..ywyggggggdd/.yyyyyyyyyyggd/.ddddddddddddd/......ggy/.......g',{g:'#d99540',y:'#ffda78',w:'#fffbd7',d:'#975434'})
-function sprite(k,size=44){
- let a=document.createElement('canvas');a.width=16;a.height=22;a.style.width=size+'px'
- let [h,l,b,r]=[['#a23332','#ff9554','#314787','#739dce'],['#306677','#8be6e5','#743470','#db6aa0'],['#72503f','#ffc657','#136363','#6ebe82'],['#68657e','#f3ebda','#5a3c71','#ae83d2'],['#77302e','#ffc284','#922e42','#de5040']][k]
- pixels(a.getContext('2d'),'......xx..x/....xxllxxhx/...xlllllllhx/..xllwlllllhhx/..xlhlllhllhhx/.xhhhlhhshlhhx/.xhshsxxssxshx/..xhssxxssxsx/...xhssssssx/..xhhxoooyxxx/.xhhxrryybbbx/.xhxrbrwbbbrbx/.xxssxbwbbxssx/..xssxggggxssx/...xxbyyyybxx/....xbrbbbrx/...xrbxxxxbrx/...xxx....xxx/...xggx..xggx/..xgggx..xgggx/..xxxxx..xxxxx',{x:'#171329',l,h,b,r,s:'#ffcca0',w:'#fffbe6',o:'#e14733',y:'#ffce50',g:'#754533'})
- return a
-}
-let audio,beat=0,on=false
-function note(m,d=.18,v=.045,type='triangle'){if(!on)return;let a=audio,o=a.createOscillator(),g=a.createGain();o.type=type;o.frequency.value=440*2**((m-69)/12);o.connect(g).connect(a.destination);g.gain.value=v;g.gain.exponentialRampToValueAtTime(.0001,a.currentTime+d);o.start();o.stop(a.currentTime+d)}
-$('#music').onclick=async()=>{audio??=new AudioContext();await audio.resume();on=!on;$('#music').textContent=on?'♪':'♫';$('#music').style.color=on?'#7affcd':'';note(76)}
-setInterval(()=>{if(!on)return;let i=beat++%32,m=[50,46,53,48][i>>3]+(s.place===2?5:0);if(i%4===0)note(m-12,1,.09);note(m+[0,7,12,15,19,15,12,7][i%8],.6,.04);if(i%2===0)note(m+[24,22,19,15,17,19,22,24,26,24,19,15,19,17,12,14][i>>1],.7,.021,'square')},205)
-const towns=['The Reach','Cinderwick','Frostmere','Saltwind','Bellvault'],folk=['','Ivo','Sister Edda','Pip'],local=['','The night shift brought a canary out of the mill. It sings in perfect time with the pistons.','We leave a lantern burning for every lost climber. That ridge used to be dark.','The tide left a piano on the quay. At low water the crabs play waltzes.']
-let s,q,busy=false,fight=null,points=[],clock=0
-function generate(seed){
- let z=seed>>>0,rand=n=>{z=(Math.imul(1664525,z)+1013904223)>>>0;return Math.floor(z/4294967296*n)}
- let route=[1,2,3];let a=route.splice(rand(3),1)[0],b=route.splice(rand(2),1)[0],c=route[0]
- let plot=[
- ['The Borrowed Hour','Yesterday lasted twenty-five hours. Today the sun won’t rise.','I bought an hour from the bell to say goodbye to my father. It keeps taking another.','Give time back','Keep one minute','The clocks race forward. For the first time in years every clock agrees.','In the space between two ticks, a father hears the words his child had rehearsed.'],
- ['Choir of Glass','Every child in the Reach woke up singing the same note. None can speak.','I asked the bell to sing my little brother to sleep. It borrowed a thousand voices.','Break the spell','Join the choir','A thousand children pause for breath. Then a thousand different questions.','You take up the note. One by one the children drop out, laughing. Your voice is gone by dawn.'],
- ['The Last Crossing','The dead arrived on the morning ferry. Now the living are fading.','I rang for my sister. I thought she’d come alone. Now the ferry wants a soul for every passenger.','Send them home','Pay the fare','The dead wave from the stern. The living stand solid in the morning mist.','You give the ferry your memories of the dead. They stay, strangers to you alone.']
- ][rand(3)]
- return {a,b,c,plot,clue:['a brass tooth','a blue ribbon','a ferry token'][rand(3)],weak:rand(2),flip:rand(2),boss:['Gilt Moth','Moon Moth','Cinder Moth'][rand(3)]}
-}
-function start(seed){s={seed,place:0,step:0,hp:[78,60],mp:[8,12],tonic:3,gold:18,level:1,pos:[50,56],room:0};q=generate(seed);render()}
-function save(){try{localStorage.hollow1=JSON.stringify(s)}catch{}}
-function stats(){
- let f=$('footer');f.replaceChildren()
- ;['Rook','Linn'].forEach((name,i)=>{let el=document.createElement('div');el.className='row';el.append(sprite(i,34));el.insertAdjacentHTML('beforeend','<div><b>'+name+'</b><meter min="0" max="'+max(i)+'" value="'+s.hp[i]+'"></meter><small>HP '+s.hp[i]+' · MP '+s.mp[i]+'</small></div>');f.append(el)})
-}
-function max(i){return [78,60][i]+(s.level-1)*8}
-function heal(){s.hp=[max(0),max(1)];s.mp=[8,12]}
-function button(el,label,fn,cls=''){let a=document.createElement('button');a.textContent=label;a.className=cls;a.onclick=()=>{if(!busy){note(79);fn()}};el.append(a);return a}
-function panel(t,p,...opts){$('#title').textContent=t;$('#copy').textContent=p;let el=$('#actions');el.replaceChildren();opts.forEach(([l,f],i)=>button(el,l,f,i?'':'primary'));stats()}
-function move(x,y){hero.style.left=x+'%';hero.style.top=y+'%'}
-function pin(x,y,l,fn,k,goal=false){
- let a=button($('#pins'),'',()=>{busy=true;move(x,y+6);setTimeout(()=>{busy=false;fn()},460)},'pin'+(goal?' quest':''))
- a.style.left=x+'%';a.style.top=y+'%';if(goal)a.innerHTML='<i>◆</i>';if(k!=null)a.append(sprite(k,40));a.insertAdjacentHTML('beforeend','<span>'+l+'</span>')
-}
-function go(p){s.place=p;render()}
-function goal(){return [q.a,q.b,q.c,4,4,4][s.step]}
-function objective(){return ['Find '+folk[q.a]+' in '+towns[q.a]+'.','Show '+q.clue+' to '+folk[q.b]+' in '+towns[q.b]+'.','Confront '+folk[q.c]+' in '+towns[q.c]+'.','Enter Bellvault and light both seals.','Reach the bell beyond the seals.','Decide the fate of the bell.','The bell is silent.'][s.step]}
-function render(){
- save();fight=null;let p=s.place
- $('#pins').replaceChildren();hero.replaceChildren(sprite(0,44));hero.style.transition='none';move(...(p===0?s.pos:p===4?rooms()[s.room]:[50,68]));void hero.offsetWidth;hero.style.transition=''
- scene.style.backgroundImage=p===4?'none':'url('+images[p]+')';land.clearRect(0,0,240,240);$('#location').textContent=towns[p]
- if(!p){
- points.forEach(([x,y],i)=>pin(x,y,towns[i+1],()=>{s.pos=[x,y+11];go(i+1)},null,goal()===i+1))
- panel(q.plot[0],s.step?objective():q.plot[1]+' '+objective(),['Travel to '+(towns[goal()]||'Cinderwick'),()=>$('#pins').children[(goal()||1)-1].click()],['Party',menu])
- }else if(p===4)dungeon()
- else{
- pin(48,41,folk[p],talk,p+1,p===goal());pin(20,64,'Inn',inn,3);pin(80,59,'Trader',shop,4)
- panel(towns[p],['','Copper roofs shiver with the thunder of the foundry.','Snow muffles your footsteps. Somewhere a music box plays.','Salt on the wind, saffron on the stalls.'][p],['Talk to '+folk[p],talk],['World map',()=>go(0)])
- }
-}
-function inn(){heal();save();panel('Innkeeper','“You two look half dead. Beds are on the house.” HP and MP restored.',['Leave',render])}
-function shop(){panel('Trader · '+s.gold+' G','Tonics restore 42 HP, even to fallen friends. You carry '+s.tonic+'.',...(s.gold>=6?[['Buy · 6 G',()=>{s.gold-=6;s.tonic++;save();shop()}]]:[]),['Leave',render])}
-function talk(){
- let p=s.place
- if(goal()!==p)return panel(folk[p],local[p],['Back',render])
- let lines=[['You hear it too? That low hum? It started when someone opened the vault.','I found '+q.clue+' caught in the lock. Take it to '+folk[q.b]+' in '+towns[q.b]+'.'],['Where did you get that? I made it for '+folk[q.c]+' in '+towns[q.c]+'.','Wait. Something followed you here!'],[q.plot[2],'Take my key. The vault seals are guarded. Use '+['fire','ice'][q.weak]+' against the '+q.boss+'.']][s.step]
- function line(i){$('#pins').style.visibility='hidden';panel(folk[p],lines[i],['Continue ▸',()=>{if(!i)return line(1);$('#pins').style.visibility='';if(s.step===1)return battle(0);s.step++;go(0)}])}line(0)
-}
-points=[[25,49],[80,28],[79,82],[43,21]]
-function rooms(){return [[50,85],[22,52],[78,52],[50,23]]}
-function vault(){
- for(let y=0;y<240;y+=8)for(let x=-8;x<240;x+=16){
- land.fillStyle=['#14142c','#1a1936','#1f2141'][Math.abs(x*13+y*3+x*y)%3];land.fillRect(x+y%16,y,15,7)}
- for(let [x,y,w,h] of [[112,56,16,154],[48,116,144,18],...rooms().map(([x,y])=>[x*2.4-28,y*2.4-23,56,46])]){
- for(let [i,c] of [[0,'#090e21'],[2,'#a89279'],[3,'#3e415f'],[5,'#565679']]){land.fillStyle=c;land.fillRect(x+i,y+i,w-i*2,h-i*2)}
- }
- for(let x of [16,78,156,218])for(let y of [45,182])pixels(land,'..a/..ya/.ywa/.aya/ggggg/.bbb/.bgb/.bgb/.bgb/ggggg',{a:'#f66147',y:'#ffc638',w:'#fff',g:'#c0925b',b:'#513d61'},x,y,2)
-}
-function dungeon(){
- vault()
- if(s.step<3)return panel('Sealed gate','Three empty keyholes stare back. '+objective(),['World map',()=>go(0)])
- if(s.step===5)return ending()
- if(s.step===6)return panel('Empty vault',s.end,['World map',()=>go(0)])
- rooms().forEach(([x,y],i)=>pin(x,y,i===0?'Exit':i===3?'Great bell':s['seal'+i]?'Lit':i===1?'West seal':'East seal',()=>{
- s.room=i
- if(!i)return go(0)
- if(i===3){if(s.step===4)return battle(2);return panel('Great bell','Two seals hold the chain in place.',['Back',render])}
- if(s['seal'+i])return render()
- if(i===1+q.flip)return battle(1)
- s.tonic+=2;heal();seal();panel('Moonwell','The water restores your party. Found two tonics.',['Continue',render])
- },null,i===3?s.step===4:i>0&&!s['seal'+i]))
- panel('Bellvault · '+(+!!s.seal1 + +!!s.seal2)+'/2 seals',s.step===4?'The chain drops. A pair of wings unfolds.':'Tap a seal to explore its chamber.',['World map',()=>go(0)])
-}
-function seal(){s['seal'+s.room]=true;if(s.seal1&&s.seal2)s.step=4;save()}
-function ending(){
- panel('Linn','“One last ring, Rook. What do we ask for?”',...[3,4].map(i=>[q.plot[i],()=>{s.end=q.plot[i+2];s.step=6;save();panel('Epilogue · '+q.plot[0],s.end,['Return',()=>go(0)],['New tale',newTale])}]))
-}
-function monster(c,x,y,n){
- let pal={a:'#141124',b:['#336776','#7a385a','#634689'][fight.type],g:'#ef9749',y:'#ffe691',w:'#fff',r:'#e6424b',l:'#85efff'}
- for(let sign of [-1,1]){
- c.save();c.translate(x,y);c.scale(sign,1)
- pixels(c,'...........aaaa/..g.......abbyya/...g....aabyygba/....g..abbygbbba/..aa..abyygbgga/.aygaabygbaayga/ayrygabgbawygaa/ayyygaggbaygba/abggabbbbggba/abllabgggga/.abaagyygbba/.agaabgbyygba/.agaabbgaygba/.aya.abbaayga/..a...abbgga/.......abba/........aa',{...pal},0,0,n);c.restore()
- }
-}
-function battle(type){
- let hp=[48,84,158][type]
- fight={type,hp,max:hp,turn:0,round:0,name:['Glasswing','Vault sentry',q.boss][type],log:'A shadow dives from above!'}
- $('#pins').replaceChildren();hero.replaceChildren();scene.style.backgroundImage='none'
- let g=land.createLinearGradient(0,0,0,240);g.addColorStop(0,'#151037');g.addColorStop(.6,'#a65976');g.addColorStop(1,'#292043');land.fillStyle=g;land.fillRect(0,0,240,240)
- land.fillStyle='#ffe9a3';land.beginPath();land.arc(76,74,39,0,7);land.fill()
- for(let j=0;j<3;j++)for(let x=0;x<241;x+=2){land.fillStyle=['#644369','#432f58','#241e42'][j];land.fillRect(x,105+j*19+15*Math.sin(x/17+j)+6*Math.cos(x/6+j)+x%5,2,150)}
- for(let y=158;y<240;y+=9)for(let x=-20;x<240;x+=25){land.fillStyle=['#514567','#47395b','#403454'][(x+20+y)%3];land.fillRect(x+y%23,y,24,8)}
- turn()
-}
-function turn(){
- let f=fight,i=f.turn
- panel(f.name+' · '+f.hp+' HP',f.log+' '+['Rook','Linn'][i]+'’s turn.',...['Attack','Fire · 3','Ice · 3','Tonic ×'+s.tonic].map((l,j)=>[l,()=>act(j)]))
- ;[...$('#actions').children].forEach((a,j)=>a.disabled=j===3?!s.tonic:j>0&&s.mp[i]<3)
-}
-function act(j){
- let f=fight,i=f.turn,weak=j===1+(q.weak^(f.type===1?1:0))
- if(j===3){let t=s.hp[0]/max(0)<s.hp[1]/max(1)?0:1;s.hp[t]=Math.min(max(t),s.hp[t]+42);s.tonic--;f.log=['Rook','Linn'][t]+' recovers.'}
- else{let d=(j?(weak?32:15)+i*6:17-6*i)+2*s.level;f.hp-=d;if(j)s.mp[i]-=3;f.log=(j&&weak?'Weak point! ':'')+d+' damage.'}
- busy=true;note(j?88:48,.45,.08,'sawtooth');f.flash=clock;f.color=['white','#ff8248','#78edff','#6affba'][j];panel(f.name,f.log)
- setTimeout(()=>{
- busy=false
- if(f.hp<=0){
- let t=f.type;fight=null;s.gold+=12;s.level++;heal()
- if(!t)s.step++;else if(t===1)seal();else s.step=5
- save();note(84,.8);panel('Victory · Level '+s.level,'Gained 12 gold. HP and MP restored. '+objective(),['Continue',()=>go(t?4:0)]);return
- }
- if(i||!s.hp[1]){
- let t=f.round++%2;if(!s.hp[t])t=1-t
- let d=[10,15,23][f.type];s.hp[t]=Math.max(0,s.hp[t]-d);f.log+=' '+['Rook','Linn'][t]+' takes '+d+'.';note(38,.32)
- if(!s.hp.some(Boolean))return panel('Fallen','The bell calls you back.',['Retry',()=>{heal();battle(f.type)}],['Retreat',()=>{heal();go(0)}])
- f.turn=s.hp[0]?0:1
- }else f.turn=1
- turn()
- },460)
-}
-const cast=[sprite(0),sprite(1)]
-function frame(t){
- clock=t;fx.clearRect(0,0,240,240)
- if(fight){
- monster(fx,76,86+Math.round(Math.sin(t/300)*4),fight.type+2)
- for(let i=0;i<2;i++)if(s.hp[i]){fx.imageSmoothingEnabled=false;fx.drawImage(cast[i],173+i*20-(fight.turn===i?9:0),121+i*35+Math.round(Math.sin(t/170)),32,44)}
- if(t-fight.flash<230){fx.fillStyle=fight.color;for(let i=0;i<30;i++)fx.fillRect(76+Math.cos(i*8)*(t-fight.flash)/5,129+Math.sin(i*8)*(t-fight.flash)/5,3,3)}
- }else{
- fx.fillStyle=s.place===1?'#ffb452':'#ffffffaa'
- for(let i=0;i<45;i++){let x=(i*173+Math.sin(t/900+i)*6+240)%240,y=(i*37+t/(s.place===1?-60:80)+24000)%240;if(s.place===2||s.place===1||s.place===4)fx.fillRect(x,y,1,1);else if((x<20||y>210)&&Math.sin(i+t/450)>.7)fx.fillRect(x,y,3,1)}
- }
- requestAnimationFrame(frame)
-}
-function menu(){
- modal.innerHTML='<h3>Party · Level '+s.level+'</h3><p>Rook & Linn · '+s.gold+' gold · '+s.tonic+' tonics</p><p>'+objective()+'</p><small>Story seed '+s.seed+'</small><p>Tap named places to travel. Gold diamonds mark your next lead. Progress saves on this device between encounters.</p>'
- button(modal,'Resume',()=>modal.close());if(!fight)button(modal,'New tale',newTale);modal.showModal()
-}
-function newTale(){
- modal.innerHTML='<h3>New tale</h3><p>Starting a new seed replaces your current adventure.</p><input aria-label="Story seed" type=number min=1 max=4294967295 value="'+(1+Math.floor(Math.random()*999999))+'">'
- button(modal,'Start adventure',()=>{let n=Number($('input').value)>>>0;modal.close();$('#pins').style.visibility='';start(n||1)});button(modal,'Cancel',()=>modal.close());if(!modal.open)modal.showModal()
-}
-$('#menu').onclick=()=>{if(!busy)menu()}
-try{s=JSON.parse(localStorage.hollow1)}catch{}
-if(s){q=generate(s.seed);render()}else start(73)
-requestAnimationFrame(frame)
-</script></html>
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover"><meta name="arcade:game" content="9"><meta name="theme-color" content="#101935"><meta name="description" content="A party-driven JRPG. Walk the Reach, master Chime and decide the fate of the bell."><title>The Hollow Bell</title>
+<link rel="stylesheet" href="../rpg/style.css"><style>
+:root{--win1:#243a71;--win2:#0d1435;--gold:#ffda86}
+.win{border-color:#e4d3ae;border-radius:4px;box-shadow:inset 0 0 0 2px #0c1332,0 2px 0 #070b22}
+#bcmd h3{font-size:14px}
+#bcmd .grid2 .opt{padding-left:14px}
+#title{justify-content:center;padding:25vh 0 0;background:linear-gradient(transparent,#180c2c22)}
+#title h1{position:static;color:#ffe7ad;font: bold clamp(25px,7vw,44px) Georgia;letter-spacing:2px}
+#title .win{width:min(84%,360px)}#title .opt{text-align:center}
+#title input{font:inherit;color:#ffda85;background:#0a1237;border:1px solid #647aba;width:8em;text-align:center;padding:6px}
+#guide{left:8px;font-size:14px;max-width:calc(100% - 106px);text-align:left;padding:4px 9px}
+#guide:active{color:#ffda85}
+@media(max-height:590px){#title{padding-top:0;overflow:auto;justify-content:flex-start}#title .win{padding:4px}}
+</style><body><template id="card"><svg viewBox="0 0 160 110" xmlns="http://www.w3.org/2000/svg"><circle cx="80" cy="53" r="43" fill="#35477a"/><path fill="#ffce69" d="M76 22h8v7h8v6h6v10h4v21h6v6h6v6H46v-6h6v-6h6V45h4V35h6v-6h8zM73 81h14v6h-4v4h-6v-4h-4z"/><path fill="#fff4ac" d="M69 39h7v6h-5v18h-6V45h4zM20 32h4v-5h3v5h5v3h-5v5h-3v-5h-4zM123 64h6v-6h3v6h6v3h-6v6h-3v-6h-6z"/></svg></template><div id="stage"><canvas id="cv"></canvas><div id="ui"></div></div><script src="../rpg/gfx.js"></script>
+<script src="../rpg/sprite3d.js"></script>
+<script src="../rpg/people.js"></script>
+<script src="../rpg/pixels.js"></script>
+<script src="../rpg/data.js"></script>
+<script src="../rpg/mini.js"></script>
+<script src="../rpg/battle.js"></script>
+<script src="../rpg/menu.js"></script>
+<script src="../hollow-bell/reach.js"></script></body></html>
