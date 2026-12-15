@@ -281,6 +281,7 @@ const Campaign = window.book && (() => {
   }else{
    const g=goal(),town=C.towns.find(t=>t.map===key)
    if(!g||key!==(g.at==='lead'?g.map:g.map+'@'+g.at)){
+    if(town?.loss&&flags().mint&&!flags()[town.event])return UI.say(town.who,town.loss)
     return UI.say(town?.who||'',town?(flags()[town.event]?town.after:town.before):'The mechanism is still.')
    }
    if(!await perform(g.lines))return

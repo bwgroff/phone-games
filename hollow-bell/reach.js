@@ -839,11 +839,11 @@ function generate(seed){
  let z=seed>>>0,rand=n=>{z=(Math.imul(1664525,z)+1013904223)>>>0;return Math.floor(z/4294967296*n)}
  let route=[1,2,3];let a=route.splice(rand(3),1)[0],b=route.splice(rand(2),1)[0],c=route[0]
  let plot=[
- ['The Borrowed Hour','Yesterday lasted twenty-five hours. Today the sun won’t rise.','I bought an hour from the bell to say goodbye to my father. It keeps taking another.','Give time back','Keep one minute','The clocks race forward. For the first time in years every clock agrees.','In the space between two ticks, a father hears the words his child had rehearsed.'],
- ['Choir of Glass','Every child in the Reach woke up singing the same note. None can speak.','I asked the bell to sing my little brother to sleep. It borrowed a thousand voices.','Break the spell','Join the choir','A thousand children pause for breath. Then a thousand different questions.','You take up the note. One by one the children drop out, laughing. Your voice is gone by dawn.'],
- ['The Last Crossing','The dead arrived on the morning ferry. Now the living are fading.','I rang for my sister. I thought she’d come alone. Now the ferry wants a soul for every passenger.','Send them home','Pay the fare','The dead wave from the stern. The living stand solid in the morning mist.','You give the ferry your memories of the dead. They stay, strangers to you alone.']
+ ['The Borrowed Hour','Every clock in the valley has struck five four times. The sun still hasn’t risen.','My father died just before sunrise. I rang the bell to have one more hour with him. Every time we get to the end, the hour starts over.','Let the morning come','Give them one last minute','The sun rises. Across the valley the clocks strike six.','The hands pause just long enough for a goodbye. Then the sun rises.'],
+ ['Choir of Glass','The children have been singing the same tune since midnight. They can’t stop long enough to eat or sleep.','My little brother was feverish. I asked the bell to sing him to sleep. He’s asleep now, but every other child in the valley has to keep singing.','Wake the boy','Let Linn take their place','The singing stops. Somewhere below, a little boy wakes up and asks for water.','Linn sings the last verse alone. By morning the children can speak again. Linn can barely whisper.'],
+ ['The Last Crossing','The morning ferry brought back people who died years ago. Now some of the living are fading away.','I rang the bell to bring my sister home. A whole ferry came back with her. The ferryman wants one of us for every passenger.','Send the ferry back','Trade Linn’s memories','The families on the pier say their goodbyes. As the boat pulls away, the missing townspeople reappear.','The ferryman accepts the bargain. Everyone comes home. Linn walks past her mother on the pier without recognizing her.']
  ][rand(3)]
- return {a,b,c,plot,clue:['a brass tooth','a blue ribbon','a ferry token'][rand(3)],weak:rand(2),flip:rand(2),boss:['Gilt Moth','Moon Moth','Cinder Moth'][rand(3)]}
+ return {a,b,c,plot,clue:['a brass key','a spare key','an iron key'][rand(3)],weak:rand(2),flip:rand(2),boss:['Gilt Moth','Moon Moth','Cinder Moth'][rand(3)]}
 }
 
 // The Hollow Bell • Reach campaign. Shared Skyshard rendering and rules, isolated save.
@@ -917,7 +917,7 @@ function build(seed){
  null,
  [[10,28],[23,14],[7,23],[25,19],[8,13],[24,10],[6,8],[27,24],[11,18],[21,16]],
  [[17,28],[12,9],[22,26],[6,16],[12,7],[23,17],[28,8],[8,25],[17,15],[19,24]],
- [[8,28],[26,19],[6,19],[15,12],[28,12],[22,24],[6,6],[17,19],[10,14],[12,21]]
+ [[8,28],[26,19],[6,19],[15,12],[28,12],[26,25],[6,6],[17,19],[10,14],[12,21]]
  ][i]
  const [start,lead,inn,forge,site,detail,loot,cache,kid,seller]=layouts
  const [sx,sy]=start
@@ -952,33 +952,34 @@ function build(seed){
  function place([x,y],cell,size,title,door){
  spots.push({x,y,cell,size,title})
  if(cell===11)return
+ if(cell===10){rect(x-2,y-4,5,5,'~');rect(x-2,y-1,5,2,'Z');return}
  const r=Math.floor(size/2)
  rect(x-r,y-size+1,size,size,'Z')
  if(door){a[y][x]='D';links[[x,y]]=[id+door,5,6,1];a[y+1][x]=road}
  }
  place(inn,base,5,'Inn','Inn');place(forge,base+1,5,port?'Bazaar':'Forge','Forge')
  place(site,base+2,snow?7:5,['','Mill','Cathedral','Beacon'][i])
- place(detail,base+3,5,['','Clockworks','Swan spring',''][i])
+ place(detail,base+3,5,['','Clockworks','Spring',''][i])
  const errand='found'+i,paid='paid'+i
  const [ask,found,thanks]=[
- [],['The mill ate my wedding ring. Would you check the wheel on the west bank?','A brass ring rolls out of the wheel. Inside it reads “Even on Sundays.”','She made me promise one day a week away from the furnace. I’ll start today.'],
- ['My brother folded a bird from his last hymn. Is it still at the cathedral?','A paper swallow rests on the cathedral steps. A single bar of music runs across its wings.','He could never sing the high notes. He’d whistle them and let the rest of us take the blame.'],
+ [],['My ring slipped off while I was working at the mill. Could you look under the wheel on the west bank?','You find a wedding ring caught between the spokes.','That’s my ring! I’ve spent half the morning searching the river.'],
+ ['My brother hid his music somewhere in the cathedral. He used to fold the sheets into little birds. Will you look for one?','A paper swallow rests on the cathedral steps. A single bar of music runs across its wings.','I remember this hymn. He used to whistle the high notes because he couldn’t reach them.'],
  ['My father left his logbook at the lighthouse. The long pier north of here leads out to it.','A salt-stiff logbook. The last page is a drawing of a little girl fishing off the pier.','That was my first catch. He drew it twice its size.']
  ][i]
  const friend=['','Mara','Ansel','Bea'][i]
  objs.push({x:site[0],y:site[1],steps:[['if',errand,[say('',found)],[say('',found),['flag',errand],say('Linn','We should bring this to '+friend+' by the south gate.')]]]})
- if(!port)objs.push({x:detail[0],y:detail[1],steps:[say('',fire?'The minute hand trembles. A boy inside the clock is holding it still with both feet.':'Water falls from the beaks in perfect silence. The ice underneath is warm.'),['heal'],say('','HP and MP restored.')]})
+ if(!port)objs.push({x:detail[0],y:detail[1],steps:[say('',fire?'You rest on the bench beneath the clock.':'You wash the road dust off in the warm spring.'),['heal'],say('','HP and MP restored.')]})
  const citizen=(key,[x,y],cloth,lines,walk=0)=>{a[y][x]=a[y][x]==='|'?'|':road;npcs.push(person(key,x,y,cloth,lines,walk))}
  citizen('lead',lead,'#bb3549',[['bell',i]])
- citizen('child',kid,'#4281a6',[say('Child',['','A cracked bell sounds like two bells arguing.','I walk backwards so it looks like I came home.','I sold a gull the same fish three times.'][i])],2)
+ citizen('child',kid,'#4281a6',[say('Child',['','My dad works at the mill. I get to pull the whistle on Saturdays.','Watch out on the stairs. I slipped twice this morning.','Don’t leave your lunch on the pier. The gulls got mine.'][i])],2)
  citizen('seller',seller,'#398768',[say('Apothecary','Supplies for the road?'),['shop','frostItems']])
  citizen(friend,[sx-1,sy-1],'#9a5da9',[['if',paid,[say(friend,thanks)],[['if',errand,[say(friend,thanks),['give','hipotion',2],['gold',75],['flag',paid],say('','Received 75 crowns.')],[say(friend,ask)]]]]])
  citizen('porter',[sx+2,sy-3],'#89684a',[say('Porter',['','Cross the canal at either bridge. Ivo works just south of the clock.','Take the west stairs, then the north stairs to the cathedral. Sister Edda keeps watch there.','Pip is counting cargo on the east jetty. Follow the market down to the sea.'][i])])
- citizen('regular',[[0,0],[29,11],[26,9],[13,18]][i],'#497b95',[say(['','Timekeeper','Organist','Fishwife'][i],['','At noon I set every clock in town by the length of that chimney’s shadow.','They hired me to play at funerals. This week they paid me to stop.','If the boat’s still here tomorrow, we’ll have to give the fish names.'][i])],2)
+ citizen('regular',[[0,0],[29,11],[26,9],[13,18]][i],'#497b95',[say(['','Timekeeper','Organist','Fishwife'][i],['','At noon I set every clock in town by the length of that chimney’s shadow.','I give lessons in the chapel. You can hear the organ all the way down the hill.','My son takes his boat out at dawn. If you want fresh fish, come by early.'][i])],2)
  for(const [x,y] of [loot,cache]){a[y][x]=ground;chests[[x,y]]={item:x===loot[0]?'hipotion':['','ether','icegem','firegem'][i],n:2}}
  const [wx,wy]=sites[i]
  MAPS.world.doors[id]=[sx,sy,1]
- map(id,a,{...LEG[id],'~':L('water'),'|':L('planks',1),'^':L('pine'),Z:L(snow?'nsnow':port?'cobble':'stone')},{name:towns[i],music,amb:fire?'bell':snow?'wind':'birds',night:snow,dusk:fire,warm:port,ambient:fire?'leaf':port?'butterfly':null,canSave:true,exitTo:['world',wx+(fire?1:port?-1:0),wy+(snow?1:0),0],npcs,links,spots,chests,objs,lead})
+ map(id,a,{...LEG[id],'~':L('water'),'|':L('planks',1),'^':L('pine'),Z:L(snow?'nsnow':port?'cobble':'grass')},{name:towns[i],music,amb:fire?'bell':snow?'wind':'birds',night:snow,dusk:fire,warm:port,ambient:fire?'leaf':port?'butterfly':null,canSave:true,exitTo:['world',wx+(fire?1:port?-1:0),wy+(snow?1:0),0],npcs,links,spots,chests,objs,lead})
  for(let inn of [true,false]){
  const st=snow?'n':'d'
  map(id+(inn?'Inn':'Forge'),['#UUUUHUUUU#','##w##h##w##',inn?'#B,B,,,S,o#':'#R,,A,,,R,#','#,,,,r,,,,#','#,,,,r,,t,#','#o,,,r,,,,#','#,,,,r,,,,#','#####+#####'],ILEG(st),{name:inn?'The Lantern':'Brass & Bone',inside:st,music,amb:'hearth',exitTo:[id,...(inn?layouts[2]:forge).map((n,j)=>n+j),0],npcs:[person('keeper',5,3,'#499a82',inn?[say('Host','Two beds and a hammock. Breakfast if the chickens cooperate.'),['inn',15]]:[['shop','thornGear']])]})
@@ -1028,15 +1029,15 @@ function guide(){
  const s=Game.s
  let b=$('#guide')
  if(Game.mode!=='field'||Field.busy){if(b)b.remove();return}
- if(!b){b=UI.el('button','win fbtn');b.id='guide';b.onclick=()=>Field.run([say('Journal',q.plot[0]+' • '+s.seed+'\n'+objective()+'. '+(['Tap a path to walk or drag to steer. Tap people and doors.','Carry '+q.clue+' to '+folk[q.b]+'.','Find out why '+folk[q.c]+' rang the bell.','In Bellvault, cross the outer bridges to the two levers. Tap each in order.'][s.chapter]||s.end)),say('Linn','Flame and Frost shatter a foe. Rain then Frost freezes it. Reactions earn two Chime notes. Strike restores 3 MP and adds one note. Use two notes to stop a charge, or three for Refrain or Finale.')])}
+ if(!b){b=UI.el('button','win fbtn');b.id='guide';b.onclick=()=>Field.run([say('Journal',q.plot[0]+' • '+s.seed+'\n'+objective()+'. '+(['Tap a path to walk or drag to steer. Tap people and doors.','Carry '+q.clue+' to '+folk[q.b]+'.','Ask '+folk[q.c]+' about the key.','In Bellvault, cross the outer bridges to the two levers. Tap each in order.'][s.chapter]||s.end)),say('Combat','Flame and Frost shatter a foe. Rain then Frost freezes it. Reactions earn two Chime notes. Strike restores 3 MP and adds one note. Use two notes to stop a charge, or three for Refrain or Finale.')])}
  let t=objective();if(b.textContent!==t)b.textContent=t
 }
 const motif=(last=74)=>[69,74,77,last].forEach((n,i)=>n&&AUD.tone(n,1.1,[0,.36,.88,1.62][i]))
 function variation(){return ['The Borrowed Hour','Choir of Glass','The Last Crossing'].indexOf(q.plot[0])}
 const witnesses=[
  ['The mill whistle has blown twelve times. The night shift can’t leave until morning.','I watch the same icicle fall. Every minute it grows back.','Our last boat has been ten minutes late for two days.'],
- ['The apprentices are singing into empty moulds. The bronze hums back.','I can hear the children through six feet of snow.','The harbour glass has started to crack. My boy sings even when he sleeps.'],
- ['My father came in to work this morning. We buried him in his apron. He still had it on.','Every lantern we light for the lost has gone out. There are footprints coming down the pass.','Half the passengers knew my name. I could see the pier through my hands.']
+ ['The apprentices are singing into empty moulds. The bronze hums back.','We moved the children to the chapel. Their voices are giving out and they’re still singing.','The harbour glass has started to crack. My boy sings even when he sleeps.'],
+ ['My father came in to work this morning. We buried him in his apron. He still had it on.','I recognized three people coming down the pass. I buried all three last winter.','Half the passengers knew my name. I could see the pier through my hands.']
 ]
 async function encounterBell(form,boss=false){
  Field.path=[];Field.pending=null;saveGame()
@@ -1049,32 +1050,33 @@ async function bellEvent(i){
  const say=UI.say.bind(UI),f=Game.s.flags,k=variation()
  if(typeof i==='number'){
  const who=folk[i]
- if(f.won)return say(who,['The sun came up. I’d forgotten how red it is.','I’ve never enjoyed hearing a child scream so much.','They’ve cancelled the morning ferry. Nobody complained.'][k])
+ if(f.won)return say(who,['The sun came up. I’d forgotten how red it is.','The children are back in school. I could hear them laughing from here.','They’ve cancelled the morning ferry. Nobody complained.'][k])
  await say(who,witnesses[k][i-1])
  if(i!==targetSite())return
  if(i===q.a){
- await say(who,'I pulled '+q.clue+' out of the bell rope. See the tiny initials?')
- await say('Rook',folk[q.b]+'. I know that hand. They signed the splint they put on my leg.')
- await say('Linn','You jumped from the belfry with a bedsheet.')
- await say('Rook','You said it would open.')
- await say(who,'Duck! The keepers have found us.')
- await say('Linn','I’ll burn the keeper with Flame. Rook, use Frost on the same target. The sudden chill will crack its shell.')
+ await say(who,'I went up to Bellvault when I heard the bell. I found '+q.clue+' in the lock. Here, take it.')
+ await say('Rook','I know this mark. '+folk[q.b]+' cut this key. We should ask who ordered it.')
+ await say(who,'Wait. Those guards followed me back from the vault. Get inside!')
+ await say('Combat','Use Flame, then Frost on the same enemy to break its armor.')
  if(!await encounterBell(['trooper','scout','trooper']))return
- await say('Rook','That last one had a pulse. Since when do clockwork soldiers have a pulse?')
+ await say('Linn','We’d better get to '+towns[q.b]+' before the rest of the guards do.')
  }else if(i===q.b){
- await say(who,'I made it for '+folk[q.c]+'. They wanted a key. I told them what it would cost.')
- await say('Nell','You left out the bit about the machine that eats the locksmith.')
- await say('Nell','Watch for the drill. Spend two Chime to stop it, or save three for Finale. A normal strike earns one.')
+ await say(who,'Yes, I cut that key. '+folk[q.c]+' said the bell needed repairs. Was that a lie?')
+ await say('Rook','We took the clapper out years ago. Nobody’s supposed to ring it.')
+ await say(who,'Nell! Can you get the workshop door shut?')
+ await say('Nell','Too late. The guards brought a drill.')
+ await say('Combat','Use Strike to earn notes. When the drill charges, spend two notes on Chime → Hush.')
  if(!await encounterBell('ironmaw',true))return
  joinChar('mira');obtainShard('mareth');Game.s.roster.mira.spells.tide=100
- await say('Nell','I built that thing. If anyone asks, it broke down on its own.')
+ await say('Nell','I used to service those machines. You’ll need someone who knows the locks at Bellvault. I’m coming with you.')
  await say('','Nell joined! Haste brings a friend forward. Time slip delays a foe and shocks wet enemies.')
  }else{
  AUD.stop();motif(69)
+ await say('Linn',folk[q.b]+' told us about the key. What did you ask the bell for?')
  await say(who,q.plot[2])
  await say('Rook','Linn. When we buried Ma, you spent a week up there. Did you ever pull the rope?')
- await say('Linn','I tied it round my wrist at night. I was afraid I’d do it in my sleep.')
- await say(who,'Take the key. Start with the '+(q.flip?'east':'west')+' lever. The guardian fears '+(q.weak?'ice':'fire')+'.')
+ await say('Linn','I got as far as the door. Then I remembered what Ma said about the price.')
+ await say(who,'Keep the key. It fits both locks in Bellvault. Start with the '+(q.flip?'east':'west')+' lever. The guardian fears '+(q.weak?'ice':'fire')+'.')
  obtainShard('gaius');AUD.play(Field.map.music)
  }
  healAll();Game.s.chapter++;saveGame()
@@ -1087,23 +1089,26 @@ async function bellEvent(i){
  if(f.opened||i==='first'&&f.first)return say('Linn','It’s locked in place.')
  if(i==='second'&&!f.first)return say('Rook','The other bank first.')
  AUD.sfx('door');Field.shakeT=.7
- if(i==='first'){f.first=1;await say('Nell','Hear that? A catwalk just rose between the galleries. Head back south to cross it.')}else{f.opened=1;healAll();await say('Nell','The north bridge is up. Meet me on the middle island.')}
+ if(i==='first'){f.first=1;await say('Nell','Hear that? A catwalk just rose between the galleries. Head back south to cross it.')}else{f.opened=1;healAll();await say('Nell','The north bridge is up. Let’s head back to the middle island.')}
  saveGame();return
  }
  if(i==='final'){
  Game.s.y=Field.py=10;
  await say('','On the bell’s lip, two names scratched with a nail. Linn. Rook.')
  await say('Rook','You wrote mine backwards.')
- await say('Nell',['The hands are moving backwards. When the dial hits twelve it’ll come for one of us.','When the glass lights up, the whole choir discharges. Save two notes.','The ferryman’s drawing the river up into the bell. Hush it before the wave hits.'][k])
+ await say('Nell',['Watch the dial. When it gets close to twelve, use Hush to stop the guardian.','When the glass lights up, the whole choir discharges. Save two notes.','The ferryman’s drawing the river up into the bell. Hush it before the wave hits.'][k])
  if(!await encounterBell(['warden'],true))return
  AUD.stop();AUD.ambient(null);motif(69)
- await say('Linn',['We could keep one minute. Just enough for a goodbye.','I could carry the note myself. I don’t know if I’d ever sing again.','They can stay if I give up every memory of the dead. Even Ma.'][k])
+ if(k===2)await say('Rook','Linn, look. That’s Ma on the upper deck.')
+ await say('Nell',['If we start the clock now, the hour ends. I could hold the gears for another minute, but you’ll have to help me.','We can wake the boy, or someone else can finish the song. It’ll cost them their voice.','There’s another fare written here. The ferryman will take one person’s memories of everyone they’ve lost.'][k])
+ await say('Linn',['A minute would give them time to say goodbye.','I know that song. I can finish it.','I could bring Ma home, Rook. But I wouldn’t remember her.'][k])
  const choice=await UI.choose('One last ring',[3,4].map(j=>({label:q.plot[j],value:j})),{back:false,style:{position:'absolute',top:'42%',left:'8%',right:'8%'}})
  const s=Game.s;s.end=q.plot[choice+2];s.chapter=4;s.flags.won=1;healAll()
  Field.enter('world',19,15,0,true);saveGame();AUD.stop();motif(choice===3?74:72)
  await say('',s.end)
- await say('Rook','Three notes for “come home”. You remember the fourth?')
- await say('Linn',choice===4&&k===2?'No. Teach me.':choice===4&&k===1?'…':'It means “I’m here”.')
+ await say('Rook','Ma used to whistle three notes to call us home. Do you remember what we’d whistle back?')
+ if(choice===4&&k===2)await say('Linn','No. Will you teach me?')
+ else {motif(74);await say('',choice===4&&k===1?'Linn taps the tune on the rail. Rook sings it for her.':'Linn whistles four notes. Rook joins in on the last two.')}
  AUD.play('crossing');await say('','The Hollow Bell  •  '+q.plot[0]+'\nFin  •  Seed '+s.seed)
  Main.title()
  }
@@ -1117,14 +1122,14 @@ function prepare(seed){
  for(let i=1;i<=3;i++){
  const child=MAPS[ids[i]].npcs[1]
  const normal=child.talk
- child.talk=[['if','won',normal,[say(variation()===1?'':'Child',['I counted to sixty and all the grown-ups got younger.','A child draws a mouth in the dirt. Then a line through it.','Grandpa says there are no dogs on the other side. They all swim back.'][variation()])]]]
+ child.talk=[['if','won',normal,[say(variation()===1?'':'Child',['Mum’s woken me up for school three times already.','A child keeps singing as she writes “Please help” in the dirt.','Grandpa was on that boat. Mum says he died before I was born.'][variation()])]]]
  }
 }
 async function begin(seed){
  prepare(seed)
  Field.enter('world',19,15,1,true)
  AUD.play('crossing');motif(null)
- await Field.run([say('','A bell rings across the valley. Three notes. The signal their mother used to call them home.'),say('Rook','Linn, I took the clapper out myself.'),say('Linn','Then who’s ringing it?'),['music','crossing'],say('',q.plot[1]),say('Orin','Keep walking. The rattle of the road mixes my balms and cinder bombs. Check my still in the menu.'),say('Linn','Find '+folk[q.a]+' in '+towns[q.a]+'. They were on watch last night.'),['tip','Tap the road or drag to walk. Tap people, chests and doors. The top left opens your journal.']])
+ await Field.run([say('','Linn and Rook are on their way home when they hear three notes from Bellvault. It’s the call their mother used to whistle.'),say('Rook','That bell hasn’t rung since Ma died. I took the clapper out myself.'),say('Linn','Then who’s ringing it?'),['music','crossing'],say('',q.plot[1]),say('Tip','Orin makes supplies as you walk. Open Menu → Still to choose a recipe.'),say('Linn','Find '+folk[q.a]+' in '+towns[q.a]+'. They were on watch last night.'),['tip','Tap the road or drag to walk. Tap people, chests and doors. The top left opens your journal.']])
  saveGame()
 }
 // Shared bell charge. Ordinary blows build meter, elemental chains accelerate it.
@@ -1168,15 +1173,11 @@ const paintStreet=Field.draw
 Field.draw=function(ctx,w,h,dt){
  paintStreet.call(this,ctx,w,h,dt)
  const i=ids.indexOf(this.map.id)
- if(i<1||i>3||Game.s.flags.won||this.fade>.1)return
+ if(window.book||i<1||i>3||Game.s.flags.won||this.fade>.1)return
  const t=this.t,T=this.S*16,cam=this.cam(),k=variation()
  ctx.save()
  if(k===0){
- ctx.fillStyle='rgba(33,13,73,.24)';ctx.fillRect(0,0,w,h)
- for(let j=0;j<8;j++){
- let x=(j*87+55)%w,y=(h*(j+.5)/8)-8*Math.sin(t*.8+j)
- ctx.globalAlpha=.42;ctx.strokeStyle='#ffda94';ctx.lineWidth=2;ctx.beginPath();ctx.arc(x,y,11,0,Math.PI*2);ctx.moveTo(x,y-9);ctx.lineTo(x,y);ctx.lineTo(x-8*Math.cos(t),y+8*Math.sin(t));ctx.stroke()
- }
+ ctx.fillStyle='rgba(48,33,88,.15)';ctx.fillRect(0,0,w,h)
  }else if(k===1){
  const n=this.map.npcs[1]
  ctx.fillStyle='#ffe69b';ctx.font='bold 19px Georgia'
@@ -1629,7 +1630,7 @@ Battle.draw=function(c,w,h,dt){
 }
 // Field atlas. Draw at native pixel scale and cache each seasonal variant.
 ;(()=>{
- const tile=GFX.tile,prop=GFX.prop,cache=new Map(),house=GFX.house
+ const tile=GFX.tile,prop=GFX.prop,cache=new Map()
  function canvas(key,w,h,draw){
  if(cache.has(key))return cache.get(key)
  const [img,c]=GFX.canvas(w,h)
@@ -1691,30 +1692,6 @@ Battle.draw=function(c,w,h,dt){
  })
  }
  return prop(n,v,f)
- }
- GFX.house=(w,h,roof,kind,door)=>{
- if(!['monastery','town','frost'].includes(Field.map?.id))return house(w,h,roof,kind,door)
- const cold=roof==='night',port=Field.map.id==='town',W=w*16,H=h*16+8
- return canvas([roof,kind,door,w,h].join('/'),W,H,(b,r)=>{
- const dark='#221e34',beams=cold?'#4b3648':'#603743',wall=cold?'#695063':port?'#ffe1ad':'#c27852'
- b(3,34,W-6,H-34,dark);b(5,39,W-10,H-41,wall)
- for(let x=7;x<W-6;x+=16)b(x,39,3,H-41,beams)
- b(4,42,W-8,4,beams)
- for(let x of [13,33,73]){b(x-2,48,13,16,beams);b(x,49,9,12,'#fc9953');b(x,49,8,4,'#ffdb7e');b(x+3,49,2,12,dark);b(x,55,10,1,beams);b(x-3,61,15,2,'#bb7752')}
- b(13,4,10,26,beams);b(12,3,12,3,dark);b(15,8,3,10,'#c07953')
- const p=cold?['#2e2d51','#435582','#627da1','#91a7c7','#d9edf6']:port?['#173856','#266784','#358c9e','#63b7ba','#beeadf']:['#52223b','#903237','#bf5340','#ed8454','#fcc487']
- for(let y=0;y<30;y++){
- let x=12-Math.floor(y*.4)
- b(x,y+9,W-x*2,1,p[y%5===4?0:1])
- for(let i=x+2;i<W-x-4;i+=5)b(i+(Math.floor(y/5)%2)*2,y+9,3,1,p[cold&&y<4?4:y%5===0?3:r(3)+1])
- }
- b(0,38,W,3,dark);b(0,37,W,1,p[4]);b(8,8,W-16,2,p[4])
- for(let x of [19,66]){b(x,19,12,12,dark);b(x+2,20,8,10,'#ffbb58');b(x+5,20,2,10,dark);for(let j=0;j<10;j++)b(x+5-j,11+j,2*j+2,1,j<8?p[1]:dark)}
- let x=door*16;b(x-3,H-26,22,26,beams);b(x,H-23,16,23,dark);b(x+3,H-20,10,20,'#59313c');b(x+10,H-11,2,2,'#ffcf67')
- b(x-5,34,26,11,dark);b(x-4,35,24,9,'#a25c36')
- for(let j=0;j<7;j++)b(x+5+j,36,1,6,kind==='inn'?(j<3?'#ffe499':'#a25c36'):(j===3?'#ffde95':'#a25c36'))
- if(kind==='inn')b(x+7,36,3,4,'#a25c36');else b(x+4,37,9,2,'#ffde95')
- })
  }
 })()
 // Animate the party's clothing in the wind, with separate frames for casting and running.
@@ -1957,13 +1934,14 @@ Field.tap=function(x,y){
 }
 
 function paintPlace(c,o,x,y,t,time){
+ if(o.cell<12)return District(c,o,x,y,t,time)
  if(!places?.naturalWidth)return
  const n=o.cell,w=t*o.size,X=x+t/2,Y=y+t+(n===11?Math.sin(time*2)*3:0)
  c.save()
  c.fillStyle='#110f224f';c.beginPath();c.ellipse(X,Y-t*.13,w*.49,t*.28,0,0,7);c.fill()
  c.imageSmoothingEnabled=true
  c.drawImage(places,n%4*160,Math.floor(n/4)*160,160,160,Math.round(X-w/2),Math.round(Y-w),w,w)
- if(n>=12||n===10||n===1||n===3){
+ if(n>=12){
  const glow=c.createRadialGradient(X,Y-w*.41,0,X,Y-w*.41,w*.51)
  glow.addColorStop(0,n>=12?'#56eddb55':'#ffb44b4f');glow.addColorStop(1,'#00000000')
  c.globalCompositeOperation='screen';c.globalAlpha=.75+.24*Math.sin(time*2+n)
