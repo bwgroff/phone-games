@@ -262,7 +262,7 @@ function joinChar(id) {
   const lv = Math.max(1, ...Object.values(S.roster).map(c => c.lv)) + (id === 'mira' ? 0 : 0);
   const c = makeChar(id, lv); S.roster[id] = c;
   if (id === 'kael' && S.shards.rimefang === null) { c.shard = 'rimefang'; S.shards.rimefang = 'kael' }
-  if (S.party.length < 3) S.party.push(id);
+  if (S.party.length < 4) S.party.push(id);
   // newcomers who arrive above a Path level get to make those choices right away
   c.pendingPath = []; DB.PATH_LV.forEach((L, i) => { if (c.lv >= L && !c.paths[i]) c.pendingPath.push(i) });
 }
@@ -327,6 +327,7 @@ const UI = {
       if (opts.back !== false) { const b = UI.el('button', 'opt', '<span class="dim">Back</span>', box); b.onclick = () => { AUD.sfx('back'); w.remove(); res(null) } }
       const leave=[...box.querySelectorAll('button')].find(btn=>/^(Back|Close|Cancel)$/.test(btn.textContent.trim()))
       if(leave)leave.dataset.dismiss='yes'
+      for(const b of box.querySelectorAll('.desc'))if(b.textContent.startsWith('Auto-perform timed'))b.textContent='Skip timed techniques and score two successes out of three.'
       if (Game.auto && items.length) setTimeout(() => { const f = items.find(i => !i.disabled); w.remove(); res(f ? (f.value !== undefined ? f.value : f.label) : null) }, 5);
     });
   },
@@ -343,7 +344,7 @@ const Field = {
   enter(id, x, y, dir, quiet) {
     const S = Game.s, M = MAPS[id];
     this.pending=null;this.map = M; S.map = id; this.px = S.x = x; this.py = S.y = y; this.trail = []; this.dir = S.dir = dir || 0; this.path = []; this.from = null;
-    { const [bx, by] = [[0, -1], [0, 1], [1, 0], [-1, 0]][this.dir] || [0, 1]; this.trail = []; let cx = x, cy = y; for (let i = 0; i < 2; i++) { const c = this.cell(cx + bx, cy + by); if (c && c.walk && !c.L.exit && !c.L.door && !c.L.enter) { cx += bx; cy += by } this.trail.push([cx, cy, this.dir]) } }
+    { const [bx, by] = [[0, -1], [0, 1], [1, 0], [-1, 0]][this.dir] || [0, 1]; this.trail = []; let cx = x, cy = y; for (let i = 0; i < 3; i++) { const c = this.cell(cx + bx, cy + by); if (c && c.walk && !c.L.exit && !c.L.door && !c.L.enter) { cx += bx; cy += by } this.trail.push([cx, cy, this.dir]) } }
     Game.mode = 'field'; UI.clear(); this.hud(); this.fade = Game.auto ? 0 : 1; this.fadeDir = -1;
     AUD.play(M.music); AUD.ambient(M.amb || null);
     if (!quiet) UI.banner(M.name);
@@ -385,7 +386,7 @@ const Field = {
         const nx = x + dx, ny = y + dy, k = key(nx, ny); if (prev.has(k) || this.blocked(nx, ny)) continue;
         prev.set(k, [x, y]);
         if (goal(nx, ny)) { const out = [[nx, ny]]; let p = [x, y]; while (p && !(p[0] === start[0] && p[1] === start[1])) { out.unshift(p); p = prev.get(key(...p)) } return out }
-        if (prev.size < 6000) q.push([nx, ny]);
+        if (!this.cell(nx,ny).L.door && !this.cell(nx,ny).L.exit && prev.size < 6000) q.push([nx, ny]);
       }
     }
     return null;
@@ -453,7 +454,7 @@ const Field = {
     this.npcLife(dt);
     if (this.from) {
       this.moveT += dt / .124;
-      if (this.moveT >= 1) { this.from = null; this.arrive() } return;
+      if (this.moveT >= 1) { this.from = null; brewStep();this.arrive() } return;
     }
     const k = this.keys; let step = null;
     if (k) { if (k.ArrowUp) step = [0, -1]; else if (k.ArrowDown) step = [0, 1]; else if (k.ArrowLeft) step = [-1, 0]; else if (k.ArrowRight) step = [1, 0]; if (step) this.path = [] }
@@ -479,7 +480,7 @@ const Field = {
     if (c.L.exit) { const e = M.exitTo; this.path = []; AUD.sfx('door'); await this.fadeOut(); return this.enter(e[0], e[1], e[2], e[3], e[4]) }
     const trg = (M.triggers || []).find(t => t.x === this.px && t.y === this.py && !(t.once && S.flags[t.once]));
     if (trg) { this.path = []; await this.run(typeof trg.steps === 'string' ? EVENTS[trg.steps] : trg.steps); return }
-    if (c.L.save && !this.path.length && !Game.auto) { this.busy = true; const v = await UI.choose('Save point', [{ label: 'Save your journey', value: 'save', right: savedLabel() }, { label: 'Party / formation', value: 'party', disabled: Object.keys(S.roster).length < 2 }], { style: { position: 'absolute', left: '10%', right: '10%', top: '30%' } }); this.busy = false; if (v === 'save') await Menu.save(); if (v === 'party') { Game.mode = 'menu'; await Menu.party(); Game.mode = 'field' } }
+    if (c.L.save && !this.path.length && !Game.auto) { this.busy = true; const v = await UI.choose('Save point', [{ label: 'Save your journey', value: 'save', right: savedLabel() }, { label: 'Orin’s still', value: 'still' }], { style: { position: 'absolute', left: '10%', right: '10%', top: '30%' } }); this.busy = false; if (v === 'save') await Menu.save(); if (v === 'still') { Game.mode = 'menu'; await Menu.still(); Game.mode = 'field' } }
     // encounters
     if (c.L.enc && (M.zone || M.zones) && S.flags.intro) {
       S.encSteps -= c.L.enc;
@@ -568,9 +569,33 @@ const Field = {
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
       const c = this.cell(x, y); if (!c) continue; const sx = x * T - ox, sy = y * T - oy;
       const nz = (Math.sin(x * .37 + y * .21) + Math.sin(x * .13 - y * .29 + 1.7) + Math.sin((x + y) * .19 + .4)) / 3, v = GRASSY.has(c.tile) ? (nz < -.25 ? 0 : nz > .3 ? 2 : 1) : (x * 7 + y * 13) % 3;
+      if(M.id==='ruins'&&['water','murk'].includes(c.tile)){
+        const closed=c.tile==='murk'
+        ctx.fillStyle=closed?'#133945':'#0d202e';ctx.fillRect(sx,sy,T,T)
+        for(let a=0;a<6;a++){
+          const k=x*113+y*43+a*23
+          ctx.fillStyle='rgba(45,177,161,'+(.11+.08*Math.sin(k+this.t*1.3))+')'
+          ctx.fillRect(sx+(k%17)/24*T,sy+(k%29)/30*T,T*.22,2)
+        }
+        for(let [dx,dy] of [[0,-1],[0,1],[-1,0],[1,0]]){
+          const adjacent=this.cell(x+dx,y+dy)
+          if(!adjacent||['murk','water'].includes(adjacent.tile))continue
+          ctx.fillStyle=dy===-1?'#071521':'#427074'
+          ctx.fillRect(sx+(dx===1?T-3:0),sy+(dy===1?T-3:0),dx?3:T,dy===-1?9:dy?3:T)
+          if(dy===-1){ctx.fillStyle='#54bbae66';ctx.fillRect(sx,sy+9,T,2)}
+        }
+        if(closed){ctx.fillStyle='#70e8bf55';ctx.fillRect(sx+T/2-2,sy+T/2-2,4,4)}
+        continue
+      }
       if (houses.cells.has(x + ',' + y)) { ctx.drawImage(GFX.tile(M.night ? 'ncobble' : 'grass', 1), sx, sy, T, T); continue }
       if (GFX.isWall(c.tile)) { const below = this.cell(x, y + 1); ctx.drawImage(GFX.wallTile(c.tile, !below || GFX.isWall(below.tile), v), sx, sy, T, T); continue }
       ctx.drawImage(GFX.tile(c.tile, v, GFX.ANIM.has(c.tile) ? fr : 0), sx, sy, T, T);
+      if(M.id==='ruins'&&c.tile==='ruinfloor'){
+       const a=ctx.createRadialGradient(sx+T/2,sy+T/2,1,sx+T/2,sy+T/2,T*.72)
+       a.addColorStop(0,'#182e3950');a.addColorStop(1,'#06141b70')
+       ctx.fillStyle=a;ctx.fillRect(sx,sy,T,T)
+       if((x+y*7)%5===0){ctx.save();ctx.translate(sx+T/2,sy+T/2);ctx.rotate(.785);ctx.strokeStyle='#b7955e88';ctx.strokeRect(-6,-6,12,12);ctx.restore()}
+      }
       const dn = this.cell(x, y + 1); if (dn && dn.tile === 'cliff' && c.tile !== 'cliff' && c.tile !== 'stairs') { const S1 = this.S; ctx.fillStyle = '#120c18'; ctx.fillRect(sx, sy + T - S1, T, S1); ctx.fillStyle = '#285a24'; for (let i = 0; i < 16; i += 3) ctx.fillRect(sx + i * S1, sy + T - S1 * 2, S1 * 2, S1); ctx.fillStyle = '#7cc254'; for (let i = 1; i < 16; i += 5) ctx.fillRect(sx + i * S1, sy + T - S1 * 3, S1, S1) }
       if (c.tile === 'cliff' || c.tile === 'stairs') { const up2 = this.cell(x, y - 1); if (c.tile === 'stairs' && up2 && up2.tile !== 'stairs') {} }
       if (M.night && c.walk && c.tile !== 'nsnow') { const q = this.S, wall = (a, b) => { const n = this.cell(a, b); return n && (!n.walk && n.tile !== 'nface') }, snowN = (a, b) => { const n = this.cell(a, b); return n && n.tile === 'nsnow' };
@@ -613,10 +638,11 @@ const Field = {
     if (this.prints) for (const p of this.prints) { if (p.map !== M.id) continue; p.t -= dt || .016; if (p.t <= 0) continue; const q = this.S, sx = p.x * T - ox, sy = p.y * T - oy, v = p.dir < 2; ctx.fillStyle = 'rgba(90,110,150,' + Math.min(.5, p.t / 8) + ')';
       if (v) { ctx.fillRect(sx + T * (p.f ? .3 : .55), sy + T * .25, q * 2, q * 3); ctx.fillRect(sx + T * (p.f ? .55 : .3), sy + T * .65, q * 2, q * 3) } else { ctx.fillRect(sx + T * .25, sy + T * (p.f ? .4 : .62), q * 3, q * 2); ctx.fillRect(sx + T * .62, sy + T * (p.f ? .62 : .4), q * 3, q * 2) } }
     for (const h of houses.list) if (h.y1 >= y0 && h.y0 <= y1 + 2) tall.push({ y: h.y1, x: h.x0, img: GFX.house(h.w, h.h, h.roof, h.kind, h.door), house: 1 });
+    for(const spot of M.spots||[])tall.push({...spot,landmark:true})
     for (const ba of (M.bossArt || [])) { if (Game.s.flags[ba.unless] || !DB.ENEMIES[ba.id]) continue; const E = DB.ENEMIES[ba.id]; tall.push({ y: ba.y, x: ba.x, boss: ba, img: GFX.monster(E.tpl, E.pal, 64) }) }
     for (const n of this.npcs()) { const k = n.from ? Math.min(1, n.mt) : 1, nx = n.from ? n.from[0] + (n.x - n.from[0]) * k : n.x, ny = n.from ? n.from[1] + (n.y - n.from[1]) * k : n.y; tall.push({ npc: n, y: ny, x: nx, img: GFX.person(typeof n.spr === 'string' ? DB.CHARS[n.spr].spr : n.spr, n.dir || 0, n.from ? (k < .5 ? 1 : 0) : ((this.t * 1.2 | 0) % 2 && n.idle ? 1 : 0)), person: 1 }) }
     const lead = Game.s.party[0] || 'sera';
-    if (M.id !== 'world') for (let i = 1; i < Math.min(3, Game.s.party.length); i++) { // party followers trail the leader
+    if (M.id !== 'world') for (let i = 1; i < Math.min(4, Game.s.party.length); i++) { // party followers trail the leader
       const tr = this.trail || [], to = tr[i - 1], fr = tr[i] || to; if (!to) continue; const mv = !!this.from, k = mv ? this.moveT : 1, fx = mv ? fr[0] + (to[0] - fr[0]) * k : to[0], fy = mv ? fr[1] + (to[1] - fr[1]) * k : to[1];
       const dx = to[0] - fr[0], dy = to[1] - fr[1], dir = dy > 0 ? 0 : dy < 0 ? 1 : dx < 0 ? 2 : dx > 0 ? 3 : to[2], id = Game.s.party[i]; if (!DB.CHARS[id]) continue;
       tall.push({ y: fy - .01 * i, x: fx, img: GFX.person(DB.CHARS[id].spr, dir, mv ? (k < .5 ? this.frame ^ (i & 1) : 0) : 0), person: 1 }) }
@@ -625,6 +651,7 @@ const Field = {
     for (const o of tall) {
       const sx = Math.round(o.x * T - ox), sy = Math.round(o.y * T - oy);
       try {
+      if(o.landmark){paintPlace(ctx,o,sx,sy,T,this.t);continue}
       if (o.boss) { const w = o.boss.w * T, bob = Math.round(Math.sin(this.t * 2 + o.x) * this.S * 1.5); ctx.fillStyle = '#0006'; ctx.beginPath(); ctx.ellipse(sx + T / 2, sy + T * .9, w * .35, T * .18, 0, 0, 7); ctx.fill(); ctx.drawImage(o.img, Math.round(sx + T / 2 - w / 2), Math.round(sy + T - w + bob), w, w); continue }
       if (o.isChest) { this.drawChest(ctx, sx, sy, T, o.open); if (!o.open) { const ph = (this.t * 1.3 + o.x * .7) % 2.4; if (ph < .6) { const a = Math.sin(ph / .6 * Math.PI), q = this.S, cx = sx + T * .72, cy = sy + T * .2; ctx.fillStyle = 'rgba(255,248,200,' + a + ')'; ctx.fillRect(cx - q * 2 * a, cy, q * 4 * a + q, q); ctx.fillRect(cx, cy - q * 2 * a, q, q * 4 * a + q) } } continue }
       if (!o.img) continue;
@@ -638,6 +665,11 @@ const Field = {
       if (o.house) { const hh = o.img.height / 16 * T; ctx.drawImage(o.img, sx, sy + T - hh, o.img.width / 16 * T, hh); continue }
       const pw = o.img.width / 16 * T, ph = o.img.height / 16 * T; ctx.drawImage(o.img, Math.round(sx - (pw - T) / 2), Math.round(sy + T - ph), pw, ph);
       } catch (e) { console.error(e) } // one bad sprite must never hide the rest of the scene
+    }
+    if(M.id==='ruins'){
+      ctx.save()
+      for(let j=0;j<90;j++){let x=((j*137+this.t*6)%W),y=(j*89+H-this.t*11%H)%H;ctx.fillStyle='rgba(114,248,227,'+(.42+.35*Math.sin(this.t+j))+')';ctx.fillRect(x,y,2,2)}
+      ctx.restore()
     }
     if (M.night) this.nightFx(ctx, W, H, T, ox, oy, houses, lamps, dt);
     if (M.id === 'world') { const fl = this.flock = this.flock || { t: 0, on: false }; fl.t -= dt || .016; if (fl.t <= 0) { fl.on = !fl.on; fl.t = fl.on ? 9 : 14 + Math.random() * 10; fl.y = Math.random() * .7 + .1; fl.dir = Math.random() < .5 ? 1 : -1; fl.k = 0 }
@@ -816,9 +848,9 @@ function generate(seed){
 const MAPS={}, EVENTS={}, towns=['The Reach','Cinderwick','Frostmere','Saltwind','Bellvault'],folk=['','Ivo','Sister Edda','Pip'], ids=['world','monastery','frost','town','ruins'], sites=[[19,15],[9,15],[19,6],[29,15],[19,24]]
 let q
 for(const [id,name,hair,cloth] of [['sera','Linn','#77e3ea','#833399'],['kael','Rook','#ed6e3b','#15537c'],['mira','Nell','#ffca70','#29806d']]){
- const c=DB.CHARS[id];c.name=name;Object.assign(c.spr,{hair,cloth})
+ const c=DB.CHARS[id];c.name=name;c.role=({sera:'Lightweaver',kael:'Duelist',mira:'Clockmaker'})[id];Object.assign(c.spr,{hair,cloth})
 }
-Object.assign(DB.TUNE,{hp:1.12,dmg:1.08,bossDmg:1.25})
+Object.assign(DB.TUNE,{hp:1.85,dmg:1.25,bossDmg:1.48,bossHp:1.45})
 DB.TECHS.sunder.lv=3;DB.TECHS.aegis.lv=4
 DB.ENEMIES.ironmaw.name='The Mainspring'
 DB.ENEMIES.lancer.name='Glass lancer'
@@ -855,49 +887,125 @@ function build(seed){
  tiles[15][24]='=';tiles[20][18]='|';tiles[15][28]='-';tiles[15][27]='-';tiles[16][27]='-'
   sites.forEach(([x,y],i)=>{tiles[y][x]='-MFWR'[i]})
  map('world',tiles,LEG.world,{name:'The Reach',music:'crossing',canSave:true,doors:{monastery:[10,16,1],town:[10,16,1],frost:[10,16,1],ruins:[10,18,1]},zone:'plains',zones:[[0,0,38,10,'snow'],[0,11,13,18,'hills']],rate:[21,30]})
- for(let i=1;i<4;i++){
- const id=ids[i],snow=i===2,port=i===3,fire=i===1
- const ground=snow?'*':'g',road=port?'d':'.',wall=snow?'#':port?'t':'T'
- const a=grid(21,20,(x,y)=>{
- if(!x||!y||x===20||y===19)return port?'~':wall
- if(y===9||y===10)return x>=9&&x<=11?(port?'|':road):snow?'=':'~'
- if(Math.abs(x-10)<=1||y===7||y===14)return road
- if(port&&y>10&&(x>16||x<4))return y===16?'|':'~'
- if(fire&&y>=11&&(x<=2||x>=18))return y%3===1?'m':'g'
- if(snow&&y===16&&x<7)return 'r'
- return roll(7)?ground:snow?'*':port?'"':'g'
+ // Each town has an independent street plan, service doors and a local errand.
+ for(let i=1;i<=3;i++){
+ const id=ids[i],fire=i===1,snow=i===2,port=i===3
+ const ground=snow?'*':'g',road=port?'d':'.',lamp=port?'i':'l'
+ const music=['','temple','frost','town'][i],spots=[],links={},objs=[],chests={},npcs=[]
+ const a=grid(35,32,(x,y)=>{
+ if(!x||x===34||!y||y===31)return port?'~':snow?'#':'T'
+ if(port&&(x>21+Math.round(2*Math.sin(y*.4))||y>22&&x>12||y<5&&x>13))return '~'
+ if(fire&&Math.abs(x-16-Math.round(2*Math.sin(y*.35)))<=1)return '~'
+ if(snow&&(y===11||y===21)&&x>1&&x<34)return 'F'
+ if(snow&&Math.hypot(x-24,y-17)<5)return '~'
+ if(x<3||x>31||y<3||y>28)return snow?'^':fire?'m':'t'
+ return ground
  })
- for(const x of [2,13])for(let y=3;y<=6;y++)a[y].fill('W',x,x+6)
- a[6][5]=a[6][16]='D'
- if(port){for(const y of [12,15,16,17])a[y].fill('|',14,20);a[16].fill('|',1,7)}
- if(fire){a[12][9]='Y';a[13][9]='.'}
- for(let x of [8,12])for(let y of [7,11,17])a[y][x]=port?'i':'l'
- for(let y of [18,19])a[y].fill('+',9,12)
- for(const [x,y,t] of (fire?[[10,4,'B'],[4,12,'m'],[15,13,'m'],[6,16,'c'],[14,16,'z'],[8,3,'L'],[12,3,'L']]:snow?[[10,3,'T'],[3,12,'B'],[4,12,'p'],[5,12,'p'],[6,12,'B'],[16,13,'k'],[17,13,'c'],[15,15,'x']]:[[10,4,'Q'],[4,12,'M'],[15,12,'s'],[14,12,'s'],[3,15,'t'],[6,15,'e'],[16,16,'b'],[16,17,'x']]))a[y][x]=t
- const [wx,wy]=sites[i],exitTo=['world',wx+(fire?1:port?-1:0),wy+(snow?1:0),0]
- const npcs=[person('lead',10,13,'#bb3549',[['bell',i]]),person('child',6,8,'#4281a6',[say('Child',['','My mother casts bells. She says you can hear a crack long before you see it.','When I walk backwards in the snow, it looks like I came home.','I sold a gull the same fish three times today.'][i])],2),person('traveler',14,15,'#93536a',[say('Courier','The west door is an inn. The east one sells gear. If you see my boots for sale, buy them back.')],2),person('seller',13,8,'#398768',[say('Apothecary','Heading out? Take a feather for the road.'),['shop','frostItems']])]
- const music=['','temple','frost','town'][i]
- map(id,a,LEG[id],{name:towns[i],music,amb:fire?'bell':snow?'wind':'birds',night:snow,dusk:fire,warm:port,ambient:fire?'leaf':port?'butterfly':null,canSave:true,exitTo,npcs,houses:{'2,3':{kind:'inn',roof:fire?'temple':snow?'night':'blue'},'13,3':{kind:'shop',roof:fire?'red':snow?'night':'slate'}},links:{'5,6':[id+'Inn',5,6,1],'16,6':[id+'Forge',5,6,1]},chests:{'2,16':{item:['','ether','icegem','firegem'][i],n:2}}})
+ function rect(x,y,w,h,ch){for(let j=y;j<y+h;j++)a[j].fill(ch,x,x+w)}
+ function street(...points){
+ let [x,y]=points[0]
+ for(const [u,v] of points){
+ for(;;){
+ for(let j=y;j<=y+1;j++)for(let k=x;k<=x+1;k++)a[j][k]=a[j][k]==='~'||a[j][k]==='|'?'|':a[j][k]==='F'||a[j][k]==='s'?'s':road
+ if(x===u&&y===v)break
+ if(x!==u)x+=Math.sign(u-x);else y+=Math.sign(v-y)
+ }
+ }}
+ const layouts=[
+ null,
+ [[10,28],[23,14],[7,23],[25,19],[8,13],[24,10],[6,8],[27,24],[11,18],[21,16]],
+ [[17,28],[12,9],[22,26],[6,16],[12,7],[23,17],[28,8],[8,25],[17,15],[19,24]],
+ [[8,28],[26,19],[6,19],[15,12],[28,12],[22,24],[6,6],[17,19],[10,14],[12,21]]
+ ][i]
+ const [start,lead,inn,forge,site,detail,loot,cache,kid,seller]=layouts
+ const [sx,sy]=start
+ if(fire){
+ street(start,[10,24],[12,24],[12,15],[8,15],[8,14])
+ street([7,24],[12,24]);street([10,15],[26,15],[26,20],[22,20],[22,25],[12,25])
+ street([24,15],[24,11],[30,11],[30,6],[21,6])
+ street([11,17],[5,17],[5,8],[11,8])
+ rect(21,12,7,4,'.');rect(5,24,6,2,'.')
+ for(const [x,y] of [[13,22],[19,23],[13,14],[20,14],[8,26],[12,27],[22,11],[28,15],[5,18]])a[y][x]=lamp
+ for(const [x,y] of [[6,26],[9,19],[28,21],[30,22],[4,15],[22,26],[12,10],[20,8],[29,13],[4,9],[8,6],[14,6]])a[y][x]='m'
+ for(let y=4;y<28;y+=4)a[y][30]='c'
+ }else if(snow){
+ street(start,[17,23],[10,23],[10,18],[6,18],[6,17])
+ street([17,27],[24,27],[28,27],[28,22],[29,22],[29,10],[25,10],[25,8])
+ street([10,18],[17,18],[17,13],[13,13],[13,9],[24,9])
+ street([15,26],[15,18]);street([18,18],[20,18]);street([25,18],[29,18])
+ rect(9,8,8,3,'.');rect(23,18,3,1,'|')
+ for(const [x,y] of [[14,27],[19,27],[9,22],[12,20],[7,18],[16,14],[19,16],[11,10],[16,10],[28,12],[30,20],[27,26]])a[y][x]=lamp
+ for(const [x,y] of [[5,24],[7,26],[7,8],[21,6],[29,5],[4,19],[19,12],[24,23],[31,24],[4,6],[6,7],[18,5]])a[y][x]='^'
+ }else{
+ street(start,[8,20],[6,20]);street([9,22],[18,22],[18,14],[11,14],[11,8],[6,8],[6,6])
+ street([10,21],[10,12],[5,12]);street([16,14],[28,14],[28,13])
+ rect(20,18,12,2,'|');rect(30,15,2,11,'|');rect(13,24,7,2,'|');rect(11,22,3,4,'|')
+ rect(11,15,7,4,'_');rect(4,23,3,4,'"')
+ for(const [x,y] of [[6,27],[11,27],[7,21],[19,20],[22,17],[28,17],[29,14],[12,13],[10,9],[15,20]])a[y][x]=lamp
+ for(const [x,y] of [[12,16],[15,16],[17,16],[4,10],[14,20]])a[y][x]='s'
+ for(const [x,y] of [[4,21],[21,18],[29,19],[30,24],[14,24],[16,24],[19,13]])a[y][x]='j'
+ }
+ rect(sx,29,2,2,road);rect(sx,31,2,1,'+')
+ const base=4*(i-1)
+ function place([x,y],cell,size,title,door){
+ spots.push({x,y,cell,size,title})
+ if(cell===11)return
+ const r=Math.floor(size/2)
+ rect(x-r,y-size+1,size,size,'Z')
+ if(door){a[y][x]='D';links[[x,y]]=[id+door,5,6,1];a[y+1][x]=road}
+ }
+ place(inn,base,5,'Inn','Inn');place(forge,base+1,5,port?'Bazaar':'Forge','Forge')
+ place(site,base+2,snow?7:5,['','Mill','Cathedral','Beacon'][i])
+ place(detail,base+3,5,['','Clockworks','Swan spring',''][i])
+ const errand='found'+i,paid='paid'+i
+ const [ask,found,thanks]=[
+ [],['The mill ate my wedding ring. Would you check the wheel on the west bank?','A brass ring rolls out of the wheel. Inside it reads “Even on Sundays.”','She made me promise one day a week away from the furnace. I’ll start today.'],
+ ['My brother folded a bird from his last hymn. Is it still at the cathedral?','A paper swallow rests on the cathedral steps. A single bar of music runs across its wings.','He could never sing the high notes. He’d whistle them and let the rest of us take the blame.'],
+ ['My father left his logbook at the lighthouse. The long pier north of here leads out to it.','A salt-stiff logbook. The last page is a drawing of a little girl fishing off the pier.','That was my first catch. He drew it twice its size.']
+ ][i]
+ const friend=['','Mara','Ansel','Bea'][i]
+ objs.push({x:site[0],y:site[1],steps:[['if',errand,[say('',found)],[say('',found),['flag',errand],say('Linn','We should bring this to '+friend+' by the south gate.')]]]})
+ if(!port)objs.push({x:detail[0],y:detail[1],steps:[say('',fire?'The minute hand trembles. A boy inside the clock is holding it still with both feet.':'Water falls from the beaks in perfect silence. The ice underneath is warm.'),['heal'],say('','HP and MP restored.')]})
+ const citizen=(key,[x,y],cloth,lines,walk=0)=>{a[y][x]=a[y][x]==='|'?'|':road;npcs.push(person(key,x,y,cloth,lines,walk))}
+ citizen('lead',lead,'#bb3549',[['bell',i]])
+ citizen('child',kid,'#4281a6',[say('Child',['','A cracked bell sounds like two bells arguing.','I walk backwards so it looks like I came home.','I sold a gull the same fish three times.'][i])],2)
+ citizen('seller',seller,'#398768',[say('Apothecary','Supplies for the road?'),['shop','frostItems']])
+ citizen(friend,[sx-1,sy-1],'#9a5da9',[['if',paid,[say(friend,thanks)],[['if',errand,[say(friend,thanks),['give','hipotion',2],['gold',75],['flag',paid],say('','Received 75 crowns.')],[say(friend,ask)]]]]])
+ citizen('porter',[sx+2,sy-3],'#89684a',[say('Porter',['','Cross the canal at either bridge. Ivo works just south of the clock.','Take the west stairs, then the north stairs to the cathedral. Sister Edda keeps watch there.','Pip is counting cargo on the east jetty. Follow the market down to the sea.'][i])])
+ citizen('regular',[[0,0],[29,11],[26,9],[13,18]][i],'#497b95',[say(['','Timekeeper','Organist','Fishwife'][i],['','At noon I set every clock in town by the length of that chimney’s shadow.','They hired me to play at funerals. This week they paid me to stop.','If the boat’s still here tomorrow, we’ll have to give the fish names.'][i])],2)
+ for(const [x,y] of [loot,cache]){a[y][x]=ground;chests[[x,y]]={item:x===loot[0]?'hipotion':['','ether','icegem','firegem'][i],n:2}}
+ const [wx,wy]=sites[i]
+ MAPS.world.doors[id]=[sx,sy,1]
+ map(id,a,{...LEG[id],'~':L('water'),'|':L('planks',1),'^':L('pine'),Z:L(snow?'nsnow':port?'cobble':'stone')},{name:towns[i],music,amb:fire?'bell':snow?'wind':'birds',night:snow,dusk:fire,warm:port,ambient:fire?'leaf':port?'butterfly':null,canSave:true,exitTo:['world',wx+(fire?1:port?-1:0),wy+(snow?1:0),0],npcs,links,spots,chests,objs,lead})
  for(let inn of [true,false]){
  const st=snow?'n':'d'
- map(id+(inn?'Inn':'Forge'),['#UUUUHUUUU#','##w##h##w##',inn?'#B,B,,,S,o#':'#R,,A,,,R,#','#,,,,r,,,,#','#,,,,r,,t,#','#o,,,r,,,,#','#,,,,r,,,,#','#####+#####'],ILEG(st),{name:inn?'The Lantern':'Brass & Bone',inside:st,music,amb:'hearth',exitTo:[id,inn?5:16,7,0],npcs:[person('keeper',5,3,'#499a82',inn?[say('Host','Two beds and a hammock. Breakfast if the chickens cooperate.'),['inn',15]]:[['shop','thornGear']])]})
+ map(id+(inn?'Inn':'Forge'),['#UUUUHUUUU#','##w##h##w##',inn?'#B,B,,,S,o#':'#R,,A,,,R,#','#,,,,r,,,,#','#,,,,r,,t,#','#o,,,r,,,,#','#,,,,r,,,,#','#####+#####'],ILEG(st),{name:inn?'The Lantern':'Brass & Bone',inside:st,music,amb:'hearth',exitTo:[id,...(inn?layouts[2]:forge).map((n,j)=>n+j),0],npcs:[person('keeper',5,3,'#499a82',inn?[say('Host','Two beds and a hammock. Breakfast if the chickens cooperate.'),['inn',15]]:[['shop','thornGear']])]})
  }
 }
- const v=grid(21,21,(x,y)=>{
- if(x<1||x>19||y===0||y===20)return '#'
- if(y===7||y===14)return [3,17].includes(x)?'.':'w'
- if(y<7&&Math.abs(x-10)===3)return '#'
- if(y===6&&Math.abs(x-10)<=2)return x===10?'v':'#'
- if(y===10&&Math.abs(x-10)<6)return 'w'
- if((x===6||x===14)&&y>14&&y<18)return '#'
- if([2,6,14,18].includes(x)&&[4,9,13,18].includes(y))return 'o'
- return '.'
- })
- v[7][10]='v';v[19][10]='+';v[18][9]='P';v[2][10]='#';v[3][3]=v[3][17]='L'
- let first=q.flip?17:3
- const leg={...LEG.ruins,v:L('murk',0,{flag:'opened',alt:'ruinfloor'}),L:L('lever',0,{flagTile:'first',alt:'leverdown'}),K:L('lever',0,{flagTile:'opened',alt:'leverdown'})}
- v[3][20-first]='K'
- map('ruins',v,leg,{name:'Bellvault',music:'dungeon',amb:'drip',glow:'ruins',zone:'ruins',rate:[23,32],exitTo:['world',19,23,1],chests:{'1,17':{item:'hipotion',n:3},'19,17':{item:'ether',n:3},'10,12':{item:'runeblade'}},objs:[3,17].map(x=>({x,y:3,steps:[['bell',x===first?'first':'second']]})),triggers:[{x:10,y:5,once:'won',steps:[['bell','final']]}],bossArt:[{x:10,y:3,id:'warden',unless:'won',w:3}]})
+ // Bellvault: two galleries around a flooded nave, linked by a retracting catwalk.
+ const v=grid(37,35,(x,y)=>x<2||x>34||y<2||y>32?'#':'w')
+ const deck=(x,y,w,h,ch='.')=>{for(let j=y;j<y+h;j++)v[j].fill(ch,x,x+w)}
+ deck(13,25,11,8);deck(17,32,3,3);deck(17,34,3,1,'+')
+ deck(5,27,25,2,'b');deck(14,26,9,4)
+ deck(3,20,7,10);deck(8,16,2,7,'b');deck(4,14,8,4)
+ deck(4,8,2,7,'b');deck(2,4,9,7)
+ deck(25,24,9,7);deck(30,15,2,10,'b');deck(24,13,10,5)
+ deck(24,8,2,6,'b');deck(23,5,11,5)
+ deck(11,15,14,2,'j');deck(15,14,7,5)
+ deck(17,10,3,4,'v');deck(17,19,3,6,'v')
+ deck(14,3,8,7);deck(17,9,3,1)
+ deck(10,21,4,2,'b');deck(12,20,3,4)
+ const spots=[]
+ function ruin(x,y,cell,size){spots.push({x,y,cell,size});deck(x-(size>>1),y-size+1,size,size,'Z')}
+ ruin(18,7,12,7);ruin(5,7,15,5);ruin(30,8,14,5)
+ for(const [x,y] of [[14,26],[22,26],[4,24],[9,13],[27,13],[33,27],[13,7],[23,7]])ruin(x,y,13,3)
+ for(const [x,y] of [[7,20],[11,17],[17,18],[19,14],[26,25],[21,31],[15,31],[33,15]])v[y][x]='c'
+ const first=q.flip?30:5
+ v[9][5]=first===5?'L':'K';v[9][30]=first===30?'L':'K'
+ v[30][19]='P';v[17][18]='P'
+ const leg={...LEG.ruins,Z:L('ruinfloor'),b:L('grate',1,{enc:.6}),c:L('crystal'),j:L('murk',0,{flag:'first',alt:'grate'}),v:L('murk',0,{flag:'opened',alt:'grate'}),L:L('lever',0,{flagTile:'first',alt:'leverdown'}),K:L('lever',0,{flagTile:'opened',alt:'leverdown'})}
+ MAPS.world.doors.ruins=[18,32,1]
+ map('ruins',v,leg,{name:'Bellvault · The drowned nave',spots,music:'dungeon',amb:'drip',glow:'ruins',zone:'ruins',rate:[30,41],exitTo:['world',19,23,1],chests:{'3,28':{item:'hipotion',n:3},'33,30':{item:'ether',n:3},'13,21':{item:'runeblade'},'18,15':{item:'hipotion',n:2}},objs:[5,30].map(x=>({x,y:9,steps:[['bell',x===first?'first':'second']]})),triggers:[{x:18,y:9,once:'won',steps:[['bell','final']]}],bossArt:[{x:18,y:8,id:'warden',unless:'won',w:3}]})
  const boss=['rourke','vorn2','siphon'][['The Borrowed Hour','Choir of Glass','The Last Crossing'].indexOf(q.plot[0])]
  DB.ENEMIES.warden={...DB.ENEMIES[boss],name:({'rourke':'The Hour Thief','vorn2':'Glass Cantor','siphon':'The Ferryman'})[boss],hp:2150,str:30,mag:25,def:14,mdef:12,spd:12,xp:500,gold:500,ap:12,aegis:false,weak:[q.weak?'ice':'fire'],absorb:[],immune:[],resist:[],skills:[['attack',3],['flamelance',1]]}
 }
@@ -911,14 +1019,14 @@ function objective(){
  }
  if(m<0)return 'South door · return outside'
  if(m!==i)return 'South exit · seek '+towns[i]
- if(i!==4)return 'Speak to '+folk[i]+' in red'
- return s.flags.opened?'Central bridge · walk north':(!!q.flip!==!!s.flags.first?'Northeast':'Northwest')+' · pull lever'
+ if(i!==4)return compass(localGoal())+' '+folk[i]+' · red coat'
+ return compass(localGoal())+' '+(s.flags.opened?'Central bridge':(!!q.flip!==!!s.flags.first?'East':'West')+' lever')
 }
 function guide(){
  const s=Game.s
  let b=$('#guide')
  if(Game.mode!=='field'||Field.busy){if(b)b.remove();return}
- if(!b){b=UI.el('button','win fbtn');b.id='guide';b.onclick=()=>Field.run([say('Journal',q.plot[0]+' • '+s.seed+'\n'+objective()+'. '+(['Tap a path to walk or drag to steer. Tap people and doors.','Carry '+q.clue+' to '+folk[q.b]+'.','Find out why '+folk[q.c]+' rang the bell.','In Bellvault, cross the outer bridges to the two levers. Tap each in order.'][s.chapter]||s.end)),say('Linn','Flame and Frost shatter a foe. Rain then Frost freezes it. Reactions earn two Chime notes. Strike restores 3 MP and adds one note. Use two notes to stop a charge, or three to hit all foes.')])}
+ if(!b){b=UI.el('button','win fbtn');b.id='guide';b.onclick=()=>Field.run([say('Journal',q.plot[0]+' • '+s.seed+'\n'+objective()+'. '+(['Tap a path to walk or drag to steer. Tap people and doors.','Carry '+q.clue+' to '+folk[q.b]+'.','Find out why '+folk[q.c]+' rang the bell.','In Bellvault, cross the outer bridges to the two levers. Tap each in order.'][s.chapter]||s.end)),say('Linn','Flame and Frost shatter a foe. Rain then Frost freezes it. Reactions earn two Chime notes. Strike restores 3 MP and adds one note. Use two notes to stop a charge, or three for Refrain or Finale.')])}
  let t=objective();if(b.textContent!==t)b.textContent=t
 }
 const motif=(last=74)=>[69,74,77,last].forEach((n,i)=>n&&AUD.tone(n,1.1,[0,.36,.88,1.62][i]))
@@ -954,11 +1062,11 @@ async function bellEvent(i){
  }else if(i===q.b){
  await say(who,'I made it for '+folk[q.c]+'. They wanted a key. I told them what it would cost.')
  await say('Nell','You left out the bit about the machine that eats the locksmith.')
- await say('Nell','Watch for the drill. Spend two Chime to stop it, or save three for a peal. A normal strike earns one.')
+ await say('Nell','Watch for the drill. Spend two Chime to stop it, or save three for Finale. A normal strike earns one.')
  if(!await encounterBell('ironmaw',true))return
  joinChar('mira');obtainShard('mareth');Game.s.roster.mira.spells.tide=100
  await say('Nell','I built that thing. If anyone asks, it broke down on its own.')
- await say('','Nell joined! Rain soaks all enemies. Follow with Frost to freeze one or Flame to blind them all.')
+ await say('','Nell joined! Haste brings a friend forward. Time slip delays a foe and shocks wet enemies.')
  }else{
  AUD.stop();motif(69)
  await say(who,q.plot[2])
@@ -967,7 +1075,9 @@ async function bellEvent(i){
  await say(who,'Take the key. Start with the '+(q.flip?'east':'west')+' lever. The guardian fears '+(q.weak?'ice':'fire')+'.')
  obtainShard('gaius');AUD.play(Field.map.music)
  }
- healAll();Game.s.chapter++;saveGame();UI.toast('Restored • Next stop, '+towns[targetSite()])
+ healAll();Game.s.chapter++;saveGame()
+ if(!Game.auto)await train(heroOrder[Game.s.chapter-1])
+ UI.toast(Game.s.chapter===2?'Orin · Mastery available in Menu → Still':'Restored • Next stop, '+towns[targetSite()])
  return
  }
  if(i==='first'||i==='second'){
@@ -975,11 +1085,11 @@ async function bellEvent(i){
  if(f.opened||i==='first'&&f.first)return say('Linn','It’s locked in place.')
  if(i==='second'&&!f.first)return say('Rook','The other bank first.')
  AUD.sfx('door');Field.shakeT=.7
- if(i==='first'){f.first=1;await say('Nell','One more. Hear the sluices opening?')}else{f.opened=1;healAll();await say('Nell','The middle channel is dry. We can cross.')}
+ if(i==='first'){f.first=1;await say('Nell','Hear that? A catwalk just rose between the galleries. Head back south to cross it.')}else{f.opened=1;healAll();await say('Nell','The north bridge is up. Meet me on the middle island.')}
  saveGame();return
  }
  if(i==='final'){
- Game.s.y=Field.py=6;
+ Game.s.y=Field.py=10;
  await say('','On the bell’s lip, two names scratched with a nail. Linn. Rook.')
  await say('Rook','You wrote mine backwards.')
  await say('Nell',['The hands are moving backwards. When the dial hits twelve it’ll come for one of us.','When the glass lights up, the whole choir discharges. Save two notes.','The ferryman’s drawing the river up into the bell. Hush it before the wave hits.'][k])
@@ -998,8 +1108,8 @@ async function bellEvent(i){
 }
 function prepare(seed){
  build(seed);newGame();let s=Game.s
- s.seed=seed;s.chapter=0;s.flags.intro=1;s.encSteps=17;s.inv.ether=4;s.inv.feather=3
- joinChar('kael');obtainShard('rimefang')
+ s.districts=1;s.seed=seed;s.chapter=0;s.flags.intro=1;s.encSteps=17;s.inv.ether=4;s.inv.feather=3
+ joinChar('kael');obtainShard('rimefang');joinChar('brann');still()
  for(let c of Object.values(s.roster)){levelUp(c,true);c.xp=30}
  Object.assign(s.roster.sera.spells,{spark:100,mend:100});s.roster.kael.spells.frost=100;healAll()
  for(let i=1;i<=3;i++){
@@ -1012,7 +1122,7 @@ async function begin(seed){
  prepare(seed)
  Field.enter('world',19,15,1,true)
  AUD.play('crossing');motif(null)
- await Field.run([say('','A bell rings across the valley. Three notes. The signal their mother used to call them home.'),say('Rook','Linn, I took the clapper out myself.'),say('Linn','Then who’s ringing it?'),['music','crossing'],say('',q.plot[1]),say('Linn','Find '+folk[q.a]+' in '+towns[q.a]+'. They were on watch last night.'),['tip','Tap the road or drag to walk. Tap people, chests and doors. The top left opens your journal.']])
+ await Field.run([say('','A bell rings across the valley. Three notes. The signal their mother used to call them home.'),say('Rook','Linn, I took the clapper out myself.'),say('Linn','Then who’s ringing it?'),['music','crossing'],say('',q.plot[1]),say('Orin','Keep walking. The rattle of the road mixes my balms and cinder bombs. Check my still in the menu.'),say('Linn','Find '+folk[q.a]+' in '+towns[q.a]+'. They were on watch last night.'),['tip','Tap the road or drag to walk. Tap people, chests and doors. The top left opens your journal.']])
  saveGame()
 }
 // Shared bell charge. Ordinary blows build meter, elemental chains accelerate it.
@@ -1036,7 +1146,7 @@ Field.draw=function(c,w,h,dt){
  drawField.call(this,c,w,h,dt)
  if(this.busy||Game.mode!=='field')return
  let i=targetSite(),m=ids.indexOf(this.map.id),pos=m===0?sites[i]:m===i&&m!==4?[10,13]:null
- if(m===4&&i===4&&!Game.s.flags.won)pos=Game.s.flags.opened?[10,5]:[objective().startsWith('Northeast')?17:3,3]
+ if(m===i&&m>0)pos=localGoal()
  if(pos&&!Game.s.flags.won){
  let t=16*this.S,cam=this.cam(),x=(pos[0]+.5)*t-cam.x,y=(pos[1]-.7)*t-cam.y+Math.sin(this.t*4)*3
  c.save();c.translate(x,y);c.rotate(Math.PI/4);c.fillStyle='#472737';c.fillRect(-6,-6,12,12);c.fillStyle='#ffda67';c.fillRect(-4,-4,8,8);c.restore()
@@ -1048,7 +1158,7 @@ Field.tap=function(x,y){
  const t=16*this.S,cam=this.cam(),tx=Math.floor((x+cam.x)/t),ty=Math.floor((y+cam.y)/t)
  if(this.npcs().some(n=>n.x===tx&&n.y===ty+1)&&!this.npcs().some(n=>n.x===tx&&n.y===ty))y+=t
  if(this.map.id==='world'&&this.cell(tx,ty+1)?.L.enter)y+=t
- if(this.map.id==='ruins'&&tx===10&&ty>=2&&ty<=4&&Game.s.flags.opened)y=t*5.5-cam.y
+ if(this.map.id==='ruins'&&Math.abs(tx-18)<=1&&ty>=5&&ty<=8&&Game.s.flags.opened){x=t*18.5-cam.x;y=t*9.5-cam.y}
  return fieldTap.call(this,x,y)
 }
 // The crisis leaves traces on the streets. These disappear when the bell falls silent.
@@ -1082,7 +1192,7 @@ Field.draw=function(ctx,w,h,dt){
 }
 
 // The Reach • media playback is unlocked by the same click that begins the journey.
-const art='../hollow-bell/art/',faces={sera:0,kael:1,mira:2}
+const art='../hollow-bell/art/',faces={sera:0,kael:1,mira:2,brann:4}
 const portrait=id=>art+'face'+faces[id]+'.webp'
 UI.pfURL=Battle.faceURL=portrait
 const music=(()=>{
@@ -1131,7 +1241,7 @@ Main.title=function(){
  const t=UI.el('div',null,'<div class="painting"></div><div class="embers"></div><div class="letter">A TALE OF THE REACH</div><h1>The Hollow Bell</h1><div class="orn">◆</div>');t.id='title'
  const w=UI.el('div','opening',null,t)
  const opt=(name,fn)=>{let b=UI.el('button','start',name,w);b.onclick=()=>{music.activate();fn()};return b}
- if(prev)opt('Continue  ·  '+(prev.map==='world'?'The Reach':towns[ids.indexOf(prev.map)]||'The Lantern'),()=>{if(loadGame()){let s=Game.s;prepare(s.seed);Game.s=s;Field.enter(s.map,s.x,s.y,s.dir)}})
+ if(prev)opt('Continue  ·  '+(prev.map==='world'?'The Reach':towns[ids.indexOf(prev.map)]||'The Lantern'),()=>{if(loadGame()){let s=Game.s;prepare(s.seed);Game.s=s;joinChar("brann");still();if(!s.districts&&MAPS.world.doors[s.map]){[s.x,s.y]=MAPS.world.doors[s.map]}s.districts=1;Field.enter(s.map,s.x,s.y,s.dir)}})
  opt('New journey',()=>{if(prev&&!confirm('Replace your current Hollow Bell save?'))return;begin(Number(seed.value)>>>0||73)})
  const row=UI.el('div','titleRow','<label>Seed <input inputmode="numeric" maxlength="9" value="'+(prev?1+Math.floor(Math.random()*999999):73)+'"></label>',w)
  const seed=row.querySelector('input')
@@ -1171,49 +1281,272 @@ Battle.renderTL=function(){
  }
  w.innerHTML=html
 }
-// One attack and one specialty each. Preview the same modifiers used by strike().
+// Each class retains its elemental opener. Preview the same modifiers used by strike().
 const kit={
  sera:['Flame','Burn one foe ·','fire'],
  kael:['Frost','Slow one foe ·','ice'],
  mira:['Rain','Soak all foes ·','water']
 }
 const combos={shatter:'Shatter · double damage',freeze:'Freeze · stop their turn',steam:'Steam · blind all foes',surge:'Surge · stun'}
-function preview(u,t,skill){
- const el=skill?kit[u.id][2]:null,e=t.E,ice=el==='ice',phys=!skill||ice
- let n=phys?u.atk*(ice?1.1:1)*100/(100+(t.st.rend?.5:1)*t.def*2.5):(el==='water'?12:22)*(u.mag+10)*10/(100+t.mdef*2.5)
+function preview(u,t,skill,id){
+ const spec=id
+ const el=spec?spec.el:skill?kit[u.id][2]:null,e=t.E,ice=el==='ice',phys=!skill||ice||!!spec?.phys
+ let n=spec?.phys?u.atk*spec.phys*100/(100+(t.st.rend?.5:1)*t.def*2.5):phys?u.atk*(ice?1.1:1)*100/(100+(t.st.rend?.5:1)*t.def*2.5):(spec?.mag||(el==='water'?12:22))*(u.mag+10)*10/(100+t.mdef*2.5)
  let notes=[]
  n*=u.dmgMul||1; if(u.st.valor)n*=1.3
- if(t.st.ward)n*=.6
+ if(t.st.ward&&!spec?.pierce)n*=.6
  if(phys){n*=e.physRes||1;if(t.st.frozen){n*=2;notes.push('Break ×2')}if(u.st.blind)notes.push('May miss')}
  if(el){
  if(e.absorb.includes(el))return 'Absorbs · heals foe'
  if(e.immune.includes(el))return 'Immune'
  if(e.weak.includes(el)){n*=2;notes.push('Weak ×2')}
  else if(e.resist.includes(el)){n*=.5;notes.push('Resists')}
+ if(el==='wind'&&t.aura)notes.push('Spread')
  const r=t.aura&&DB.REACT[el+'>'+t.aura.k]
  if(r){n*=r.mult*(1+(u.tr?.reactPct||0)+(hasPath(u.c,'emberheart')?.3:0));notes.push(combos[r.id]||r.name)}
  }
  return ['≈'+Math.round(n)+' dmg',...notes].join(' · ')
 }
+
+// Optional manual techniques. The battle loop awaits the trial, so a boss keeps
+// its HP, auras and queued action until the result is applied.
+const trials={
+ prism:['Prism','Find the odd gem three times before the light fades. Each match powers up one ray.','Three matches blind the target.'],
+ duel:['Duel','Read the opponent’s three tells. Tap the matching guard before each hit.','Two parries delay the enemy. Three also cancel a charge.'],
+ dial:['Time slip','Stop the hand inside the gold arc. Three passes. Each catch delays your target.','Three catches also give your team Haste.']
+}
+const talents={
+ sera:[['Refraction','Each Prism match also deals 15 light damage to every other foe.'],['Afterglow','Each Prism match heals every active ally for 5% of max HP.']],
+ kael:[['Riposte','Each parry adds another 40% of Attack to Duel.'],['Sanctuary','Two parries give the whole party 40% damage reduction for two turns.']],
+ mira:[['Borrowed time','Once per battle, two catches give Nell another turn immediately.'],['Rewind','Each catch restores 2 MP to every other active ally.']]
+}
+const heroOrder=['sera','kael','mira']
+const talent=id=>Game.s.training?.[id]
+const available=id=>Game.s.chapter>heroOrder.indexOf(id)&&Game.s.party.includes(id)
+function untrained(){return heroOrder.some(id=>available(id)&&talent(id)==null)}
+async function train(id){
+ const opts=talents[id]
+ const v=await UI.choose(cname(id)+' · '+DB.CHARS[id].role,opts.map(([label,info],value)=>({label,info,value})),{desc:'Choose a permanent technique for this journey. You can decide later in Menu → Training.'})
+ if(v==null||!opts[v])return
+ const ok=await UI.choose('Learn '+opts[v][0]+'?',[{label:'Learn permanently',value:1,info:opts[v][1]}])
+ if(ok){(Game.s.training??={})[id]=v;AUD.sfx('level');if(Menu.canSave()&&!saveGame())UI.toast('Could not save. Try Save again.')}
+}
+Menu.training=async function(){
+ for(;;){
+ const id=await UI.choose('Training',heroOrder.map((id,i)=>{
+ const learned=talents[id][talent(id)]
+ return {label:cname(id)+' · '+DB.CHARS[id].role,right:learned?.[0]||(available(id)?'Choose':'Locked'),info:learned?.[1]||('Unlock after witness '+(i+1)+'.'),disabled:!!learned||!available(id),value:id}
+ }))
+ if(!id)return
+ await train(id)
+ }
+}
+function trial(u,t,id){
+ const [title,how,prize]=trials[id],isLight=id==='prism',duel=id==='duel'
+ return new Promise(resolve=>{
+ const cover=UI.el('div','trialCover','')
+ const box=UI.el('div','win trial','',cover)
+ const face=GFX.monster(t.E.tpl,t.E.pal,96)
+ UI.el('div','matchup','<img src="'+portrait(u.id)+'"><span>'+u.name+'  ×  '+esc(t.name)+'</span><img src="'+face.toDataURL()+'">',box)
+ UI.el('h2','',title,box)
+ const prompt=UI.el('p','',how,box)
+ const bar=UI.el('div','sand','<i></i>',box).firstChild
+ const arena=UI.el('div','arena25','',box)
+ const score=UI.el('div','marks',prize,box)
+ const passive=talents[u.id][talent(u.id)]
+ if(passive)UI.el('small','',passive.join(' · '),box)
+ let hits=0,round=0,frame,open=true,active=false,end,needle,phase=0,answer,symbols=false
+ function finish(cancel=false){
+ if(!open)return
+ open=false;cancelAnimationFrame(frame)
+ if(cancel){cover.remove();resolve(null);return}
+ prompt.textContent=['Glancing hit','Good','Great','Perfect'][hits]+' · '+hits+'/3'
+ arena.style.pointerEvents='none';setTimeout(()=>{cover.remove();resolve(hits)},480)
+ }
+ function mark(ok){
+ if(!active||!open)return
+ active=false;round++;hits+=+ok
+ score.textContent='◆ '.repeat(hits)+'× '.repeat(round-hits)+'◇ '.repeat(3-round)
+ AUD.sfx(ok?'ok':'miss');if(ok)buzz(18)
+ arena.style.opacity='.46'
+ if(round===3)return finish()
+ setTimeout(()=>{if(open)next()},230)
+ }
+ function next(){
+ active=true;arena.style.opacity='1';arena.replaceChildren()
+ answer=Math.floor(Math.random()*(isLight?9:3))
+ if(isLight){
+ arena.className='arena25 gems'
+ const hue=Math.floor(Math.random()*360)
+ for(let i=0;i<9;i++){
+ const btn=UI.el('button','',symbols?(i===answer?'X':'O'):'',arena)
+ btn.style.setProperty('--gem',((hue+(i===answer?[86,58,36][round]:0))%360)+'deg')
+ btn.setAttribute('aria-label','Gem '+(i+1))
+ btn.onclick=()=>mark(i===answer)
+ }
+ }else if(duel){
+ end=performance.now()+[2300,1800,1450][round]
+ arena.className='arena25 parry'
+ const names=['Left','High','Right'],icons=['←','↑','→']
+ UI.el('div','tell',icons[answer]+' '+names[answer],arena)
+ for(let i=0;i<3;i++)UI.el('button','',icons[i]+'<br>'+names[i],arena).onclick=()=>mark(i===answer)
+ }else{
+ end=performance.now()+2600
+ arena.className='arena25 clock25'
+ needle=UI.el('div','dial25','<i></i>',arena).firstChild
+ phase=0
+ UI.el('button','','Stop',arena).onclick=()=>mark(phase>=.43&&phase<=.57)
+ }
+ }
+ function tick(now){
+ if(!open)return
+ const left=Math.max(0,end-now)
+ bar.style.width=Math.min(100,100*left/(isLight?6500:duel?[2300,1800,1450][round]:2600))+'%'
+ if(active&&!duel&&!isLight){
+ phase=((2600-left)/[1900,1600,1300][round])%1
+ needle.style.transform='rotate('+(360*phase-180)+'deg)'
+ }
+ if(left<=0){if(isLight)return finish();if(active)mark(false)}
+ if(open)frame=requestAnimationFrame(tick)
+ }
+ if(isLight)UI.el('button','', 'Show shape clues',arena).onclick=e=>{symbols=!symbols;e.currentTarget.textContent=symbols?'Shape clues on':'Show shape clues'}
+ UI.el('button','ready','Begin',arena).onclick=()=>{
+ prompt.textContent=isLight?'Tap the odd gem':duel?'Match the guard':'Stop in the gold arc'
+ score.textContent='◇ ◇ ◇';end=performance.now()+6500;next();frame=requestAnimationFrame(tick)
+ }
+ UI.el('button','','Back',arena).onclick=()=>finish(true)
+ cover.onpointerdown=e=>{if(e.target===cover&&round===0&&!end)finish(true)}
+ })
+}
+function trialAttack(id,hits,u){
+ if(id==='prism')return {mag:14+hits*9,el:'holy'}
+ if(id==='duel')return {phys:1+hits*(talent(u.id)===0?1.05:.65)}
+ return {mag:12+hits*4,el:'bolt'}
+}
+async function resolveTrial(u,t,id,hits){
+ const b=Battle.B,team=Battle.alive('p'),perk=talent(u.id)
+ if(!b.fast){AUD.sfx('react');Battle.bigText(trials[id][0]+' · '+hits+'/3','#ffda88')}
+ if(id==='duel')await Battle.lunge(u)
+ else Battle.castFx(u,id==='prism'?'holy':'bolt')
+ await Battle.strike(u,t,trialAttack(id,hits,u))
+ if(id==='prism'){
+ if(hits===3&&!t.ko)t.st.blind=3
+ if(perk===0&&hits)for(const f of Battle.alive('e'))if(f!==t)Battle.dmg(f,hits*15,'#ffdf82')
+ if(perk===1&&hits)for(const p of team)Battle.heal(p,Math.ceil(p.mhp*.05*hits))
+ }else if(id==='duel'&&hits>=2){
+ if(!t.ko){
+ t.next+=Battle.wait(t)*.7
+ if(hits===3&&t.charge){t.charge=null;Battle.pop(t,'Interrupted','#ffdf82')}
+ else Battle.pop(t,'Delayed','#ffdf82')
+ }
+ if(perk===1)for(const p of team)p.st.ward=Math.max(2,p.st.ward||0)
+ }else if(id==='dial'){
+ if(!t.ko&&hits){t.next+=Battle.wait(t)*.28*hits;Battle.pop(t,'Delayed','#ffdf82')}
+ if(hits===3)for(const p of team)p.st.haste=3
+ if(perk===1)for(const p of team)if(p!==u)p.mp=Math.min(p.mmp,p.mp+2*hits)
+ if(perk===0&&hits>=2&&!u.borrowed){u.borrowed=true;u.next-=Battle.wait(u)}
+ }
+ await Battle.sleep(250)
+}
+
+const schools={brann:['Brews','Private stock'],sera:['Light','Flame · Mend · Prism'],kael:['Blade','Frost · Duel · Guard'],mira:['Time','Rain · Slip · Haste']}
+const arts={
+ sera:[['Flame','Burn one foe. Pair with Frost for double damage.',3,'signature'],['Mend','Heal 40% HP and clear blind and slow.',5,'mend'],['Prism','Pick odd gems for light damage and blind.',6,'prism']],
+ kael:[['Frost','Slow one foe. Freeze wet or shatter burning.',3,'signature'],['Duel','Parry three tells to hit and disrupt a foe.',5,'duel'],['Guard','Cut damage by 40% until the ally’s second turn.',2,'guard']],
+ mira:[['Rain','Soak all foes for Frost, Flame or Time slip.',3,'signature'],['Time slip','Stop a dial to shock and delay one foe.',5,'dial'],['Haste','Advance one ally and speed up their turns.',4,'haste']]
+}
+function chorus(b){
+ const party=Battle.alive('p'),foes=Battle.alive('e')
+ const marked=foes.filter(f=>f.aura).length
+ const dmg=Math.round(party.reduce((s,p)=>s+p.atk+p.mag,0)*.85)
+ return [
+ ['Hush','Cancel all charged attacks and delay the casters.',2,'hush',!foes.some(t=>t.charge)],
+ ['Refrain','Heal 25% HP and bring the other heroes up next.',3,'refrain',party.length<2],
+ ['Finale',dmg+' to all. Consume each mark for '+dmg+' extra on that foe. '+marked+' marked.',3,'finale',party.length<2,dmg]
+ ]
+}
+async function book(u,group){
+ const b=Battle.B,w=$('#bcmd'),n=group?b.notes:u.mp,unit=group?' notes':' MP'
+ w.replaceChildren()
+ UI.el('div','tactic',group?'Chime · '+n+'/3 notes. Strike +1, combo +2.':u.name+' · '+schools[u.id][0]+' · '+n+' MP',w)
+ const list=group?chorus(b):arts[u.id]
+ return new Promise(resolve=>{
+ const g=UI.el('div','skills codex',null,w)
+ for(const [label,text,cost,id,off] of list){
+ let btn=UI.el('button',id==='hush'&&!off?'ready':'',label+' · '+cost+unit+'<small>'+(off?(id==='hush'?'No charges to interrupt.':'Needs two active heroes.'):text)+'</small>',g)
+ btn.disabled=off||cost>n
+ btn.onclick=()=>resolve(id)
+ }
+ UI.el('button','','Back',g).onclick=()=>resolve(null)
+ })
+}
 Battle.menu=function(u){
- const b=this.B,w=$('#bcmd'),[name,desc,el]=kit[u.id],foes=this.alive('e'),danger=foes.find(f=>f.charge)
- const link=foes.find(f=>f.aura&&DB.REACT[el+'>'+f.aura.k])
- const opts=[['Strike','One foe · +3 MP, +1 note','attack'],[name,u.mp<3?'Need 3 MP · use Strike':link?DB.REACT[el+'>'+link.aura.k].name+' · 3 MP':desc+' 3 MP','signature'],['Pack',b.opts.boss||b.opts.noflee?'Use an item':'Items or flee','bag']]
- if(danger&&b.notes>=2)opts.push(['Hush','Stop charges · 2 notes','hush'])
- else if(b.notes===3)opts.push(['Peal','Hit all foes · 3 notes','peal'])
+ const b=this.B,w=$('#bcmd'),danger=this.alive('e').find(f=>f.charge),[name,desc]=u.id==='brann'?['Brews',formulas(still()).reduce((n,k)=>n+still().stock[k],0)+' ready · '+(nextBrew()?Math.max(1,nextBrew().cost-still().progress)+' steps':'full')]:schools[u.id]
+ const link=(u.id!=='brann'||still().stock.cinder)&&this.alive('e').find(t=>t.aura&&DB.REACT[kit[u.id][2]+'>'+t.aura.k])
  w.innerHTML='<div class="commandTop"><strong>'+u.name+'</strong><span>CHIME  '+'◆'.repeat(b.notes)+'<i>'+'◇'.repeat(3-b.notes)+'</i></span></div>'
- const hint=danger?DB.ESKILL[danger.charge.sk].name+' in '+danger.charge.t+' enemy turn'+(danger.charge.t===1?'':'s')+' · Hush costs 2 notes':link?'Use '+name+' on '+link.name+' for '+DB.REACT[el+'>'+link.aura.k].name+'.':b.notes===3?'Peal spends all notes to strike every foe.':'Flame + Frost doubles the second hit.'
+ const hint=danger?DB.ESKILL[danger.charge.sk].name+' in '+danger.charge.t+' · Hush costs 2 notes':link?kit[u.id][0]+' on '+link.name+' → '+DB.REACT[kit[u.id][2]+'>'+link.aura.k].name:b.notes===3?'Finale hits marked enemies twice.':'Flame + Frost doubles the second hit.'
  UI.el('div',danger?'alarm':'tactic',hint,w)
  const g=UI.el('div','skills',null,w)
  return new Promise(done=>{
  b.cmdResolve=done
- for(let [label,info,key] of opts){
- const btn=UI.el('button',key==='signature'&&link||key==='hush'||key==='peal'?'ready':'',label+'<small>'+info+'</small>',g)
- btn.disabled=key==='signature'&&u.mp<3
+ for(const [label,info,key,lit] of [['Strike','One foe · +3 MP, +1 note','attack'],[name,desc,'book',link],['Chime',danger?'Hush · stop charges':'Shared · 2–3 notes','group',b.notes===3||danger&&b.notes>=2],['Pack',b.opts.boss||b.opts.noflee?'Use an item':'Items or flee','bag']]){
+ const btn=UI.el('button',lit?'ready':'',label+'<small>'+info+'</small>',g)
  btn.onclick=()=>{if(b.cmdResolve){b.cmdResolve=null;AUD.sfx('ok');done(key)}}
  }
  if(Game.auto)setTimeout(()=>done('attack'),5)
  })
+}
+async function perform(u,id,auto){
+ const b=Battle.B,group=chorus(b).find(r=>r[3]===id)
+ if(group){
+ const [name,desc,cost,,off,power]=group
+ if(off||b.notes<cost)return null
+ if(!auto&&!await Battle.sub(name+' · '+cost+' notes',[{label:'Perform '+name,info:desc,value:1}]))return null
+ b.notes-=cost
+ if(!b.fast){motif();Battle.bigText(name,'#ffda88')}
+ const team=Battle.alive('p')
+ for(const p of team)Battle.castFx(p,'holy')
+ if(id==='hush'){
+ for(const f of Battle.alive('e'))if(f.charge){f.charge=null;f.next+=Battle.wait(f)*.8;Battle.pop(f,'Silenced','#ffc761')}
+ }else if(id==='refrain'){
+ for(const p of team){Battle.heal(p,Math.ceil(p.mhp*.25));if(p!==u)p.next=u.next}
+ }else{
+ b.shakeT=.5
+ for(const f of Battle.alive('e')){Battle.castFx(f,'holy');Battle.dmg(f,power*(f.aura?2:1),'#ffd977');f.aura=null}
+ }
+ await Battle.say(team.map(p=>p.name).join(' + ')+' · '+name,730);return 1
+ }
+ const [name,desc,cost]=arts[u.id].find(r=>r[3]===id)
+ const help=['guard','mend','haste'].includes(id)
+ const list=Battle.alive(help?'p':'e')
+ if(!list.length||u.mp<cost)return null
+ const t=auto||await new Promise(resolve=>{
+ const w=$('#bcmd');w.replaceChildren();UI.el('div','tactic',name+' · '+desc,w)
+ const done=t=>{b.picking=null;Battle.clearCmd();resolve(t)}
+ b.picking={kind:help?'ally':'enemy',list,cb:done}
+ const g=UI.el('div','targets',null,w)
+ for(const p of list){
+ let info=help?p.hp+'/'+p.mhp+' HP · '+p.mp+' MP':trialRange(u,p,id)
+ UI.el('button','',p.name+'<small>'+info+'</small>',g).onclick=()=>done(p)
+ }
+ UI.el('button','','Back',g).onclick=()=>done(null)
+ })
+ if(!t)return null
+ const hits=help?0:auto?1:Game.opts.assist?2:await trial(u,t,id)
+ if(hits==null)return null
+ u.mp-=cost;Battle.clearCmd()
+ if(!help){await resolveTrial(u,t,id,hits);return 1}
+ if(!b.fast){AUD.sfx('heal');b.cut={id:u.id,text:name,start:b.t}}
+ Battle.castFx(t,'holy');Battle.hitFx(t,'heal')
+ if(id==='mend'){Battle.heal(t,Math.ceil(t.mhp*.4));delete t.st.blind;delete t.st.slow}
+ if(id==='guard')t.st.ward=2
+ if(id==='haste'){t.st.haste=3;if(t!==u)t.next=u.next}
+ await Battle.say(name+' · '+t.name,600)
+ return 1
+}
+function trialRange(u,p,id){
+ const low=preview(u,p,true,trialAttack(id,0,u)),high=preview(u,p,true,trialAttack(id,3,u))
+ return low.startsWith('≈')?high.replace('≈','≈'+low.match(/[0-9]+/)[0]+'–'):low
 }
 Battle.pickHit=function(u,skill){
  const w=$('#bcmd'),b=this.B,list=this.alive('e'),all=skill&&u.id==='mira'
@@ -1240,15 +1573,13 @@ Battle.doCmd=async function(u,cmd,auto){
  if(!b.opts.boss&&!b.opts.noflee){const k=await this.sub('Pack',[{label:'Items',value:'item'},{label:'Flee',value:'flee',info:'Attempt to escape this fight.'}]);if(!k)return null;return baseCmd.call(this,u,k)}
  return baseCmd.call(this,u,'item')
  }
- if(cmd==='hush'||cmd==='peal'){
- let power=Math.round(this.alive('p').reduce((a,p)=>a+p.atk+p.mag,0)*1.65)
- const hush=cmd==='hush'
- if(!auto&&!await this.sub(hush?'Hush · 2 notes':'Peal · 3 notes',[{label:hush?'Silence all charges':'Strike all foes',info:hush?'Cancel charged attacks and delay those enemies.':power+' damage to each foe. Ignores armor.',value:1}]))return null
- b.notes-=hush?2:3;if(!b.fast)motif()
- if(hush){for(const f of this.alive('e'))if(f.charge){f.charge=null;f.next+=this.wait(f)*.8;this.pop(f,'Silenced','#ffc761')}await this.say('Hush',500)}
- else{b.shakeT=.5;for(const f of this.alive('e')){this.castFx(f,'holy');this.dmg(f,power,'#ffd977')}await this.say('Grand peal',700)}
- return 1
+ if(cmd==='book'&&u.id==='brann')return brewCommand(u)
+ if(cmd==='book'||cmd==='group'){
+ const chosen=await book(u,cmd==='group')
+ if(!chosen)return null
+ cmd=chosen
  }
+ if(cmd!=='signature'&&cmd!=='attack')return perform(u,cmd,auto)
  const skill=cmd==='signature'
  const targets=auto?(skill&&u.id==='mira'?this.alive('e'):[auto]):await this.pickHit(u,skill)
  if(!targets)return null
@@ -1376,7 +1707,7 @@ Object.assign(DB.CHARS.sera.spr,{robe:1,cape:'#662954',accent:'#efbd60'})
  function costume(spec,dir,f,pose){
  const name=Object.keys(faces).find(id=>DB.CHARS[id].spr===spec)
  const src=pose?actor(spec,pose,f):walk(spec,dir,f)
- if(!name)return src
+ if(!name||name==='brann')return src
  const tick=Math.floor((pose?Battle.B.t:Field.t)*6)%6
  const key=[name,dir,f,pose,tick].join('/')
  if(frames.has(key))return frames.get(key)
@@ -1419,6 +1750,7 @@ Battle.start=function(...args){
 const arrange=Battle.layout
 Battle.layout=function(){
  arrange.call(this)
+ if(this.B.party.length===4)this.B.party.forEach((p,i)=>{p.px=this.B.W*(i%2?.87:.74);p.py=this.B.H*(.48+i*.16)})
  for(const e of this.B.foes)e.py=Math.min(e.py,this.B.H-41)
 }
 
@@ -1431,10 +1763,10 @@ Menu.open=async function(){
  const [f,w]=this.frame(null)
  w.innerHTML='<div class="gold">'+Game.s.gold+' crowns · '+fmtTime(Game.s.time)+'</div><p class="small">'+esc(objective())+'</p>'+partyChars().map(c=>{c.pendingPath=[];return this.charRow(c)}).join('')
  this.paint(w)
- const k=await UI.choose(null,['Items','Equip','Combat guide','Config','Save','Close'].map(label=>({label,disabled:label==='Save'&&!this.canSave()})),{parent:f,grid:true,back:false})
+ const k=await UI.choose(null,['Items','Equip','Training','Still','Combat guide','Config','Save','Close'].map(label=>({label,right:(label==='Training'&&untrained()||label==='Still'&&labChoice())?'◆':'',disabled:label==='Save'&&!this.canSave()})),{parent:f,grid:true,back:false})
  f.remove()
  if(!k||k==='Close')break
- if(k==='Combat guide')await UI.choose('Combat',[{label:'Close'}],{desc:'Strike hits one foe and restores 3 MP. Each specialty costs 3 MP. Flame burns, Frost slows, and Rain soaks the enemy group. Pair Flame with Frost on one foe for double damage. After Rain, use Frost to freeze one foe or Flame to blind the group. Strike earns one note and a reaction earns two. Hush spends two to cancel charges. Peal spends three to damage every enemy.',back:false})
+ if(k==='Combat guide')await UI.choose('Combat',[{label:'Close'}],{desc:'Strike hits one foe and restores 3 MP. Light, Blade and Time each have one timed technique and two regular skills. Auto gets one success. Assist gives two and skips timed challenges. Train after each witness. Flame burns, Frost slows, and Rain soaks the enemy group. Pair Flame with Frost on one foe for double damage. After Rain, use Frost to freeze one foe or Flame to blind the group. Strike earns one note and a reaction earns two. Hush spends two to cancel charges. Refrain heals and advances allies. Finale hits all foes and consumes marks for double damage. Each costs three notes.',back:false})
  else await this[k.toLowerCase()]()
  }
  Game.mode='field'
@@ -1444,6 +1776,7 @@ function battleBack(){
 }
 const tapBattle=Battle.tap
 Battle.tap=function(x,y){
+ if(document.querySelector('.trialCover'))return
  const pick=this.B?.picking
  tapBattle.call(this,x,y)
  if(pick&&this.B?.picking!==pick)return
@@ -1452,6 +1785,7 @@ Battle.tap=function(x,y){
 document.addEventListener('pointerdown',e=>{
  const back=[...document.querySelectorAll('[data-dismiss=yes]')].pop()
  const btn=back||(Game.mode==='battle'?battleBack():null)
+ if(e.target.closest('.trialCover'))return
  if(!btn||e.target.closest('#bcmd,#autoBtn')||Game.mode==='battle'&&e.target===Game.cv)return
  const pane=btn.closest('.win')
  if(pane?.contains(e.target)||e.target.closest('.win')?.parentElement===pane?.parentElement&&pane?.parentElement.matches('.full'))return
@@ -1461,12 +1795,23 @@ document.addEventListener('pointerdown',e=>{
 Battle.autoAct=async function(u){
  const foes=this.alive('e'),b=this.B,el=kit[u.id][2]
  if(b.notes>=2&&foes.some(t=>t.charge))return this.doCmd(u,'hush',true)
- if(b.notes===3)return this.doCmd(u,'peal',true)
+ const team=this.alive('p'),weak=team.find(p=>p.hp<p.mhp*.38)
+ if(b.notes===3&&team.length>1)return perform(u,weak?'refrain':'finale',true)
+ if(u.id==='brann'){
+ const stock=still().stock
+ if(weak&&stock.balm)return brewCommand(u,{key:'balm',target:weak})
+ if(stock.cinder&&foes.some(t=>t.aura?.k==='chilled'))return brewCommand(u,{key:'cinder',target:foes.find(t=>t.aura?.k==='chilled')})
+ return this.doCmd(u,'attack',foes[0])
+ }
+ if(u.id==='sera'&&weak&&u.mp>=5)return perform(u,'mend',weak)
+ if(u.id==='mira'&&u.mp>=5&&foes.some(t=>t.aura?.k==='soaked'))return perform(u,'dial',foes.find(t=>t.aura?.k==='soaked'))
+ if(u.id==='kael'&&u.mp>=5&&foes.some(t=>t.charge))return perform(u,'duel',foes.find(t=>t.charge))
  const good=foes.filter(t=>!t.E.immune.includes(el)&&!t.E.absorb.includes(el)&&!t.E.resist.includes(el))
  const t=good.find(t=>t.aura&&DB.REACT[el+'>'+t.aura.k])||good.find(t=>t.E.weak.includes(el))||good.find(t=>!t.aura)
  return this.doCmd(u,t&&u.mp>=3?'signature':'attack',t||foes[0])
 }
 const sheet=n=>{if(typeof Image==='undefined')return null;const im=new Image();im.src=art+n+'.webp';return im}
+const places=sheet("places")
 const beasts=sheet('foes'),land=sheet('land')
 const stamp=(c,img,i,x,y,s)=>c.drawImage(img,i%4*128,Math.floor(i/4)*128,128,128,Math.round(x-s/2),Math.round(y-s),s,s)
 const bestiary='trooper scout wolf thorn lancer bat lynx islime crab eel wisp ironmaw rourke vorn2 siphon'.split(' '),sprites=new Map()
@@ -1591,4 +1936,139 @@ Field.tap=function(x,y){
  if(Math.abs(dx)<(dy<-T?50:T)&&dy>=-1.55*T-16&&dy<.82*T)return fieldTap.call(this,(a+.5)*T-cam.x,(b+.5)*T-cam.y)
  }}
  return localTap.call(this,x,y)
+}
+
+function paintPlace(c,o,x,y,t,time){
+ if(!places?.naturalWidth)return
+ const n=o.cell,w=t*o.size,X=x+t/2,Y=y+t+(n===11?Math.sin(time*2)*3:0)
+ c.save()
+ c.fillStyle='#110f224f';c.beginPath();c.ellipse(X,Y-t*.13,w*.49,t*.28,0,0,7);c.fill()
+ c.imageSmoothingEnabled=true
+ c.drawImage(places,n%4*160,Math.floor(n/4)*160,160,160,Math.round(X-w/2),Math.round(Y-w),w,w)
+ if(n>=12||n===10||n===1||n===3){
+ const glow=c.createRadialGradient(X,Y-w*.41,0,X,Y-w*.41,w*.51)
+ glow.addColorStop(0,n>=12?'#56eddb55':'#ffb44b4f');glow.addColorStop(1,'#00000000')
+ c.globalCompositeOperation='screen';c.globalAlpha=.75+.24*Math.sin(time*2+n)
+ c.fillStyle=glow;c.fillRect(X-w/2,Y-w,w,w);c.globalAlpha=1;c.globalCompositeOperation='source-over'
+ }
+ if(o.title){
+ c.font='bold 14px Georgia';c.textAlign='center';const r=c.measureText(o.title).width/2+7
+ c.fillStyle='#111625ee';c.strokeStyle='#d6b077';c.fillRect(X-r,Y-20,r*2,19);c.strokeRect(X-r,Y-20,r*2,19)
+ c.fillStyle='#ffeac0';c.fillText(o.title,X,Y-6)
+ }
+ c.restore()
+}
+const streetTap=Field.tap
+Field.tap=function(x,y){
+ const T=this.S*16,cam=this.cam(),tx=(x+cam.x)/T,ty=(y+cam.y)/T
+ for(const p of this.map.spots||[])if(p.title&&Math.abs(tx-p.x-.5)<p.size/2&&ty>=p.y+1-p.size&&ty<p.y+1){
+ return fieldTap.call(this,(p.x+.5)*T-cam.x,(p.y+.5)*T-cam.y)
+ }
+ return streetTap.call(this,x,y)
+}
+function localGoal(){
+ const m=Field.map
+ if(m.id==='ruins'){
+ if(Game.s.flags.opened)return [18,9]
+ return [!!q.flip!==!!Game.s.flags.first?30:5,9]
+ }
+ return m.lead
+}
+function compass(pos){
+ const dx=pos[0]-Field.px,dy=pos[1]-Field.py
+ return Math.abs(dx)+Math.abs(dy)<2?'◆':Math.abs(dx)>Math.abs(dy)?dx>0?'→':'←':dy>0?'↓':'↑'
+}
+
+// Orin's travelling still. One completed tile is one tick of brewing time.
+Object.assign(DB.CHARS.brann,{name:'Orin',role:'Alchemist'})
+Object.assign(DB.CHARS.brann.spr,{cloth:'#196556',accent:'#97db72',skin:'#a96040',beard:'#322331'})
+kit.brann=['Cinder','Burn','fire']
+const recipes={
+ balm:['Balm',12,'Restore 55% HP to one ally.'],
+ cinder:['Cinder bomb',16,'Burn one foe. Combos with Frost.'],
+ mist:['Silver mist',26,'Heal all allies for 30% HP.'],
+ burst:['Star bomb',26,'Hit every foe for 68 damage.']
+}
+function still(){
+ return Game.s.lab??={stock:{balm:1,cinder:1,mist:0,burst:0},steps:0,progress:0,cursor:0,focus:'cycle',path:null,master:null}
+}
+function formulas(l){
+ return ['balm','cinder',...(l.path?[l.path==='herbal'?'mist':'burst']:[])]
+}
+function nextBrew(){
+ const l=still(),keys=formulas(l)
+ for(let j=0;j<keys.length;j++){
+ const i=(l.cursor+j)%keys.length,k=keys[i]
+ if(l.focus!=='cycle'&&l.focus!==k)continue
+ const shared=l.master==='apothecary'&&k==='balm'
+ const count=shared?Game.s.inv.potion||0:l.stock[k]
+ if(count>=(shared?12:3))continue
+ const speed=(l.master==='quick'?1.5:1)*((k==='balm'&&l.path==='herbal'||k==='cinder'&&l.path==='ember')?1.5:1)
+ return {k,i,shared,cost:Math.ceil(recipes[k][1]/speed),label:shared?'Pack potion':recipes[k][0]}
+ }
+}
+function labChoice(){
+ const l=still()
+ return !l.path?l.steps>=20:!l.master&&Game.s.chapter>=2
+}
+function brewStep(){
+ if(!Game.s.party.includes('brann'))return
+ const l=still(),r=nextBrew()
+ l.steps++
+ if(r&&++l.progress>=r.cost){
+ l.progress=0;l.cursor=(r.i+1)%formulas(l).length
+ if(r.shared)addItem('potion',1)
+ else l.stock[r.k]++
+ if(!Game.auto)UI.toast('Orin · '+r.label+' +1',1100)
+ }
+ if(l.steps===20&&!l.path&&!Game.auto)UI.toast('Orin · choose a recipe in Menu → Still')
+}
+function labLine(){
+ const r=nextBrew()
+ return r?r.label+' · '+Math.max(1,r.cost-still().progress)+' steps':'Bottles full'
+}
+Menu.still=async function(){
+ const l=still()
+ for(;;){
+ const r=nextBrew(),f=this.frame('Orin · Travelling still'),w=f[1]
+ w.innerHTML+='<p class="gold">'+labLine()+'</p><div class="life"><div style="width:'+(r?Math.min(100,100*l.progress/r.cost):100)+'%"></div></div><div class="small">'+[l.path==='herbal'?'Herbalist':l.path?'Embercraft':'Apprentice',l.master==='quick'?'Quick still':l.master?'Apothecary':'',l.steps+' steps'].filter(Boolean).join(' · ')+'</div>'
+ const desc=l.master==='apothecary'?'New balms enter the Pack as 150 HP potions, up to 12. Existing balms stay with Orin.':'Only Orin uses these brews. Each holds up to 3. Walking advances the still, even in town.'
+ const opts=['cycle',...formulas(l)].map(k=>{
+ const shared=k==='balm'&&l.master==='apothecary'
+ return {label:(l.focus===k?'◆ ':'')+(k==='cycle'?'Rotate recipes':shared?'Pack potion':recipes[k][0]),value:k,right:k==='cycle'?'Auto':shared?(Game.s.inv.potion||0)+'/12':l.stock[k]+'/3',info:k==='cycle'?'Skip full recipes. Tap a recipe below to focus on it.':shared?'Anyone can use these from Pack.':recipes[k][2]}
+ })
+ if(!l.master)opts.unshift({label:l.path?'Mastery':'Specialize',value:'learn',disabled:!labChoice(),right:labChoice()?'Choose':l.path?'After witness 2':l.steps+'/20 steps'})
+ const k=await UI.choose(null,opts,{parent:f[0],desc})
+ f[0].remove()
+ if(!k)return
+ if(k==='learn'){
+ const choices=l.path?[['apothecary','Apothecary','Stabilize future balms as shared Potions in the Pack.'],['quick','Quick still','Brew every private recipe 50% faster.']]:[['herbal','Herbalist','Unlock Silver mist for party healing. Brew Balm 50% faster.'],['ember','Embercraft','Unlock Star bomb for group damage. Brew Cinder 50% faster.']]
+ const value=await UI.choose('Choose a permanent branch',choices.map(([value,label,info])=>({label,value,info})))
+ if(value&&await UI.choose('Learn '+choices.find(c=>c[0]===value)[1]+'?',[{label:'Learn permanently',value:1}])){
+ l[l.path?'master':'path']=value;l.focus='cycle'
+ if(value==='apothecary')l.cursor=0
+ AUD.sfx('level')
+ if(this.canSave())saveGame()
+ }
+ }else l.focus=k
+ }
+}
+async function brewCommand(u,auto){
+ if(u.id!=='brann')return null
+ const l=still(),b=Battle.B
+ const key=auto?.key||await Battle.sub('Brews · '+labLine(),formulas(l).map(k=>({value:k,label:recipes[k][0],right:'×'+l.stock[k],disabled:!l.stock[k],info:recipes[k][2]})))
+ if(!key||!l.stock[key])return null
+ const healing=key==='balm'||key==='mist',area=key==='burst'||key==='mist'
+ let target=auto?.target||await Battle.target(area?(healing?'allies':'enemies'):healing?'ally':'enemy')
+ if(!target)return null
+ l.stock[key]--
+ if(!b.fast){AUD.sfx(healing?'heal':'fire');b.cut={id:u.id,text:recipes[key][0],start:b.t}}
+ Battle.castFx(u,healing?'holy':'fire')
+ await Battle.sleep(300)
+ for(const t of Array.isArray(target)?target:[target]){
+ if(healing){Battle.hitFx(t,'heal');Battle.heal(t,Math.ceil(t.mhp*(area?.3:.55)))}
+ else if(area){Battle.hitFx(t,'fire');Battle.dmg(t,68,'#ff9362')}
+ else await Battle.strike(u,t,{mag:24,el:'fire'})
+ }
+ await Battle.sleep(280);return 1
 }
