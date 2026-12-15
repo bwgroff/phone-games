@@ -67,6 +67,17 @@ body{background:radial-gradient(#203340,#070b14);font-family:Georgia,serif}
 .turn b{position:absolute;right:1px;color:#faa}
 #autoBtn{top:calc(7px + env(safe-area-inset-top));min-height:42px}
 @media(max-height:640px){#title{padding-bottom:2vh;gap:4px}.opening{gap:5px}.start{min-height:42px}.ally{min-height:54px;padding:3px}#bparty{padding:5px}#dlg{font-size:16px}}
+.full{padding:14px;justify-content:center}
+.skills,.targets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.skills button:last-child:nth-child(3){grid-column:span 2}
+.skills button,.targets button{min-height:48px;padding:4px;background:linear-gradient(#26414c,#182635);border:1px solid #586069;text-align:center;font:16px Georgia}
+.targets button small{display:block;font:12px system-ui;color:#ffdb99}
+.targets button:disabled{opacity:1}
+#bcmd .tactic,#bcmd .alarm{font:12px/1.25 system-ui;margin:4px 0}
+#bcmd .commandTop{font-size:15px}
+#bcmd{padding:6px}
+#bcmd .skills button{padding:2px 1px;min-height:46px}
+#bcmd .skills small{font:11px system-ui;letter-spacing:-.3px}
 </style><body><template id="card"><svg viewBox="0 0 160 110" xmlns="http://www.w3.org/2000/svg"><circle cx="80" cy="53" r="43" fill="#35477a"/><path fill="#ffce69" d="M76 22h8v7h8v6h6v10h4v21h6v6h6v6H46v-6h6v-6h6V45h4V35h6v-6h8zM73 81h14v6h-4v4h-6v-4h-4z"/><path fill="#fff4ac" d="M69 39h7v6h-5v18h-6V45h4zM20 32h4v-5h3v5h5v3h-5v5h-3v-5h-4zM123 64h6v-6h3v6h6v3h-6v6h-3v-6h-6z"/></svg></template><div id="stage"><canvas id="cv"></canvas><div id="ui"></div></div><script src="../rpg/gfx.js"></script>
 <script src="../rpg/sprite3d.js"></script>
 <script src="../rpg/people.js"></script>
@@ -75,4 +86,4 @@ body{background:radial-gradient(#203340,#070b14);font-family:Georgia,serif}
 <script src="../rpg/mini.js"></script>
 <script src="../rpg/battle.js"></script>
 <script src="../rpg/menu.js"></script>
-<script src="../hollow-bell/reach.js?v=223"></script></body></html>
+<script src="../hollow-bell/reach.js?v=1240"></script></body></html>

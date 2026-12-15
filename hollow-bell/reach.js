@@ -246,12 +246,7 @@ function gainXP(c, xp) {
   if (msgs.length) { const a = stats(c); c.hp += a.mhp - before.mhp; c.mp += a.mmp - before.mmp }
   return msgs;
 }
-function gainAP(c, ap) {
-  const msgs = []; if (!c.shard) return msgs;
-  const sh = DB.SHARDS[c.shard];
-  for (const [sp, rate] of Object.entries(sh.spells)) { if ((c.spells[sp] || 0) >= 100) continue; c.spells[sp] = Math.min(100, (c.spells[sp] || 0) + ap * rate); if (c.spells[sp] >= 100) msgs.push(DB.CHARS[c.id].name + ' learned ' + DB.SPELLS[sp].name + '!') }
-  return msgs;
-}
+function gainAP(){return []}
 function knows(c, sp) { return (c.spells[sp] || 0) >= 100 || (sp === 'starfall' && hasPath(c, 'supernova')) }
 function spellList(c) { const out = Object.keys(DB.SPELLS).filter(k => knows(c, k)); return out }
 function spellCost(c, sp) { let m = DB.SPELLS[sp].mp; if (hasPath(c, 'wellspring') && DB.WHITE.has(sp)) m = Math.ceil(m * .75); return m }
@@ -330,6 +325,8 @@ const UI = {
         if (info) { b.onpointerenter = () => info.textContent = it.info || ''; b.onfocus = () => info.textContent = it.info || '' }
       });
       if (opts.back !== false) { const b = UI.el('button', 'opt', '<span class="dim">Back</span>', box); b.onclick = () => { AUD.sfx('back'); w.remove(); res(null) } }
+      const leave=[...box.querySelectorAll('button')].find(btn=>/^(Back|Close|Cancel)$/.test(btn.textContent.trim()))
+      if(leave)leave.dataset.dismiss='yes'
       if (Game.auto && items.length) setTimeout(() => { const f = items.find(i => !i.disabled); w.remove(); res(f ? (f.value !== undefined ? f.value : f.label) : null) }, 5);
     });
   },
@@ -921,7 +918,7 @@ function guide(){
  const s=Game.s
  let b=$('#guide')
  if(Game.mode!=='field'||Field.busy){if(b)b.remove();return}
- if(!b){b=UI.el('button','win fbtn');b.id='guide';b.onclick=()=>Field.run([say('Journal',q.plot[0]+' • '+s.seed+'\n'+objective()+'. '+(['Tap a path to walk or drag to steer. Tap people and doors.','Carry '+q.clue+' to '+folk[q.b]+'.','Find out why '+folk[q.c]+' rang the bell.','In Bellvault, cross the outer bridges to the two levers. Tap each in order.'][s.chapter]||s.end)),say('Linn','Aria and Rime Cut shatter a foe. Rain Vial and Spark stun it. Reactions earn two Chime notes. A signature combo also speeds up your friends and restores 2 MP each.')])}
+ if(!b){b=UI.el('button','win fbtn');b.id='guide';b.onclick=()=>Field.run([say('Journal',q.plot[0]+' • '+s.seed+'\n'+objective()+'. '+(['Tap a path to walk or drag to steer. Tap people and doors.','Carry '+q.clue+' to '+folk[q.b]+'.','Find out why '+folk[q.c]+' rang the bell.','In Bellvault, cross the outer bridges to the two levers. Tap each in order.'][s.chapter]||s.end)),say('Linn','Flame and Frost shatter a foe. Rain then Frost freezes it. Reactions earn two Chime notes. Strike restores 3 MP and adds one note. Use two notes to stop a charge, or three to hit all foes.')])}
  let t=objective();if(b.textContent!==t)b.textContent=t
 }
 const motif=(last=74)=>[69,74,77,last].forEach((n,i)=>n&&AUD.tone(n,1.1,[0,.36,.88,1.62][i]))
@@ -951,7 +948,7 @@ async function bellEvent(i){
  await say('Linn','You jumped from the belfry with a bedsheet.')
  await say('Rook','You said it would open.')
  await say(who,'Duck! The keepers have found us.')
- await say('Linn','I’ll burn the keeper with Aria. Rook, use Rime Cut on the same target. The sudden chill will crack its shell.')
+ await say('Linn','I’ll burn the keeper with Flame. Rook, use Frost on the same target. The sudden chill will crack its shell.')
  if(!await encounterBell(['trooper','scout','trooper']))return
  await say('Rook','That last one had a pulse. Since when do clockwork soldiers have a pulse?')
  }else if(i===q.b){
@@ -961,7 +958,7 @@ async function bellEvent(i){
  if(!await encounterBell('ironmaw',true))return
  joinChar('mira');obtainShard('mareth');Game.s.roster.mira.spells.tide=100
  await say('Nell','I built that thing. If anyone asks, it broke down on its own.')
- await say('','Nell joined! Her gadgets can mark several enemies at once.')
+ await say('','Nell joined! Rain soaks all enemies. Follow with Frost to freeze one or Flame to blind them all.')
  }else{
  AUD.stop();motif(69)
  await say(who,q.plot[2])
@@ -1025,28 +1022,6 @@ Battle.partyTurn=async function(u){
  const rank=await baseTurn.call(this,u)
  b.notes=Math.min(3,b.notes+2*(b.reactions-before))
  return rank
-}
-Battle.doCmd=async function(u,cmd){
- const b=this.B
- if(cmd!=='chime'){
- const result=await baseCmd.call(this,u,cmd)
- if(cmd==='attack'&&result!=null)b.notes=Math.min(3,b.notes+1)
- return result
- }
- const foes=this.alive('e'),charges=foes.filter(e=>e.charge)
- const k=await this.sub('Chime · '+b.notes+'/3',[
- {label:'Listen',value:'listen',info:'Gain 1 note and 5 MP. Short recovery.'},
- {label:'Hush · 2',value:'hush',disabled:b.notes<2||!charges.length,info:'Cancel all charged attacks. Delay those foes.'},
- {label:'Grand peal · 3',value:'peal',disabled:b.notes<3,info:'All allies strike together. Hits every enemy.'}])
- if(!k)return null
- this.clearCmd()
- if(k==='listen'){b.notes=Math.min(3,b.notes+1);u.mp=Math.min(u.mmp,u.mp+5);AUD.tone(74,.7);return .7}
- b.notes-=k==='hush'?2:3;motif()
- if(k==='hush'){for(let f of charges){f.charge=null;f.next+=this.wait(f)*.8;this.pop(f,'Silenced','#ffc761')}await this.say('Hush',550)}
- else{let power=this.alive('p').reduce((a,p)=>a+p.atk+p.mag,0);b.shakeT=.55
- for(const f of foes){this.castFx(f,'holy');this.dmg(f,Math.round(power*1.65),'#ffd977')}
- await this.say('Grand peal',780)}
- return 1
 }
 Battle.foeTurn=async function(u){
  if(u.eid!=='warden'&&u.eid!=='ironmaw'||u.charge)return baseFoe.call(this,u)
@@ -1167,7 +1142,15 @@ Main.title=function(){
 const oldBackdrop=GFX.backdrop
 GFX.backdrop=function(kind,w,h){
  const idx=({snow:1,monastery:0,ruins:3,cave:3,spire:0})[kind]??2
- const img=scenery[idx];return img?.naturalWidth?img:oldBackdrop(kind,w,h)
+ const img=scenery[idx];if(!img?.naturalWidth)return oldBackdrop(kind,w,h)
+ if(!img.dimmed){
+ const [cv,c]=GFX.canvas(img.naturalWidth,img.naturalHeight)
+ c.drawImage(img,0,0)
+ const g=c.createLinearGradient(0,0,0,cv.height)
+ g.addColorStop(0,'#10132215');g.addColorStop(.46,'#10132273');g.addColorStop(1,'#10132299')
+ c.fillStyle=g;c.fillRect(0,0,cv.width,cv.height);img.dimmed=cv
+ }
+ return img.dimmed
 }
 const oldUI=Battle.buildUI
 Battle.buildUI=function(){oldUI.call(this);this.B.notes=0;this.B.chains=0}
@@ -1188,44 +1171,95 @@ Battle.renderTL=function(){
  }
  w.innerHTML=html
 }
-const signatures={
- sera:['Aria','Burn one · 3 MP','fire'],kael:['Rime cut','Chill one · 3 MP','ice'],mira:['Rain vial','Soak all · 3 MP','water']
+// One attack and one specialty each. Preview the same modifiers used by strike().
+const kit={
+ sera:['Flame','Burn one foe ·','fire'],
+ kael:['Frost','Slow one foe ·','ice'],
+ mira:['Rain','Soak all foes ·','water']
+}
+const combos={shatter:'Shatter · double damage',freeze:'Freeze · stop their turn',steam:'Steam · blind all foes',surge:'Surge · stun'}
+function preview(u,t,skill){
+ const el=skill?kit[u.id][2]:null,e=t.E,ice=el==='ice',phys=!skill||ice
+ let n=phys?u.atk*(ice?1.1:1)*100/(100+(t.st.rend?.5:1)*t.def*2.5):(el==='water'?12:22)*(u.mag+10)*10/(100+t.mdef*2.5)
+ let notes=[]
+ n*=u.dmgMul||1; if(u.st.valor)n*=1.3
+ if(t.st.ward)n*=.6
+ if(phys){n*=e.physRes||1;if(t.st.frozen){n*=2;notes.push('Break ×2')}if(u.st.blind)notes.push('May miss')}
+ if(el){
+ if(e.absorb.includes(el))return 'Absorbs · heals foe'
+ if(e.immune.includes(el))return 'Immune'
+ if(e.weak.includes(el)){n*=2;notes.push('Weak ×2')}
+ else if(e.resist.includes(el)){n*=.5;notes.push('Resists')}
+ const r=t.aura&&DB.REACT[el+'>'+t.aura.k]
+ if(r){n*=r.mult*(1+(u.tr?.reactPct||0)+(hasPath(u.c,'emberheart')?.3:0));notes.push(combos[r.id]||r.name)}
+ }
+ return ['≈'+Math.round(n)+' dmg',...notes].join(' · ')
 }
 Battle.menu=function(u){
- const b=this.B,w=$('#bcmd'),sig=signatures[u.id],foes=this.alive('e'),threat=foes.find(f=>f.charge)
- const reaction=foes.find(f=>f.aura&&DB.REACT[sig[2]+'>'+f.aura.k])
- const special=({sera:['Sing','sing'],kael:['Tech','tech'],mira:['Gadgets','gadget']})[u.id]
- const opts=[['Strike','+1 note','attack'],[sig[0],reaction?DB.REACT[sig[2]+'>'+reaction.aura.k].name+' · 3 MP':sig[1],'signature'],['Chime','Team skills','chime'],['Magic','Spells','magic'],[special[0],'Arts',special[1]],['Pack','Items / flee','bag']]
+ const b=this.B,w=$('#bcmd'),[name,desc,el]=kit[u.id],foes=this.alive('e'),danger=foes.find(f=>f.charge)
+ const link=foes.find(f=>f.aura&&DB.REACT[el+'>'+f.aura.k])
+ const opts=[['Strike','One foe · +3 MP, +1 note','attack'],[name,u.mp<3?'Need 3 MP · use Strike':link?DB.REACT[el+'>'+link.aura.k].name+' · 3 MP':desc+' 3 MP','signature'],['Pack',b.opts.boss||b.opts.noflee?'Use an item':'Items or flee','bag']]
+ if(danger&&b.notes>=2)opts.push(['Hush','Stop charges · 2 notes','hush'])
+ else if(b.notes===3)opts.push(['Peal','Hit all foes · 3 notes','peal'])
  w.innerHTML='<div class="commandTop"><strong>'+u.name+'</strong><span>CHIME  '+'◆'.repeat(b.notes)+'<i>'+'◇'.repeat(3-b.notes)+'</i></span></div>'
- if(threat){let k=DB.ESKILL[threat.charge.sk];UI.el('div','alarm','⚠ '+k.name+' · '+(k.all?'all allies':'one ally')+' · '+threat.charge.t+' turn'+(threat.charge.t===1?'':'s'),w)}
+ const hint=danger?DB.ESKILL[danger.charge.sk].name+' in '+danger.charge.t+' enemy turn'+(danger.charge.t===1?'':'s')+' · Hush costs 2 notes':link?'Use '+name+' on '+link.name+' for '+DB.REACT[el+'>'+link.aura.k].name+'.':b.notes===3?'Peal spends all notes to strike every foe.':'Flame + Frost doubles the second hit.'
+ UI.el('div',danger?'alarm':'tactic',hint,w)
  const g=UI.el('div','skills',null,w)
  return new Promise(done=>{
  b.cmdResolve=done
- for(let [label,desc,key] of opts){
- let el=UI.el('button',key==='signature'&&reaction||key==='chime'&&b.notes>=2?'ready':'',label+'<small>'+desc+'</small>',g)
- el.disabled=key==='signature'&&u.mp<3
- el.onclick=()=>{if(!b.cmdResolve)return;b.cmdResolve=null;AUD.sfx('ok');done(key)}
+ for(let [label,info,key] of opts){
+ const btn=UI.el('button',key==='signature'&&link||key==='hush'||key==='peal'?'ready':'',label+'<small>'+info+'</small>',g)
+ btn.disabled=key==='signature'&&u.mp<3
+ btn.onclick=()=>{if(b.cmdResolve){b.cmdResolve=null;AUD.sfx('ok');done(key)}}
  }
- if(Game.auto)setTimeout(()=>done('attack'),1)
+ if(Game.auto)setTimeout(()=>done('attack'),5)
  })
 }
-const command=Battle.doCmd
-Battle.doCmd=async function(u,cmd){
+Battle.pickHit=function(u,skill){
+ const w=$('#bcmd'),b=this.B,list=this.alive('e'),all=skill&&u.id==='mira'
+ w.replaceChildren()
+ const el=kit[u.id][2]
+ const info=!skill?'Strike · Restore 3 MP and gain 1 note.':el==='fire'?'Flame · 3 MP. Burns each turn. Frost doubles the hit on a burning foe.':el==='ice'?'Frost · 3 MP. Slows. Double damage against burning foes.':'Rain · 3 MP. Soak all. Follow with Frost to freeze or Flame to blind.'
+ UI.el('div','tactic',info,w)
+ return new Promise(resolve=>{
+ const done=t=>{b.picking=null;this.clearCmd();resolve(t?[t]:null)}
+ b.picking={kind:'enemy',list,cb:done}
+ const g=UI.el('div','targets',null,w)
+ for(const t of list){
+ const btn=UI.el('button','',t.name+'<small>'+preview(u,t,skill)+'</small>',g)
+ if(all)btn.disabled=true;else btn.onclick=()=>done(t)
+ }
+ if(all){b.picking=null;UI.el('button','ready','Soak all',g).onclick=()=>{this.clearCmd();resolve(list)}}
+ UI.el('button','','Back',g).onclick=()=>done(null)
+ if(Game.auto)setTimeout(()=>done(list[0]),1)
+ })
+}
+Battle.doCmd=async function(u,cmd,auto){
  const b=this.B
  if(cmd==='bag'){
- cmd=await this.sub('Pack',[{label:'Items',value:'item'},...(!b.opts.boss&&!b.opts.noflee?[{label:'Flee',value:'flee'}]:[])])
- if(!cmd)return null
+ if(!b.opts.boss&&!b.opts.noflee){const k=await this.sub('Pack',[{label:'Items',value:'item'},{label:'Flee',value:'flee',info:'Attempt to escape this fight.'}]);if(!k)return null;return baseCmd.call(this,u,k)}
+ return baseCmd.call(this,u,'item')
  }
- if(cmd!=='signature')return command.call(this,u,cmd)
- const [name,,el]=signatures[u.id],group=u.id==='mira'
- let targets=group?this.alive('e'):[await this.target('enemy')]
- if(!targets[0])return null
+ if(cmd==='hush'||cmd==='peal'){
+ let power=Math.round(this.alive('p').reduce((a,p)=>a+p.atk+p.mag,0)*1.65)
+ const hush=cmd==='hush'
+ if(!auto&&!await this.sub(hush?'Hush · 2 notes':'Peal · 3 notes',[{label:hush?'Silence all charges':'Strike all foes',info:hush?'Cancel charged attacks and delay those enemies.':power+' damage to each foe. Ignores armor.',value:1}]))return null
+ b.notes-=hush?2:3;if(!b.fast)motif()
+ if(hush){for(const f of this.alive('e'))if(f.charge){f.charge=null;f.next+=this.wait(f)*.8;this.pop(f,'Silenced','#ffc761')}await this.say('Hush',500)}
+ else{b.shakeT=.5;for(const f of this.alive('e')){this.castFx(f,'holy');this.dmg(f,power,'#ffd977')}await this.say('Grand peal',700)}
+ return 1
+ }
+ const skill=cmd==='signature'
+ const targets=auto?(skill&&u.id==='mira'?this.alive('e'):[auto]):await this.pickHit(u,skill)
+ if(!targets)return null
+ if(!skill){await this.lunge(u);await this.strike(u,targets[0],{phys:1,basic:true});u.mp=Math.min(u.mmp,u.mp+3);b.notes=Math.min(3,b.notes+1);return 1}
+ const [name,,el]=kit[u.id],group=u.id==='mira'
  u.mp-=3;this.clearCmd()
  const oldCount=b.reactions,combo=targets.some(t=>t.aura&&DB.REACT[el+'>'+t.aura.k])
- b.cut={id:u.id,text:combo?name+'  ×  Echo':name,start:b.t}
+ b.cut={id:u.id,text:combo?name+'  ×  Combo':name,start:b.t}
  AUD.sfx(el);this.castFx(u,el);await this.sleep(480)
  for(let t of targets)if(!t.ko)await this.strike(u,t,u.id==='kael'?{phys:1.1,el}:{mag:group?12:22,el})
- if(combo&&b.reactions>oldCount){b.chains++;for(let ally of this.alive('p'))if(ally!==u){ally.mp=Math.min(ally.mmp,ally.mp+2);ally.next=Math.max(u.next,ally.next-this.wait(ally)*.3)}}
+ 
  return 1.05
 }
 const oldDraw=Battle.draw
@@ -1386,4 +1420,175 @@ const arrange=Battle.layout
 Battle.layout=function(){
  arrange.call(this)
  for(const e of this.B.foes)e.py=Math.min(e.py,this.B.H-41)
+}
+
+
+DB.PATH_LV=[]
+Battle.pathChoices=async()=>{}
+Menu.open=async function(){
+ Game.mode='menu';Field.path=[];Field.pending=null;AUD.sfx('ok')
+ for(;;){
+ const [f,w]=this.frame(null)
+ w.innerHTML='<div class="gold">'+Game.s.gold+' crowns · '+fmtTime(Game.s.time)+'</div><p class="small">'+esc(objective())+'</p>'+partyChars().map(c=>{c.pendingPath=[];return this.charRow(c)}).join('')
+ this.paint(w)
+ const k=await UI.choose(null,['Items','Equip','Combat guide','Config','Save','Close'].map(label=>({label,disabled:label==='Save'&&!this.canSave()})),{parent:f,grid:true,back:false})
+ f.remove()
+ if(!k||k==='Close')break
+ if(k==='Combat guide')await UI.choose('Combat',[{label:'Close'}],{desc:'Strike hits one foe and restores 3 MP. Each specialty costs 3 MP. Flame burns, Frost slows, and Rain soaks the enemy group. Pair Flame with Frost on one foe for double damage. After Rain, use Frost to freeze one foe or Flame to blind the group. Strike earns one note and a reaction earns two. Hush spends two to cancel charges. Peal spends three to damage every enemy.',back:false})
+ else await this[k.toLowerCase()]()
+ }
+ Game.mode='field'
+}
+function battleBack(){
+ return [...document.querySelectorAll('#bcmd button')].find(b=>b.textContent.trim()==='Back')
+}
+const tapBattle=Battle.tap
+Battle.tap=function(x,y){
+ const pick=this.B?.picking
+ tapBattle.call(this,x,y)
+ if(pick&&this.B?.picking!==pick)return
+ battleBack()?.click()
+}
+document.addEventListener('pointerdown',e=>{
+ const back=[...document.querySelectorAll('[data-dismiss=yes]')].pop()
+ const btn=back||(Game.mode==='battle'?battleBack():null)
+ if(!btn||e.target.closest('#bcmd,#autoBtn')||Game.mode==='battle'&&e.target===Game.cv)return
+ const pane=btn.closest('.win')
+ if(pane?.contains(e.target)||e.target.closest('.win')?.parentElement===pane?.parentElement&&pane?.parentElement.matches('.full'))return
+ e.preventDefault();e.stopImmediatePropagation();btn.click()
+},true)
+
+Battle.autoAct=async function(u){
+ const foes=this.alive('e'),b=this.B,el=kit[u.id][2]
+ if(b.notes>=2&&foes.some(t=>t.charge))return this.doCmd(u,'hush',true)
+ if(b.notes===3)return this.doCmd(u,'peal',true)
+ const good=foes.filter(t=>!t.E.immune.includes(el)&&!t.E.absorb.includes(el)&&!t.E.resist.includes(el))
+ const t=good.find(t=>t.aura&&DB.REACT[el+'>'+t.aura.k])||good.find(t=>t.E.weak.includes(el))||good.find(t=>!t.aura)
+ return this.doCmd(u,t&&u.mp>=3?'signature':'attack',t||foes[0])
+}
+const sheet=n=>{if(typeof Image==='undefined')return null;const im=new Image();im.src=art+n+'.webp';return im}
+const beasts=sheet('foes'),land=sheet('land')
+const stamp=(c,img,i,x,y,s)=>c.drawImage(img,i%4*128,Math.floor(i/4)*128,128,128,Math.round(x-s/2),Math.round(y-s),s,s)
+const bestiary='trooper scout wolf thorn lancer bat lynx islime crab eel wisp ironmaw rourke vorn2 siphon'.split(' '),sprites=new Map()
+GFX.monster=function(tpl,pal,size){
+ let i=bestiary.findIndex(k=>DB.ENEMIES[k]?.pal===pal)
+ if(i<0)i=15
+ const key=i+'/'+size
+ if(sprites.has(key))return sprites.get(key)
+ const [cv,c]=GFX.canvas(size,size)
+ function draw(){c.clearRect(0,0,size,size);c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high';stamp(c,beasts,i,size/2,size,size)}
+ if(beasts.naturalWidth)draw();else beasts.addEventListener('load',draw,{once:true})
+ cv.bellCell=i;sprites.set(key,cv);return cv
+}
+// Use the full atlas resolution for live sprites while leaving the shared
+// renderer's logical sprite dimensions, hit boxes and flash masks intact.
+const paintBattle=Battle.draw
+Battle.draw=function(ctx,...args){
+ const blit=ctx.drawImage
+ ctx.drawImage=function(img,...coords){
+ if(img.bellCell===undefined||coords.length!==4||!beasts.naturalWidth)return blit.call(this,img,...coords)
+ const i=img.bellCell
+ this.save()
+ this.imageSmoothingEnabled=true
+ this.shadowColor='#100b19';this.shadowBlur=4
+ const [x,y,w,h]=coords
+ blit.call(this,beasts,i%4*128,Math.floor(i/4)*128,128,128,x,y,w,h)
+ this.restore()
+ }
+ try{return paintBattle.call(this,ctx,...args)}finally{delete ctx.drawImage}
+}
+
+
+// Bake only the ground. Tile data remains authoritative for travel and taps.
+let chart
+function atlas(M){
+ const T=32,[cv,c]=GFX.canvas(39*T,32*T),tile=(x,y)=>M.rows[y]?.[x]||'~'
+ let seed=Game.s.seed>>>0
+ const rand=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296)
+ const water=k=>'~r=|'.includes(k),snow=k=>'*AYF'.includes(k)
+ const mask=(x,y,test)=>{
+ const i=Math.floor(x),j=Math.floor(y),a=x-i,b=y-j
+ return (1-b)*((1-a)*test(tile(i,j))+a*test(tile(i+1,j)))+b*((1-a)*test(tile(i,j+1))+a*test(tile(i+1,j+1)))
+ }
+ const sin=Math.sin
+ for(let j=0;j<cv.height;j+=2)for(let i=0;i<cv.width;i+=2){
+ const x=i/T-.5+.084*sin(j*.22)+.03*sin(j*.6+i*.34),y=j/T-.5+.08*sin(i*.17)+.04*sin(i*.41-j*.31)
+ const n=.5*sin(x*2+y)+.4*sin(y*4-x*2)+.29*sin(x*8+y*6)+.22*sin(y*13)+rand()*.46
+ const d=mask(x,y,water)+.05*n
+ let col=d>.97?'#19577b':d>.79?'#226f8b':d>.58?'#299499':d>.49?'#64c1b0':d>.43?'#d0e8bd':d>.36?'#99734f':d>.21?'#dbbd7b':
+ mask(x,y,snow)+n*.18>.42||y<9+sin(x*.48)*1.6+n*.6?n>.84?'#f3f4de':n>.1?'#d0e3dd':n>-.5?'#aacbd0':'#88acb6':
+ n>.99?'#b9bc62':n>.59?'#9db157':n>.06?'#84a250':n>-.5?'#69934d':'#508550'
+ c.fillStyle=col;c.fillRect(i,j,2,2)
+ if(rand()<.085){c.fillStyle=rand()<.5?'#fff4b622':'#052d391c';c.fillRect(i,j,d>.5?7:3,2)}
+ }
+ c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high'
+ const road=k=>'-=|MFWR'.includes(k)
+ for(let y=0;y<31;y++)for(let x=0;x<39;x++){
+ const k=tile(x,y),X=x*T+16,Y=y*T+16
+ if(road(k)||water(k))continue
+ const id=k==='^'?0:k==='A'?2:k==='h'?3:k==='T'?(x<15?7:y>18?5:4):k==='Y'?6:rand()<.055&&y>11?12:-1
+ if(id<0)continue
+ const size=id===12?14:id===0||id===2?54:38
+ stamp(c,land,id,X+rand()*8-4,Y+13+rand()*4,size)
+ }
+ c.lineJoin=c.lineCap='round'
+ for(let [color,width] of [['#47372c85',15],['#a37142',12],['#e1b36c',10],['#f3d893',6]]){
+ c.lineWidth=width;c.strokeStyle=color;c.beginPath()
+ for(let y=0;y<31;y++)for(let x=0;x<39;x++)if(road(tile(x,y))){
+ for(const [a,b] of [[1,0],[0,1]])if(road(tile(x+a,y+b))){
+ let X=x*T+16,Y=y*T+16,f=3*sin(x*8+y*3)
+ c.moveTo(X,Y);c.quadraticCurveTo(X+a*16+b*f,Y+b*16+a*f,X+a*T,Y+b*T)
+ }}
+ c.stroke()
+ }
+ for(const [x,y,r] of [[24,15,0],[18,20,Math.PI/2]]){
+ c.save();c.translate(x*T+16,y*T+16);c.rotate(r)
+ c.fillStyle='#503326';c.fillRect(-23,-10,46,20)
+ for(let a=-22;a<23;a+=5){c.fillStyle='#cf884b';c.fillRect(a,-8,4,16);c.fillStyle='#ffce75';c.fillRect(a,-8,1,16)}
+ c.restore()
+ }
+ for(let i=1;i<=4;i++){const [x,y]=sites[i];stamp(c,land,i+7,x*T+16,y*T+26,75)}
+ return {M,cv}
+}
+const localDraw=Field.draw
+Field.draw=function(ctx,W,H,dt){
+ const m=this.map
+ if(m?.id!=='world'||!land?.naturalWidth)return localDraw.call(this,ctx,W,H,dt)
+ this.vw=W;this.vh=H;this.S=Math.max(1.625,Math.round(W/13)/16,Math.ceil(H/30)/16)
+ this.update(dt);guide()
+ if(chart?.M!==m)chart=atlas(m)
+ const T=this.S*16,{x:ox,y:oy}=this.cam(),t=this.t
+ ctx.save();ctx.translate(-ox,-oy);ctx.imageSmoothingEnabled=true
+ ctx.drawImage(chart.cv,0,0,39*T,32*T)
+ for(let i=0;i<220;i++){
+ const x=i*73%39,y=i*47%31
+ if(!'r~'.includes(m.rows[y][x]))continue
+ ctx.fillStyle='rgba(203,255,252,'+(.32+.3*Math.sin(i+t*2))+')';ctx.fillRect((x+.48+.18*Math.sin(t+i))*T,(y+.5)*T,7,1.5)
+ }
+ for(const [x,y] of this.path){ctx.fillStyle='#663c26';ctx.fillRect((x+.5)*T-3,(y+.5)*T-3,6,6);ctx.fillStyle='#fffab5';ctx.fillRect((x+.5)*T-2,(y+.5)*T-2,4,4)}
+ const X=(this.rx+.5)*T,Y=(this.ry+1)*T
+ ctx.fillStyle='#17212e88';ctx.beginPath();ctx.ellipse(X,Y-3,T*.43,5,0,0,7);ctx.fill()
+ ctx.imageSmoothingEnabled=false
+ ctx.drawImage(GFX.person(DB.CHARS[Game.s.party[0]].spr,this.dir,this.from&&this.moveT<.5?this.frame:0),Math.round(X-T/2),Math.round(Y-T*1.5),T,1.5*T)
+ ctx.textAlign='center';ctx.font='bold 15px Georgia'
+ for(let i=1;i<=4;i++){
+ const x=(sites[i][0]+.5)*T,y=(sites[i][1]-1.55)*T,on=i===targetSite()&&!Game.s.flags.won
+ const w=Math.ceil(ctx.measureText(towns[i]).width/2)+10
+ ctx.fillStyle='#102331ee';ctx.strokeStyle=on?'#ffdc71':'#9da995'
+ ctx.fillRect(x-w,y-16,w*2,22);ctx.strokeRect(x-w,y-16,w*2,22)
+ ctx.fillStyle=on?'#ffdc71':'#faf3d3';ctx.fillText(towns[i],x,y)
+ if(on)ctx.fillText('◆',x,y-21+3*Math.sin(t*4))
+ }
+ ctx.restore()
+    if (this.fade > 0 || this.fadeDir > 0) { this.fade = Math.max(0, Math.min(1, (this.fade || 0) + (this.fadeDir || -1) * (dt || .016) * (this.fadeDir > 0 ? 6 : 3.2))); if (this.fade > 0) { ctx.fillStyle = 'rgba(0,0,0,' + this.fade + ')'; ctx.fillRect(0, 0, W, H) } }
+}
+const localTap=Field.tap
+Field.tap=function(x,y){
+ if(this.map?.id==='world'&&land?.naturalWidth){
+ const cam=this.cam(),T=16*this.S
+ for(const [a,b] of sites.slice(1)){
+ const dx=x+cam.x-(a+.5)*T,dy=y+cam.y-b*T
+ if(Math.abs(dx)<(dy<-T?50:T)&&dy>=-1.55*T-16&&dy<.82*T)return fieldTap.call(this,(a+.5)*T-cam.x,(b+.5)*T-cam.y)
+ }}
+ return localTap.call(this,x,y)
 }
