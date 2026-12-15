@@ -279,7 +279,7 @@ function avgLv() { const p = partyChars(); return p.reduce((a, c) => a + c.lv, 0
 function healAll() { for (const c of Object.values(Game.s.roster)) { const s = stats(c); c.hp = s.mhp; c.mp = s.mmp } }
 
 /* ---------- objective ---------- */
-const SAVE_KEY = 'hollow2-save';
+const SAVE_KEY = window.book ? 'reach-'+book.id+'-v'+book.version : 'hollow2-save';
 function saveGame() { try { Game.s.savedAt = Date.now(); localStorage.setItem(SAVE_KEY, JSON.stringify(Game.s)); return localStorage.getItem(SAVE_KEY) !== null } catch (e) { return false } }
 function savedLabel() { const t = Game.s && Game.s.savedAt; if (!t) return 'Not saved yet'; const d = new Date(t); return 'Saved ' + d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + (Date.now() - t > 864e5 ? ' ' + d.toLocaleDateString() : '') }
 function hasSave() { try { return !!localStorage.getItem(SAVE_KEY) } catch (e) { return false } }
@@ -386,7 +386,7 @@ const Field = {
         const nx = x + dx, ny = y + dy, k = key(nx, ny); if (prev.has(k) || this.blocked(nx, ny)) continue;
         prev.set(k, [x, y]);
         if (goal(nx, ny)) { const out = [[nx, ny]]; let p = [x, y]; while (p && !(p[0] === start[0] && p[1] === start[1])) { out.unshift(p); p = prev.get(key(...p)) } return out }
-        if (!this.cell(nx,ny).L.door && !this.cell(nx,ny).L.exit && prev.size < 6000) q.push([nx, ny]);
+        if (!this.cell(nx,ny).L.door && !this.cell(nx,ny).L.exit && !this.cell(nx,ny).L.enter && prev.size < 6000) q.push([nx, ny]);
       }
     }
     return null;
@@ -519,7 +519,8 @@ const Field = {
     try {
       for (const st of steps) {
         const [op, a, b, c, d] = st, S = Game.s;
-        if(op==='bell'){if(await bellEvent(a)===false)return}
+        if(op==='scene'){await Campaign.play(a);return}
+        else if(op==='bell'){if(await bellEvent(a)===false)return}
         else if (op === 'say') await UI.say(a, b);
         else if (op === 'tip') await UI.say('Tip', a, true);
         else if (op === 'banner') UI.banner(a);
@@ -561,6 +562,7 @@ const Field = {
     if (this.shakeT > 0) { this.shakeT -= dt; ox += rand(-6, 6); oy += rand(-6, 6) }
     ctx.imageSmoothingEnabled = false; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
     const x0 = Math.floor(ox / T), y0 = Math.floor(oy / T) - 1, x1 = Math.ceil((ox + W) / T), y1 = Math.ceil((oy + H) / T) + 1, fr = (this.t * 2 | 0) % 2;
+    if(M.depths)Campaign.depths(ctx,M,T,ox,oy,W,H,this.t)
     const WATER = new Set(['sea', 'water', 'murk']), wet = (x, y) => { const c = this.cell(x, y); return !c || WATER.has(c.tile) || c.tile === 'bridge' || c.tile === 'vbridge' || c.tile === 'planks' };
     const tall = [];
     const GRASSY = new Set(['grass', 'plains', 'hills', 'forest', 'mountain', 'town', 'monastery', 'tower', 'well', 'fence', 'sign', 'bush', 'towntree', 'wtown', 'wtower', 'maple', 'aforest']);
@@ -588,7 +590,7 @@ const Field = {
         continue
       }
       if (houses.cells.has(x + ',' + y)) { ctx.drawImage(GFX.tile(M.night ? 'ncobble' : 'grass', 1), sx, sy, T, T); continue }
-      if (GFX.isWall(c.tile)) { const below = this.cell(x, y + 1); ctx.drawImage(GFX.wallTile(c.tile, !below || GFX.isWall(below.tile), v), sx, sy, T, T); continue }
+      if (GFX.isWall(c.tile)) { const below = this.cell(x, y + 1); if(M.depths&&(!below||GFX.isWall(below.tile)))continue; ctx.drawImage(GFX.wallTile(c.tile, !below || GFX.isWall(below.tile), v), sx, sy, T, T); continue }
       ctx.drawImage(GFX.tile(c.tile, v, GFX.ANIM.has(c.tile) ? fr : 0), sx, sy, T, T);
       if(M.id==='ruins'&&c.tile==='ruinfloor'){
        const a=ctx.createRadialGradient(sx+T/2,sy+T/2,1,sx+T/2,sy+T/2,T*.72)
@@ -1038,7 +1040,7 @@ const witnesses=[
 ]
 async function encounterBell(form,boss=false){
  Field.path=[];Field.pending=null;saveGame()
- const result=await Battle.start(form,{boss,noflee:true,backdrop:({monastery:'monastery',town:'lake',frost:'snow',ruins:'ruins'})[Game.s.map]||'plains'})
+ const result=await Battle.start(form,{boss,noflee:true,backdrop:({monastery:'monastery',town:'lake',frost:'snow',ruins:'ruins',mine:'cave',spire:'spire'})[Game.s.map]||'plains'})
  if(result!=='win')return false
  Field.enter(Game.s.map,Game.s.x,Game.s.y,Game.s.dir,true)
  return true
@@ -1241,12 +1243,20 @@ Main.title=function(){
  const t=UI.el('div',null,'<div class="painting"></div><div class="embers"></div><div class="letter">A TALE OF THE REACH</div><h1>The Hollow Bell</h1><div class="orn">◆</div>');t.id='title'
  const w=UI.el('div','opening',null,t)
  const opt=(name,fn)=>{let b=UI.el('button','start',name,w);b.onclick=()=>{music.activate();fn()};return b}
- if(prev)opt('Continue  ·  '+(prev.map==='world'?'The Reach':towns[ids.indexOf(prev.map)]||'The Lantern'),()=>{if(loadGame()){let s=Game.s;prepare(s.seed);Game.s=s;joinChar("brann");still();if(!s.districts&&MAPS.world.doors[s.map]){[s.x,s.y]=MAPS.world.doors[s.map]}s.districts=1;Field.enter(s.map,s.x,s.y,s.dir)}})
- opt('New journey',()=>{if(prev&&!confirm('Replace your current Hollow Bell save?'))return;begin(Number(seed.value)>>>0||73)})
+ if(prev&&window.book&&prev.flags.won)opt('Epilogue  ·  '+prev.end,async()=>{UI.clear();Game.s=prev;await Campaign.epilogue();Main.title()});else if(prev)opt('Continue  ·  '+(window.book?'Chapter '+(prev.chapter+1):prev.map==='world'?'The Reach':towns[ids.indexOf(prev.map)]||'The Lantern'),()=>{if(loadGame()){let s=Game.s;prepare(s.seed);Game.s=s;joinChar("brann");still();if(!s.districts&&MAPS.world.doors[s.map]){[s.x,s.y]=MAPS.world.doors[s.map]}s.districts=1;Field.enter(s.map,s.x,s.y,s.dir)}})
+ opt('New journey',()=>{if(prev&&!confirm('Replace your current '+(window.book?.title||'Hollow Bell')+' save?'))return;begin(Number(seed.value)>>>0||73)})
  const row=UI.el('div','titleRow','<label>Seed <input inputmode="numeric" maxlength="9" value="'+(prev?1+Math.floor(Math.random()*999999):73)+'"></label>',w)
  const seed=row.querySelector('input')
+ if(window.book){
+ t.querySelector('h1').textContent=book.title
+ t.querySelector('.letter').textContent=book.subtitle
+ row.querySelector('label').textContent=book.region
+ t.querySelector('.painting').style.filter='hue-rotate(310deg) saturate(.8)'
+ }
  const sound=UI.el('button',null,'♫  Test music',row)
  sound.onclick=()=>{AUD.setVol('music',.75);music.activate();sound.textContent='♫  Starting…';const old=music.progress();setTimeout(()=>{sound.textContent=music.progress()>old?'♫  Music on':'♫  Tap to retry'},1250)}
+ const link=UI.el('a','back',window.book?'The Hollow Bell  ›':'Borrowed Years  ›',t)
+ link.href=window.book?'9.html':'?campaign=years';link.style.left='auto';link.style.right='12px'
  const back=UI.el('a','back','‹  Arcade',t);back.href='../index.html'
 }
 const oldBackdrop=GFX.backdrop
@@ -1335,7 +1345,7 @@ Menu.training=async function(){
  for(;;){
  const id=await UI.choose('Training',heroOrder.map((id,i)=>{
  const learned=talents[id][talent(id)]
- return {label:cname(id)+' · '+DB.CHARS[id].role,right:learned?.[0]||(available(id)?'Choose':'Locked'),info:learned?.[1]||('Unlock after witness '+(i+1)+'.'),disabled:!!learned||!available(id),value:id}
+ return {label:cname(id)+' · '+DB.CHARS[id].role,right:learned?.[0]||(available(id)?'Choose':'Locked'),info:learned?.[1]||(window.book?book.training[i]:'Unlock after witness '+(i+1)+'.'),disabled:!!learned||!available(id),value:id}
  }))
  if(!id)return
  await train(id)
@@ -1465,7 +1475,7 @@ function chorus(b){
  ['Finale',dmg+' to all. Consume each mark for '+dmg+' extra on that foe. '+marked+' marked.',3,'finale',party.length<2,dmg]
  ]
 }
-async function book(u,group){
+async function skillBook(u,group){
  const b=Battle.B,w=$('#bcmd'),n=group?b.notes:u.mp,unit=group?' notes':' MP'
  w.replaceChildren()
  UI.el('div','tactic',group?'Chime · '+n+'/3 notes. Strike +1, combo +2.':u.name+' · '+schools[u.id][0]+' · '+n+' MP',w)
@@ -1575,7 +1585,7 @@ Battle.doCmd=async function(u,cmd,auto){
  }
  if(cmd==='book'&&u.id==='brann')return brewCommand(u)
  if(cmd==='book'||cmd==='group'){
- const chosen=await book(u,cmd==='group')
+ const chosen=await skillBook(u,cmd==='group')
  if(!chosen)return null
  cmd=chosen
  }
@@ -1583,7 +1593,15 @@ Battle.doCmd=async function(u,cmd,auto){
  const skill=cmd==='signature'
  const targets=auto?(skill&&u.id==='mira'?this.alive('e'):[auto]):await this.pickHit(u,skill)
  if(!targets)return null
- if(!skill){await this.lunge(u);await this.strike(u,targets[0],{phys:1,basic:true});u.mp=Math.min(u.mmp,u.mp+3);b.notes=Math.min(3,b.notes+1);return 1}
+ if(!skill){
+  await this.lunge(u)
+  const twin=u.tr?.twin, power=twin&&!DB.ITEMS[u.c?.equip.relic]?.twin ? .65 : 1
+  for(let hit=0;hit<(twin?2:1)&&!targets[0].ko;hit++)
+   await this.strike(u,targets[0],{phys:power,basic:true})
+  u.mp=Math.min(u.mmp,u.mp+3+(u.tr?.mpHit||0))
+  b.notes=Math.min(3,b.notes+1)
+  return 1
+ }
  const [name,,el]=kit[u.id],group=u.id==='mira'
  u.mp-=3;this.clearCmd()
  const oldCount=b.reactions,combo=targets.some(t=>t.aura&&DB.REACT[el+'>'+t.aura.k])
@@ -1766,7 +1784,7 @@ Menu.open=async function(){
  const k=await UI.choose(null,['Items','Equip','Training','Still','Combat guide','Config','Save','Close'].map(label=>({label,right:(label==='Training'&&untrained()||label==='Still'&&labChoice())?'◆':'',disabled:label==='Save'&&!this.canSave()})),{parent:f,grid:true,back:false})
  f.remove()
  if(!k||k==='Close')break
- if(k==='Combat guide')await UI.choose('Combat',[{label:'Close'}],{desc:'Strike hits one foe and restores 3 MP. Light, Blade and Time each have one timed technique and two regular skills. Auto gets one success. Assist gives two and skips timed challenges. Train after each witness. Flame burns, Frost slows, and Rain soaks the enemy group. Pair Flame with Frost on one foe for double damage. After Rain, use Frost to freeze one foe or Flame to blind the group. Strike earns one note and a reaction earns two. Hush spends two to cancel charges. Refrain heals and advances allies. Finale hits all foes and consumes marks for double damage. Each costs three notes.',back:false})
+ if(k==='Combat guide')await UI.choose('Combat',[{label:'Close'}],{desc:'Strike hits one foe and restores 3 MP. Light, Blade and Time each have one timed technique and two regular skills. Auto gets one success. Assist gives two and skips timed challenges. Check Training at story milestones. Flame burns, Frost slows, and Rain soaks the enemy group. Pair Flame with Frost on one foe for double damage. After Rain, use Frost to freeze one foe or Flame to blind the group. Strike earns one note and a reaction earns two. Hush spends two to cancel charges. Refrain heals and advances allies. Finale hits all foes and consumes marks for double damage. Each costs three notes.',back:false})
  else await this[k.toLowerCase()]()
  }
  Game.mode='field'
@@ -1867,7 +1885,7 @@ function atlas(M){
  if(rand()<.085){c.fillStyle=rand()<.5?'#fff4b622':'#052d391c';c.fillRect(i,j,d>.5?7:3,2)}
  }
  c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high'
- const road=k=>'-=|MFWR'.includes(k)
+ const road=k=>'-=|MFWRIJ'.includes(k)
  for(let y=0;y<31;y++)for(let x=0;x<39;x++){
  const k=tile(x,y),X=x*T+16,Y=y*T+16
  if(road(k)||water(k))continue
@@ -1892,7 +1910,7 @@ function atlas(M){
  for(let a=-22;a<23;a+=5){c.fillStyle='#cf884b';c.fillRect(a,-8,4,16);c.fillStyle='#ffce75';c.fillRect(a,-8,1,16)}
  c.restore()
  }
- for(let i=1;i<=4;i++){const [x,y]=sites[i];stamp(c,land,i+7,x*T+16,y*T+26,75)}
+ for(let i=1;i<sites.length;i++){const [x,y]=sites[i];stamp(c,land,MAPS[ids[i]]?.icon??(i+7),x*T+16,y*T+26,75)}
  return {M,cv}
 }
 const localDraw=Field.draw
@@ -1916,7 +1934,7 @@ Field.draw=function(ctx,W,H,dt){
  ctx.imageSmoothingEnabled=false
  ctx.drawImage(GFX.person(DB.CHARS[Game.s.party[0]].spr,this.dir,this.from&&this.moveT<.5?this.frame:0),Math.round(X-T/2),Math.round(Y-T*1.5),T,1.5*T)
  ctx.textAlign='center';ctx.font='bold 15px Georgia'
- for(let i=1;i<=4;i++){
+ for(let i=1;i<sites.length;i++){
  const x=(sites[i][0]+.5)*T,y=(sites[i][1]-1.55)*T,on=i===targetSite()&&!Game.s.flags.won
  const w=Math.ceil(ctx.measureText(towns[i]).width/2)+10
  ctx.fillStyle='#102331ee';ctx.strokeStyle=on?'#ffdc71':'#9da995'
