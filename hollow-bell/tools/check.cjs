@@ -9,7 +9,7 @@ const saves=new Map()
 global.localStorage={getItem:k=>saves.get(k),setItem:(k,v)=>saves.set(k,v)}
 global.location={search:'?campaign='+id}
 const files=['gfx','sprite3d','people','pixels','data','mini','battle','menu'].map(k=>'rpg/'+k)
-files.push('hollow-bell/quarters','hollow-bell/campaigns/'+id,'hollow-bell/reach','hollow-bell/campaign')
+files.push('hollow-bell/scenes','hollow-bell/quarters','hollow-bell/campaigns/'+id,'hollow-bell/reach','hollow-bell/campaign')
 const src=files.map(read).join('\n;\n')
 new Function('require',src+'\n;('+check.toString()+')()')(require)
 
@@ -100,6 +100,17 @@ async function check(){
  if(id==='monastery'){
   const mill=m.spots.find(p=>p.cell===2)
   assert.equal(m.rows[mill.y].slice(mill.x+1,mill.x+3),'~~')
+  assert(m.quarter.falls.some(([x,y,w,h])=>x===mill.x+1&&y+h===mill.y+1),'wheel misses waterfall')
+ }
+ if(id==='town'){
+  // Every patch of sea must connect to open water east of the quays.
+  const sea=new Set(),flood=[[m.rows[0].length-1,0]]
+  for(const [x,y] of flood){
+   if(m.rows[y]?.[x]!=='~'||sea.has(x+','+y))continue
+   sea.add(x+','+y)
+   flood.push([x+1,y],[x-1,y],[x,y+1],[x,y-1])
+  }
+  assert.equal(sea.size,m.rows.join('').split('~').length-1,'enclosed harbor')
  }
  for(const o of m.quarter.homes){
   for(let j=o.y-o.h+1;j<=o.y;j++)assert.match(m.rows[j].slice(o.x,o.x+o.w),/^[&@]+$/,id+' frontage '+[o.x,j])

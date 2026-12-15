@@ -564,7 +564,8 @@ const Field = {
     if (this.shakeT > 0) { this.shakeT -= dt; ox += rand(-6, 6); oy += rand(-6, 6) }
     ctx.imageSmoothingEnabled = false; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, H);
     const x0 = Math.floor(ox / T), y0 = Math.floor(oy / T) - 1, x1 = Math.ceil((ox + W) / T), y1 = Math.ceil((oy + H) / T) + 1, fr = (this.t * 2 | 0) % 2;
-    if(M.depths)Campaign.depths(ctx,M,T,ox,oy,W,H,this.t)
+    const vault=M.id==='ruins'||M.depths
+    if(vault)VaultArt.draw(ctx,M,T,ox,oy,this.t)
     const WATER = new Set(['sea', 'water', 'murk']), wet = (x, y) => { const c = this.cell(x, y); return !c || WATER.has(c.tile) || c.tile === 'bridge' || c.tile === 'vbridge' || c.tile === 'planks' };
     const tall = [];
     const GRASSY = new Set(['grass', 'plains', 'hills', 'forest', 'mountain', 'town', 'monastery', 'tower', 'well', 'fence', 'sign', 'bush', 'towntree', 'wtown', 'wtower', 'maple', 'aforest']);
@@ -573,22 +574,14 @@ const Field = {
     for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
       const c = this.cell(x, y); if (!c) continue; const sx = x * T - ox, sy = y * T - oy;
       const nz = (Math.sin(x * .37 + y * .21) + Math.sin(x * .13 - y * .29 + 1.7) + Math.sin((x + y) * .19 + .4)) / 3, v = GRASSY.has(c.tile) ? (nz < -.25 ? 0 : nz > .3 ? 2 : 1) : (x * 7 + y * 13) % 3;
-      if(M.id==='ruins'&&['water','murk'].includes(c.tile)){
-        const closed=c.tile==='murk'
-        ctx.fillStyle=closed?'#133945':'#0d202e';ctx.fillRect(sx,sy,T,T)
-        for(let a=0;a<6;a++){
-          const k=x*113+y*43+a*23
-          ctx.fillStyle='rgba(45,177,161,'+(.11+.08*Math.sin(k+this.t*1.3))+')'
-          ctx.fillRect(sx+(k%17)/24*T,sy+(k%29)/30*T,T*.22,2)
+      if(vault){
+        if(['crystal','save','lever','leverdown','machine'].includes(c.tile)){
+          const img=GFX.prop(c.tile,v,fr)
+          if(img)tall.push({x,y,img,prop:1})
+          else ctx.drawImage(GFX.tile(c.tile,v,fr),sx,sy,T,T)
+          if(['crystal','machine','save'].includes(c.tile))lamps.push([x,y,c.tile])
         }
-        for(let [dx,dy] of [[0,-1],[0,1],[-1,0],[1,0]]){
-          const adjacent=this.cell(x+dx,y+dy)
-          if(!adjacent||['murk','water'].includes(adjacent.tile))continue
-          ctx.fillStyle=dy===-1?'#071521':'#427074'
-          ctx.fillRect(sx+(dx===1?T-3:0),sy+(dy===1?T-3:0),dx?3:T,dy===-1?9:dy?3:T)
-          if(dy===-1){ctx.fillStyle='#54bbae66';ctx.fillRect(sx,sy+9,T,2)}
-        }
-        if(closed){ctx.fillStyle='#70e8bf55';ctx.fillRect(sx+T/2-2,sy+T/2-2,4,4)}
+        if(this.chestAt(x,y))tall.push({x,y,isChest:1,open:!!Game.s.flags['chest:'+M.id+':'+x+','+y]})
         continue
       }
       if (houses.cells.has(x + ',' + y)) { ctx.drawImage(GFX.tile(M.night ? 'ncobble' : 'grass', 1), sx, sy, T, T); continue }
@@ -643,7 +636,7 @@ const Field = {
     if (this.prints) for (const p of this.prints) { if (p.map !== M.id) continue; p.t -= dt || .016; if (p.t <= 0) continue; const q = this.S, sx = p.x * T - ox, sy = p.y * T - oy, v = p.dir < 2; ctx.fillStyle = 'rgba(90,110,150,' + Math.min(.5, p.t / 8) + ')';
       if (v) { ctx.fillRect(sx + T * (p.f ? .3 : .55), sy + T * .25, q * 2, q * 3); ctx.fillRect(sx + T * (p.f ? .55 : .3), sy + T * .65, q * 2, q * 3) } else { ctx.fillRect(sx + T * .25, sy + T * (p.f ? .4 : .62), q * 3, q * 2); ctx.fillRect(sx + T * .62, sy + T * (p.f ? .62 : .4), q * 3, q * 2) } }
     for (const h of houses.list) if (h.y1 >= y0 && h.y0 <= y1 + 2) tall.push({ y: h.y1, x: h.x0, img: GFX.house(h.w, h.h, h.roof, h.kind, h.door), house: 1 });
-    for(const spot of M.spots||[])tall.push({...spot,landmark:true})
+    if(!vault)for(const spot of M.spots||[])tall.push({...spot,landmark:true})
     for (const ba of (M.bossArt || [])) { if (Game.s.flags[ba.unless] || !DB.ENEMIES[ba.id]) continue; const E = DB.ENEMIES[ba.id]; tall.push({ y: ba.y, x: ba.x, boss: ba, img: GFX.monster(E.tpl, E.pal, 64) }) }
     for (const n of this.npcs()) { const k = n.from ? Math.min(1, n.mt) : 1, nx = n.from ? n.from[0] + (n.x - n.from[0]) * k : n.x, ny = n.from ? n.from[1] + (n.y - n.from[1]) * k : n.y; tall.push({ npc: n, y: ny, x: nx, img: GFX.person(typeof n.spr === 'string' ? DB.CHARS[n.spr].spr : n.spr, n.dir || 0, n.from ? (k < .5 ? 1 : 0) : ((this.t * 1.2 | 0) % 2 && n.idle ? 1 : 0)), person: 1 }) }
     const lead = Game.s.party[0] || 'sera';
@@ -733,7 +726,7 @@ const Field = {
     const c = document.createElement('canvas'), R = Math.max(2, Math.round(r)); c.width = c.height = R * 2; const x = c.getContext('2d'), g = x.createRadialGradient(R, R, 0, R, R, R); g.addColorStop(0, 'rgba(' + rgb + ',' + a + ')'); g.addColorStop(1, 'rgba(' + rgb + ',0)'); x.fillStyle = g; x.fillRect(0, 0, R * 2, R * 2); return this._glow[k] = c },
   dungeonFx(ctx, W, H, T, ox, oy, lamps) {
     const M = this.map, px = this.rx * T - ox + T / 2, py = this.ry * T - oy + T / 2;
-    if (M.glow === 'cave') { const g = ctx.createRadialGradient(px, py, T * 1.6, px, py, T * 5.5); g.addColorStop(0, 'rgba(4,4,16,0)'); g.addColorStop(1, 'rgba(4,4,16,.62)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H) }
+    if (M.glow === 'cave') { const g = ctx.createRadialGradient(px, py, T * 1.6, px, py, T * 5.5); g.addColorStop(0, 'rgba(4,4,16,0)'); g.addColorStop(1, 'rgba(4,4,16,.29)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H) }
     if (M.glow === 'ruins') { ctx.save(); ctx.globalCompositeOperation = 'lighter'; for (let i = 0; i < 6; i++) { const cx = (Math.sin(this.t * .13 + i * 1.7) * .5 + .5) * W, cy = (Math.cos(this.t * .11 + i * 2.3) * .5 + .5) * H, r = T * (2.5 + i % 3), g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r); g.addColorStop(0, 'rgba(90,220,200,.07)'); g.addColorStop(1, 'rgba(90,220,200,0)'); ctx.fillStyle = g; ctx.fillRect(cx - r, cy - r, r * 2, r * 2) } ctx.restore() }
     if (M.glow === 'spire') { this.steam = this.steam || []; this.steamT = (this.steamT || 0) + .016; if (this.steamT > .35) { this.steamT = 0; const gx = Math.floor((ox + Math.random() * W) / T), gy = Math.floor((oy + Math.random() * H) / T), c = this.cell(gx, gy); if (c && c.tile === 'grate') this.steam.push({ x: gx + .5, y: gy + .6, life: 1.4, r: .15 }) }
       ctx.save(); for (const p of this.steam) { p.life -= .016; p.y -= .016 * .9; p.r += .016 * .35; const a = Math.max(0, p.life / 1.4) * .45, q = this.S, sx = p.x * T - ox, sy = p.y * T - oy, rr = Math.round(p.r * T / q) * q; ctx.fillStyle = 'rgba(220,226,236,' + a + ')'; ctx.fillRect(Math.round((sx - rr / 2) / q) * q, Math.round((sy - rr / 2) / q) * q, rr, rr) } ctx.restore(); this.steam = this.steam.filter(p => p.life > 0) }
@@ -915,7 +908,7 @@ function build(seed){
  }
  place(inn,base,5,'Inn','Inn');place(forge,base+1,5,port?'Bazaar':'Forge','Forge')
  place(site,base+2,snow?7:5,['','Mill','Cathedral','Beacon'][i])
- place(detail,base+3,5,['','Clockworks','Spring',''][i])
+ place(detail,base+3,5,['','Clockworks','Fountain',''][i])
  const errand='found'+i,paid='paid'+i
  const [ask,found,thanks]=[
  [],['My ring slipped off while I was working at the mill. Could you look under the wheel on the west bank?','You find a wedding ring caught between the spokes.','That’s my ring! I’ve spent half the morning searching the river.'],
@@ -924,7 +917,7 @@ function build(seed){
  ][i]
  const friend=['','Mara','Ansel','Bea'][i]
  objs.push({x:site[0],y:site[1],steps:[['if',errand,[say('',found)],[say('',found),['flag',errand],say('Linn','We should bring this to '+friend+' by the south gate.')]]]})
- if(!port)objs.push({x:detail[0],y:detail[1],steps:[say('',fire?'You rest on the bench beneath the clock.':'You wash the road dust off in the warm spring.'),['heal'],say('','HP and MP restored.')]})
+ if(!port)objs.push({x:detail[0],y:detail[1],steps:[say('',fire?'You rest on the bench beneath the clock.':'The fountain is dry for winter. You warm your hands on the steam pipe under the rim.'),['heal'],say('','HP and MP restored.')]})
  const citizen=(key,[x,y],cloth,lines,walk=0)=>{npcs.push(person(key,x,y,cloth,lines,walk))}
  citizen('lead',lead,'#bb3549',[['bell',i]])
  citizen('child',kid,'#4281a6',[say('Child',['','My dad works at the mill. I get to pull the whistle on Saturdays.','Watch out on the stairs. I slipped twice this morning.','Don’t leave your lunch on the pier. The gulls got mine.'][i])],2)

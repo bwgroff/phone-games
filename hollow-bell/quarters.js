@@ -85,7 +85,7 @@ const Quarters=(()=>{
    points('^',[1,9],[36,9],[37,9],[36,28],[37,28],[1,28],[2,28])
    resident('Heater crew',15,25,'See the copper pipes? Follow them west to the pump house. The service tunnel comes out above the second flight of stairs.')
    resident('Miner',32,19,'My brother works the hoist. Twelve hours a day pulling baskets of coal up that shaft, and he still walks home uphill.')
-   connect('Steam tunnels',low,high,'Fitter','The stairs at the far end come out above the springs. Mind the hot pipes.','ether')
+   connect('Steam tunnels',low,high,'Fitter','The stairs at the far end come out above the old fountain. Mind the hot pipes.','ether')
   }else if(wood){
    // Millrace descends from the north spillway past the wheel into the lower canal.
    wall(1,7,8,2,4);wall(13,7,8,2,16);wall(30,7,8,2,31)
@@ -93,7 +93,7 @@ const Quarters=(()=>{
    rect(21,0,6,6,'m');rect(9,0,4,17,'~');rect(10,17,4,1,'~');rect(12,18,4,1,'~')
    rect(13,19,4,1,'~');rect(14,20,4,2,'~');rect(15,22,4,6,'~');rect(16,28,3,8,'~')
    rect(9,15,4,2,'|');rect(15,24,4,2,'|');rect(16,31,3,2,'|')
-   q.falls=[[9,7,4,2],[16,28,3,2]]
+   q.falls=[[9,7,4,2],[9,11,2,3],[16,28,3,2]]
    row(1,5,4,3,3);row(13,5,4,3,2,3);row(27,5,4,4,3,3)
    row(1,13,4,3);row(15,13,3,3,3)
    row(27,10,4,3);row(31,14,4,3,2,2)
@@ -124,7 +124,7 @@ const Quarters=(()=>{
    row(1,31,5,3,3)
    rect(1,32,5,3,'t');rect(1,22,2,5,'t');rect(10,31,1,4,'t')
    rect(19,18,14,3,'|');rect(21,14,10,2,'|')
-   rect(29,13,2,7,'|');rect(26,13,4,2,'|')
+   rect(29,13,2,3,'|');rect(26,13,4,2,'|')
    rect(11,22,11,2,'|');rect(11,23,3,5,'|');rect(12,23,2,8,'|');rect(12,29,7,2,'|')
    rect(31,18,2,9,'|');rect(30,24,5,3,'|')
    prop('crane',22,15,2);prop('crane',33,26,2)
@@ -145,7 +145,12 @@ const Quarters=(()=>{
    rect(x-(size>>1),y-h+1,cell===2?3:size,h,'Z')
   }
   const sx=MAPS.world.doors[base][0]
-  if(port){rect(1,1,14,1,'~');rect(15,1,5,2,'~');rect(19,17,2,1,'|')}
+  if(port){rect(1,1,14,1,'~');rect(15,1,5,2,'~');rect(11,28,1,3,'|')
+   // Shoal continues inland to the west. The three dock mouths face open sea.
+   rect(0,0,1,36,'t');rect(0,0,15,2,'t');rect(0,35,8,1,'t')
+   for(let x=15;x<=19;x++)rect(x,0,1,3-((x-15)>>1),'t')
+   rect(20,5,2,2,'t');rect(22,7,1,3,'t')
+   rect(10,35,1,1,'t')}
   if(snow){
    rect(1,1,8,1,'#');rect(1,22,2,1,'^');rect(1,17,2,3,'^');rect(1,12,1,1,'^');rect(34,12,4,1,'^')
    rect(1,29,3,1,'^');rect(35,29,3,1,'^');rect(16,1,22,2,'#');rect(23,3,5,1,'#')

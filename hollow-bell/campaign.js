@@ -14,53 +14,6 @@ const Campaign = window.book && (() => {
   const m=MAPS[g.map]
   return g.at==='lead'?m.lead:g.at
  }
- // Render machinery and mineral seams below the traversable layer.
- function depths(c,m,T,ox,oy,W,H,time){
-  c.save()
-  const hot=m.glow==='spire'
-  c.translate(-ox,-oy)
-  c.scale(T,T)
-  c.fillStyle=hot?'#160f1e':'#080e23'
-  c.fillRect(0,0,31,31)
-  for(let j=0;j<9;j++)for(let i=0;i<9;i++){
-   const seed=(i*711+j*1327+i*j*37)%101
-   const x=4*i+(seed%7)*.18,y=4*j+(seed%5)*.2
-   if(x*T<ox-4*T||y*T<oy-4*T||x*T>ox+W+4*T||y*T>oy+H+4*T)continue
-   c.save();c.translate(x,y)
-   const r=1.1+seed*.008
-   const halo=c.createRadialGradient(0,0,.05,0,0,r*1.95)
-   halo.addColorStop(0,hot?'#f6742f88':'#17b4b282');halo.addColorStop(1,'#0d122500')
-   c.fillStyle=halo;c.fillRect(-4,-4,8,8)
-   if(hot){
-    c.rotate((i+j)%2?time*.21:-time*.21)
-    c.scale(r,r)
-    for(let k=0;k<16;k++){
-     c.rotate(Math.PI/8)
-     c.fillStyle='#3c2226';c.fillRect(-.1,.72,.22,.28)
-     c.fillStyle='#ae6341';c.fillRect(-.1,.94,.21,.045)
-     if(k%2===0){c.fillStyle='#623433';c.fillRect(-.055,0,.11,.79)}
-    }
-    for(const [rad,col,l] of [[.8,'#301c28',.24],[.88,'#b27145',.035],[.72,'#82453a',.05],[.24,'#452530',.19],[.28,'#c78047',.05],[.1,'#ffc16b',.04]]){
-     c.strokeStyle=col;c.lineWidth=l;c.beginPath();c.arc(0,0,rad,0,Math.PI*2);c.stroke()
-    }
-   }else{
-    c.rotate(seed%6)
-    for(let k=0;k<6;k++){
-     c.rotate(1.05)
-     const len=.65+((seed+k*13)%21)/17
-     c.fillStyle='#13243f';c.beginPath();c.moveTo(-.32,0);c.lineTo(-.18,len*.7);c.lineTo(0,len);c.lineTo(.32,.52);c.lineTo(.24,0);c.fill()
-     c.fillStyle=k%3?'#1d4160':'#24758a';c.beginPath();c.moveTo(.04,.12);c.lineTo(0,len);c.lineTo(.29,.52);c.fill()
-     c.fillStyle='#74dfdc';c.fillRect(0,len,.05,.05)
-    }
-   }
-   c.restore()
-  }
-  for(let k=0;k<310;k++){
-   const x=(k*7.753)%31,y=(k*12.47+31-time*(.3+k%6*.11)%31)%31
-   c.fillStyle=hot?'#ffab60':'#8ffbff';c.globalAlpha=.45+.4*Math.sin(k+time*2);c.fillRect(x,y,.055,.08)
-  }
-  c.restore()
- }
  function dungeon(d){
   if(d.template){
    const m=MAPS[d.template];m.objs=[];m.triggers=[];m.bossArt=[]
@@ -299,5 +252,5 @@ const Campaign = window.book && (() => {
   await perform(lines.slice(lines.findIndex(line=>line[0]==='choice')+1))
   await UI.say(C.title,'Fin  ◆  '+Game.s.end)
  }
- return {depths,goal,play,epilogue,perform,sideStage,position,journal}
+ return {goal,play,epilogue,perform,sideStage,position,journal}
 })()

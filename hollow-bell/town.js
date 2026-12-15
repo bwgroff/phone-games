@@ -143,11 +143,23 @@ const District = (() => {
     const a=39-j*3
     box(X-a,Y-38-j*3,2*a,37,'#61869d');r(X-a+2,Y-37-j*3,2*a-4,2,ice)
    }
-   box(11,Y-38,58,26,'#245779')
-   for(let j=0;j<17;j++)r(13+(j*11+phase)%50,Y-36+(j*7)%22,4,1,'#62bbca')
-   box(34,Y-69,12,46,slate);box(26,Y-70,28,6,ice)
-   disc(X,Y-75,7,slate);disc(X,Y-76,5,ice)
-   for(let x of [26,51])for(let k=0;k<39;k++)r(x,Y-64+k,2,1,(k+phase)%4?'#97d9eb':'#dbf9ff')
+   // Drained, with a recessed stone floor, drain cover and windblown snow.
+   box(11,Y-38,58,26,'#303649')
+   for(let j=0;j<3;j++)for(let k=0;k<6;k++){
+    const x=13+k*9,y=Y-33+j*6
+    r(x,y,8,5,(k+j)%3?'#525a71':'#636c82');r(x,y,8,1,slate)
+   }
+   box(18,Y-24,11,8,ink);for(let i=0;i<4;i++)r(19+2*i,Y-23,1,6,slate)
+   for(let k=0;k<20;k++){
+    const x=46+(k*13)%18,y=Y-17-k%5
+    r(x,y,5,3,ice);r(x,y,4,1,'#ecf9ff')
+   }
+   box(29,Y-29,22,6,slate);box(34,Y-62,12,35,slate)
+   r(36,Y-60,2,30,ice);box(26,Y-64,28,6,slate)
+   r(26,Y-65,26,2,'#e6f6fc');disc(X,Y-71,7,ink);disc(X,Y-71,6,slate)
+   r(35,Y-77,10,2,ice);r(37,Y-78,6,2,'#e9faff')
+   r(6,Y-9,68,5,ink);r(6,Y-8,68,2,beam);r(6,Y-8,68,1,brass)
+   for(let x=10;x<74;x+=17)box(x,Y-10,4,7,slate)
   }else if(n===10){
    for(let i=0;i<5;i++){
     const a=11+i*2
