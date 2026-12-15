@@ -127,7 +127,7 @@ const Campaign = window.book && (() => {
   if(!g)return C.title+' · Fin'
   if(m.id===g.map)return compass(position(g))+' '+g.label
   const name=MAPS[g.map].name
-  return m.id==='world'?compass(sites[targetSite()])+' '+name:(m.inside?'Exit':'South exit')+' → '+name
+  return m.id==='world'?compass(sites[targetSite()])+' '+name:(m.passage?'Either stair':m.inside?'Exit':'South exit')+' → '+name
  }
  function sideStage(s){return s.steps.findIndex((_,i)=>!flags()[s.id+i])}
  // One-way gears. Each click turns a hand and its right-hand neighbour.
@@ -168,7 +168,7 @@ const Campaign = window.book && (() => {
   }
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){
    const {L}=Field.cell(x,y)
-   if(L.exit||L.door||L.save)mark(x,y,'#ffe9cd',L.exit?'↓':L.save?'S':m.links?.[[x,y]]?.[0].endsWith('Inn')?'I':'F')
+   if(L.exit||L.door||L.save)mark(x,y,'#ffe9cd',L.exit?'↓':L.save?'S':m.passage||m.links?.[[x,y]]?.[0].endsWith('Hall')?'↕':m.links?.[[x,y]]?.[0].endsWith('Inn')?'I':'F')
   }
   if(world)for(let i=1;i<sites.length;i++){
    const [x,y]=sites[i]
@@ -182,7 +182,7 @@ const Campaign = window.book && (() => {
   }
   if(g&&(world||g.map===m.id))mark(...(world?sites[targetSite()]:position(g)),'#ffcd60','◆')
   mark(Field.px,Field.py,'#fff','☆')
-  UI.el('div','small','☆ You　<span style="color:#ffcd60">◆ Story</span>　<span style="color:#9afaff">✦ Optional</span>'+(world?'':'<br>I  Inn　F  Forge　S  Save　↓  Exit'),panel)
+  UI.el('div','small','☆ You　<span style="color:#ffcd60">◆ Story</span>　<span style="color:#9afaff">✦ Optional</span>'+(world?'':'<br>I  Inn　F  Forge　↕ Passage　S  Save　↓  Exit'),panel)
   const [,who,desc]=journal()[0]
   UI.el('p','small gold',esc(desc),panel)
   for(const [,name,text] of journal().slice(1,-1))UI.el('p','small','<b>'+esc(name)+'</b> · '+esc(text),panel)

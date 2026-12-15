@@ -42,6 +42,39 @@ const District = (() => {
   if([0,1,4,5,8,9].includes(n)){
    const north=n===4||n===5, port=n>=8,inn=!(n%2)
    house(north?'night':port?inn?'blue':'green':'temple',5,north?3:5,0,Y)
+   // Projecting dormers, deep eaves and different skyline profiles on the trade streets.
+   const shade=north?'#26324c':port?'#324556':'#382333'
+   const sun=north?'#afc6d4':port?'#d3a061':'#ba5940'
+   const sill=Y-(north?30:32)
+   r(1,sill,W-2,6,'#180f284a')
+   r(1,sill-2,W-2,3,ink);r(1,sill-2,W-2,1,sun)
+   for(let x=3;x<W-3;x+=9){
+    r(x,sill,4,5,shade);r(x,sill,2,4,beam);r(x,sill+1,1,2,brass)
+   }
+   function dormer(cx,y,a){
+    for(let k=0;k<9;k++)r(cx-a+k,y-16+k,a*2,16,'#150f2221')
+    box(cx-a,y-17,a*2,18,shade)
+    for(let x=cx-a+2;x<cx+a-2;x+=4){
+     r(x,y-14,3,11,inn?'#dc6937':'#6394a2');r(x,y-12,2,6,inn?ivory:ice)
+    }
+    r(cx-a-1,y-9,a*2+2,2,ink)
+    box(cx-a-2,y-2,a*2+4,4,beam)
+    roof(cx,y-18-a,a*2+8,a+3,shade,north?slate:port?'#508293':'#73523d')
+    r(cx-1,y-22-a,2,6,ink);r(cx-1,y-22-a,2,2,brass)
+   }
+   if(north)dormer(inn?22:23,sill-1,9)
+   else if(port){dormer(19,sill-4,9);dormer(inn?60:44,sill-4,inn?9:7)}
+   else{
+    for(let x=1;x<78;x+=4){
+     const d=Math.max(0,9-Math.min(x,80-x))
+     r(x,sill-7-d,4,6+d,shade);r(x,sill-7-d,4,1,brass);r(x,sill-6-d,1,5+d,wood)
+    }
+    if(!inn)dormer(26,sill-7,13)
+   }
+   for(const x of [1,25,51,76]){
+    r(x,Y-25,3,25,ink);r(x,Y-23,1,20,beam)
+    box(x-1,Y-6,5,6,slate);r(x,Y-5,3,1,ice)
+   }
    if(n===0){
     for(let j=0;j<5;j++){box(20+j*8,29,8,13,wood);r(21+j*8,30,6,10,'#ae3030');r(23+j*8,32,2,6,ivory)}
    }

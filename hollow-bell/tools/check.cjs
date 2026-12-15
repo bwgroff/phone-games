@@ -9,7 +9,7 @@ const saves=new Map()
 global.localStorage={getItem:k=>saves.get(k),setItem:(k,v)=>saves.set(k,v)}
 global.location={search:'?campaign='+id}
 const files=['gfx','sprite3d','people','pixels','data','mini','battle','menu'].map(k=>'rpg/'+k)
-files.push('hollow-bell/campaigns/'+id,'hollow-bell/reach','hollow-bell/campaign')
+files.push('hollow-bell/quarters','hollow-bell/campaigns/'+id,'hollow-bell/reach','hollow-bell/campaign')
 const src=files.map(read).join('\n;\n')
 new Function('require',src+'\n;('+check.toString()+')()')(require)
 
@@ -79,6 +79,25 @@ async function check(){
  for(const path of [[0,0],[1,0],[0,1],[1,1]]){
   walked=battles=pots=0;decisions=path.slice();arrivals=[]
   await begin()
+ for(const id of ['frost','town','monastery']){
+ const m=MAPS[id]
+ Field.enter(id,...MAPS.world.doors[id])
+ for(const o of [...m.npcs,...m.objs])assert(Field.findPath(o.x,o.y,true),id+' '+[o.x,o.y])
+ for(const key in m.chests)assert(Field.findPath(...key.split(',').map(Number),true),id+' chest '+key)
+ for(const key in m.links){
+ const p=key.split(',').map(Number)
+ assert(Field.findPath(...p),id+' door '+key)
+ if(!m.links[key][0].endsWith('Hall'))continue
+ Field.enter(id,...MAPS.world.doors[id])
+ await walk(...p)
+ assert.equal(Field.map.passage,id)
+ for(const [x,y] of [[5,8],[10,3]])assert(Field.findPath(x,y,true))
+ await walk(...(Field.py===13?[18,2]:[4,14]))
+ assert.equal(Field.map.id,id)
+ assert.deepEqual(Quarters.landing(m,Field.px,Field.py),[Field.px,Field.py])
+ }
+ }
+ await begin()
   if(process.argv.includes('--inspect')){
    for(const map of Object.values(MAPS))console.log(map.id,map.name,'\n'+map.rows.join('\n'))
    return

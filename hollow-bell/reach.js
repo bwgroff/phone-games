@@ -343,6 +343,8 @@ const Field = {
 
   enter(id, x, y, dir, quiet) {
     const S = Game.s, M = MAPS[id];
+    if(M.quarter)[x,y]=Quarters.landing(M,x,y)
+
     this.pending=null;this.map = M; S.map = id; this.px = S.x = x; this.py = S.y = y; this.trail = []; this.dir = S.dir = dir || 0; this.path = []; this.from = null;
     { const [bx, by] = [[0, -1], [0, 1], [1, 0], [-1, 0]][this.dir] || [0, 1]; this.trail = []; let cx = x, cy = y; for (let i = 0; i < 3; i++) { const c = this.cell(cx + bx, cy + by); if (c && c.walk && !c.L.exit && !c.L.door && !c.L.enter) { cx += bx; cy += by } this.trail.push([cx, cy, this.dir]) } }
     Game.mode = 'field'; UI.clear(); this.hud(); this.fade = Game.auto ? 0 : 1; this.fadeDir = -1;
@@ -476,7 +478,7 @@ const Field = {
   async arrive() {
     const S = Game.s, M = this.map, c = this.cell(this.px, this.py); S.x = this.px; S.y = this.py; S.dir = this.dir;
     if (c.L.enter) { const d = MAPS.world.doors[c.L.enter]; this.path = []; AUD.sfx('door'); await this.fadeOut(); return this.enter(c.L.enter, d[0], d[1], d[2]) }
-    if (c.L.door && M.links) { const l = M.links[this.px + ',' + this.py]; if (l) { this.path = []; AUD.sfx('door'); await this.fadeOut(); return this.enter(l[0], l[1], l[2], l[3], true) } }
+    if (c.L.door && M.links) { const l = M.links[this.px + ',' + this.py]; if (l) { this.path = []; AUD.sfx('door'); await this.fadeOut(); return this.enter(l[0], l[1], l[2], l[3], !MAPS[l[0]].passage) } }
     if (c.L.exit) { const e = M.exitTo; this.path = []; AUD.sfx('door'); await this.fadeOut(); return this.enter(e[0], e[1], e[2], e[3], e[4]) }
     const trg = (M.triggers || []).find(t => t.x === this.px && t.y === this.py && !(t.once && S.flags[t.once]));
     if (trg) { this.path = []; await this.run(typeof trg.steps === 'string' ? EVENTS[trg.steps] : trg.steps); return }
@@ -637,6 +639,7 @@ const Field = {
       if ((M.night && c.tile === 'nlamp') || (M.dusk && /lantern$/.test(c.tile)) || (M.glow && (c.tile === 'crystal' || c.tile === 'machine' || c.tile === 'save'))) lamps.push([x, y, c.tile]);
       if (this.chestAt(x, y)) tall.push({ y, x, isChest: 1, open: !!Game.s.flags['chest:' + M.id + ':' + x + ',' + y] });
     }
+    if(M.quarter)Quarters.draw(ctx,M,T,ox,oy,this.t,tall)
     if (this.prints) for (const p of this.prints) { if (p.map !== M.id) continue; p.t -= dt || .016; if (p.t <= 0) continue; const q = this.S, sx = p.x * T - ox, sy = p.y * T - oy, v = p.dir < 2; ctx.fillStyle = 'rgba(90,110,150,' + Math.min(.5, p.t / 8) + ')';
       if (v) { ctx.fillRect(sx + T * (p.f ? .3 : .55), sy + T * .25, q * 2, q * 3); ctx.fillRect(sx + T * (p.f ? .55 : .3), sy + T * .65, q * 2, q * 3) } else { ctx.fillRect(sx + T * .25, sy + T * (p.f ? .4 : .62), q * 3, q * 2); ctx.fillRect(sx + T * .62, sy + T * (p.f ? .62 : .4), q * 3, q * 2) } }
     for (const h of houses.list) if (h.y1 >= y0 && h.y0 <= y1 + 2) tall.push({ y: h.y1, x: h.x0, img: GFX.house(h.w, h.h, h.roof, h.kind, h.door), house: 1 });
@@ -653,6 +656,7 @@ const Field = {
     for (const o of tall) {
       const sx = Math.round(o.x * T - ox), sy = Math.round(o.y * T - oy);
       try {
+      if(o.district){Quarters.paint(ctx,o,sx,sy,T,this.t);continue}
       if(o.landmark){paintPlace(ctx,o,sx,sy,T,this.t);continue}
       if (o.boss) { const w = o.boss.w * T, bob = Math.round(Math.sin(this.t * 2 + o.x) * this.S * 1.5); ctx.fillStyle = '#0006'; ctx.beginPath(); ctx.ellipse(sx + T / 2, sy + T * .9, w * .35, T * .18, 0, 0, 7); ctx.fill(); ctx.drawImage(o.img, Math.round(sx + T / 2 - w / 2), Math.round(sy + T - w + bob), w, w); continue }
       if (o.isChest) { this.drawChest(ctx, sx, sy, T, o.open); if (!o.open) { const ph = (this.t * 1.3 + o.x * .7) % 2.4; if (ph < .6) { const a = Math.sin(ph / .6 * Math.PI), q = this.S, cx = sx + T * .72, cy = sy + T * .2; ctx.fillStyle = 'rgba(255,248,200,' + a + ')'; ctx.fillRect(cx - q * 2 * a, cy, q * 4 * a + q, q); ctx.fillRect(cx, cy - q * 2 * a, q, q * 4 * a + q) } } continue }
@@ -673,6 +677,7 @@ const Field = {
       for(let j=0;j<90;j++){let x=((j*137+this.t*6)%W),y=(j*89+H-this.t*11%H)%H;ctx.fillStyle='rgba(114,248,227,'+(.42+.35*Math.sin(this.t+j))+')';ctx.fillRect(x,y,2,2)}
       ctx.restore()
     }
+    if(M.quarter)Quarters.air(ctx,M,T,ox,oy,this.t)
     if (M.night) this.nightFx(ctx, W, H, T, ox, oy, houses, lamps, dt);
     if (M.id === 'world') { const fl = this.flock = this.flock || { t: 0, on: false }; fl.t -= dt || .016; if (fl.t <= 0) { fl.on = !fl.on; fl.t = fl.on ? 9 : 14 + Math.random() * 10; fl.y = Math.random() * .7 + .1; fl.dir = Math.random() < .5 ? 1 : -1; fl.k = 0 }
       if (fl.on) { fl.k += (dt || .016) / 9; const q = this.S, bx = fl.dir > 0 ? -60 + fl.k * (W + 120) : W + 60 - fl.k * (W + 120), by = fl.y * H - fl.k * H * .15;
@@ -980,6 +985,7 @@ function build(seed){
  const [wx,wy]=sites[i]
  MAPS.world.doors[id]=[sx,sy,1]
  map(id,a,{...LEG[id],'~':L('water'),'|':L('planks',1),'^':L('pine'),Z:L(snow?'nsnow':port?'cobble':'grass')},{name:towns[i],music,amb:fire?'bell':snow?'wind':'birds',night:snow,dusk:fire,warm:port,ambient:fire?'leaf':port?'butterfly':null,canSave:true,exitTo:['world',wx+(fire?1:port?-1:0),wy+(snow?1:0),0],npcs,links,spots,chests,objs,lead})
+ Quarters.build(MAPS[id],i)
  for(let inn of [true,false]){
  const st=snow?'n':'d'
  map(id+(inn?'Inn':'Forge'),['#UUUUHUUUU#','##w##h##w##',inn?'#B,B,,,S,o#':'#R,,A,,,R,#','#,,,,r,,,,#','#,,,,r,,t,#','#o,,,r,,,,#','#,,,,r,,,,#','#####+#####'],ILEG(st),{name:inn?'The Lantern':'Brass & Bone',inside:st,music,amb:'hearth',exitTo:[id,...(inn?layouts[2]:forge).map((n,j)=>n+j),0],npcs:[person('keeper',5,3,'#499a82',inn?[say('Host','Two beds and a hammock. Breakfast if the chickens cooperate.'),['inn',15]]:[['shop','thornGear']])]})
@@ -1020,7 +1026,7 @@ function objective(){
  const [x,y]=sites[i],dx=x-Field.px,dy=y-Field.py
  return (Math.abs(dx)>Math.abs(dy)?dx>0?'East →':'← West':dy>0?'↓ South':'↑ North')+' · '+towns[i]
  }
- if(m<0)return 'South door · return outside'
+ if(m<0)return Field.map.passage?'Stairs · return to town':'South door · return outside'
  if(m!==i)return 'South exit · seek '+towns[i]
  if(i!==4)return compass(localGoal())+' '+folk[i]+' · red coat'
  return compass(localGoal())+' '+(s.flags.opened?'Central bridge':(!!q.flip!==!!s.flags.first?'East':'West')+' lever')
@@ -1957,6 +1963,8 @@ function paintPlace(c,o,x,y,t,time){
 const streetTap=Field.tap
 Field.tap=function(x,y){
  const T=this.S*16,cam=this.cam(),tx=(x+cam.x)/T,ty=(y+cam.y)/T
+ for(const h of this.map.quarter?.homes||[])if(h.name&&tx>=h.x&&tx<h.x+h.w&&ty>=h.y+1-h.h&&ty<h.y+1)
+  return fieldTap.call(this,(h.x+(h.w>>1)+.5)*T-cam.x,(h.y+.5)*T-cam.y)
  for(const p of this.map.spots||[])if(p.title&&Math.abs(tx-p.x-.5)<p.size/2&&ty>=p.y+1-p.size&&ty<p.y+1){
  return fieldTap.call(this,(p.x+.5)*T-cam.x,(p.y+.5)*T-cam.y)
  }
