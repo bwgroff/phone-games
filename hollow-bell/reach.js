@@ -8,7 +8,7 @@ const AUD = (() => {
   function unlock() {
     try {
       if (!ac) {
-        const A = window.AudioContext || window.webkitAudioContext; if (!A) return;
+        try{if(navigator.audioSession) navigator.audioSession.type='playback'}catch{};const A = window.AudioContext || window.webkitAudioContext; if (!A) return;
         ac = new A(); master = ac.createGain(); master.gain.value = 0.9; master.connect(ac.destination);
         musG = ac.createGain(); musG.gain.value = vol.music; musG.connect(master);
         sfxG = ac.createGain(); sfxG.gain.value = vol.sfx; sfxG.connect(master);
@@ -16,7 +16,7 @@ const AUD = (() => {
         for (const duty of [0.125, 0.25, 0.5]) { const n = 32, re = new Float32Array(n), im = new Float32Array(n); for (let k = 1; k < n; k++) im[k] = 2 / (k * Math.PI) * Math.sin(k * Math.PI * duty); pulse[duty] = ac.createPeriodicWave(re, im) }
         if (pending) { const p = pending; pending = null; play(p) }
       }
-      if (ac.state !== 'running') ac.resume();
+      if (ac.state !== 'running') ac.resume().catch(()=>{});
     } catch (e) {}
   }
   const ok = () => ac && ac.state === 'running';
@@ -455,7 +455,7 @@ const Field = {
     if (this.busy || Game.mode !== 'field') return;
     this.npcLife(dt);
     if (this.from) {
-      this.moveT += dt / .15;
+      this.moveT += dt / .124;
       if (this.moveT >= 1) { this.from = null; this.arrive() } return;
     }
     const k = this.keys; let step = null;
@@ -632,7 +632,8 @@ const Field = {
       if (o.isChest) { this.drawChest(ctx, sx, sy, T, o.open); if (!o.open) { const ph = (this.t * 1.3 + o.x * .7) % 2.4; if (ph < .6) { const a = Math.sin(ph / .6 * Math.PI), q = this.S, cx = sx + T * .72, cy = sy + T * .2; ctx.fillStyle = 'rgba(255,248,200,' + a + ')'; ctx.fillRect(cx - q * 2 * a, cy, q * 4 * a + q, q); ctx.fillRect(cx, cy - q * 2 * a, q, q * 4 * a + q) } } continue }
       if (!o.img) continue;
       if (o.person) { const gc = o.me && this.cell(this.px, this.py), deep = gc && (gc.tile === 'forest' || gc.tile === 'pine' || gc.tile === 'aforest');
-        if (!deep) { ctx.fillStyle = '#0004'; ctx.beginPath(); ctx.ellipse(sx + T / 2, sy + T - this.S * 1.5, T * .34, this.S * 2, 0, 0, 7); ctx.fill() } ctx.drawImage(o.img, sx, sy - T / 2 - this.S, T, T * 1.5);
+        if (!deep) { ctx.fillStyle = '#0004'; ctx.beginPath(); ctx.ellipse(sx + T / 2, sy + T - this.S * 1.5, T * .34, this.S * 2, 0, 0, 7); ctx.fill() } const walk=o.me?this.from:o.npc?o.npc.from:this.from, lift=walk?Math.abs(Math.sin(this.t*24))*this.S:Math.sin(this.t*3+o.x)*.5*this.S;
+        ctx.drawImage(o.img,sx,Math.round(sy-T/2-this.S-lift),T,Math.round(T*1.5+(walk?0:lift)));
         if (o.npc && o.npc.emote && o.npc.emote.t > 0) { const e = o.npc.emote; e.t -= dt || .016; const q = this.S, bx = sx + T * .55, by = sy - T * .95 - Math.max(0, (e.t - 1.6)) * T * 2; ctx.globalAlpha = Math.min(1, e.t * 3); ctx.fillStyle = '#fff'; ctx.fillRect(bx, by, q * 9, q * 8); ctx.fillRect(bx + q, by + q * 8, q * 2, q * 2); ctx.strokeStyle = '#1a1424'; ctx.lineWidth = q; ctx.strokeRect(bx, by, q * 9, q * 8); ctx.fillStyle = e.ch === '♥' ? '#e83a5a' : '#1a1424'; ctx.font = 'bold ' + (q * 7) + 'px system-ui,sans-serif'; ctx.textAlign = 'center'; ctx.fillText(e.ch, bx + q * 4.5, by + q * 6.6); ctx.textAlign = 'left'; ctx.globalAlpha = 1 }
         if (deep && !this.from) { const pr = GFX.prop(gc.tile, (this.px * 7 + this.py * 13) % 3, 0); if (pr) { const pw = pr.width / 16 * T, ph = pr.height / 16 * T, cut = ph * .42; ctx.drawImage(pr, 0, pr.height * (1 - .42), pr.width, pr.height * .42, Math.round(this.px * T - ox - (pw - T) / 2), Math.round(this.py * T - oy + T - cut), pw, cut) } }
         continue }
@@ -920,7 +921,7 @@ function guide(){
  const s=Game.s
  let b=$('#guide')
  if(Game.mode!=='field'||Field.busy){if(b)b.remove();return}
- if(!b){b=UI.el('button','win fbtn');b.id='guide';b.onclick=()=>Field.run([say('Journal',q.plot[0]+' • '+s.seed+'\n'+objective()+'. '+(['Tap a path to walk or drag to steer. Tap people and doors.','Carry '+q.clue+' to '+folk[q.b]+'.','Find out why '+folk[q.c]+' rang the bell.','In Bellvault, cross the outer bridges to the two levers. Tap each in order.'][s.chapter]||s.end)),say('Linn','Flame and Frost together shatter a foe. Tide and Spark stun it. Each reaction adds two notes to our shared Chime. Spend them before the battle ends.')])}
+ if(!b){b=UI.el('button','win fbtn');b.id='guide';b.onclick=()=>Field.run([say('Journal',q.plot[0]+' • '+s.seed+'\n'+objective()+'. '+(['Tap a path to walk or drag to steer. Tap people and doors.','Carry '+q.clue+' to '+folk[q.b]+'.','Find out why '+folk[q.c]+' rang the bell.','In Bellvault, cross the outer bridges to the two levers. Tap each in order.'][s.chapter]||s.end)),say('Linn','Aria and Rime Cut shatter a foe. Rain Vial and Spark stun it. Reactions earn two Chime notes. A signature combo also speeds up your friends and restores 2 MP each.')])}
  let t=objective();if(b.textContent!==t)b.textContent=t
 }
 const motif=(last=74)=>[69,74,77,last].forEach((n,i)=>n&&AUD.tone(n,1.1,[0,.36,.88,1.62][i]))
@@ -950,7 +951,7 @@ async function bellEvent(i){
  await say('Linn','You jumped from the belfry with a bedsheet.')
  await say('Rook','You said it would open.')
  await say(who,'Duck! The keepers have found us.')
- await say('Linn','I’ll cast Flame. Follow with Frost on the same target, Rook. The sudden chill will crack their shells.')
+ await say('Linn','I’ll burn the keeper with Aria. Rook, use Rime Cut on the same target. The sudden chill will crack its shell.')
  if(!await encounterBell(['trooper','scout','trooper']))return
  await say('Rook','That last one had a pulse. Since when do clockwork soldiers have a pulse?')
  }else if(i===q.b){
@@ -1013,34 +1014,9 @@ function prepare(seed){
 async function begin(seed){
  prepare(seed)
  Field.enter('world',19,15,1,true)
- AUD.stop();motif(null)
- await Field.run([say('','The old signal for “come home”. Three notes across the valley.'),say('Rook','Linn, I took the clapper out myself.'),say('Linn','Then who’s ringing it?'),['music','crossing'],say('',q.plot[1]),say('Linn','Find '+folk[q.a]+' in '+towns[q.a]+'. They were on watch last night.'),['tip','Tap the road or drag to walk. Tap people, chests and doors. The top left opens your journal.']])
+ AUD.play('crossing');motif(null)
+ await Field.run([say('','A bell rings across the valley. Three notes. The signal their mother used to call them home.'),say('Rook','Linn, I took the clapper out myself.'),say('Linn','Then who’s ringing it?'),['music','crossing'],say('',q.plot[1]),say('Linn','Find '+folk[q.a]+' in '+towns[q.a]+'. They were on watch last night.'),['tip','Tap the road or drag to walk. Tap people, chests and doors. The top left opens your journal.']])
  saveGame()
-}
-const sky=Main.drawSky.bind(Main)
-Main.drawSky=function(c,dt){
- sky(c,dt)
- if(this.H<590)return
- const w=this.W,h=this.H;c.save();c.translate(w/2,h*.155);c.rotate(.14*Math.sin(this.t*1.65));let r=Math.min(w/150,h/300)
- c.scale(r,r);c.fillStyle='#2a1c34';c.fillRect(-2,-60,4,45)
- for(let i=-15;i<=12;i++){
- const a=Math.round(8+Math.pow((i+15)/27,4)*9-Math.max(0,-i-11))
- c.fillStyle='#9c5437';c.fillRect(-a,i,2*a,1);c.fillStyle='#f5b858';c.fillRect(-a,i,a+3,1);c.fillStyle='#fff1a3';c.fillRect(-a+2,i,2,1)
- }
- c.fillStyle='#ffda7a';c.fillRect(-18,11,36,3);c.fillRect(-10,-11,20,2);c.fillRect(-3,14,6,4);c.restore()
-}
-document.addEventListener('pointerdown',()=>AUD.unlock(),true)
-Main.title=function(){
- Game.mode='title';UI.clear();AUD.ambient(null);AUD.play('crossing')
- const t=UI.el('div',null,'<h1>THE HOLLOW BELL</h1><div class="gold">A tale of the Reach</div>');t.id='title'
- const w=UI.el('div','win',null,t)
- const opt=(name,fn)=>{let b=UI.el('button','opt',name,w);b.onclick=()=>{AUD.unlock();fn()};return b}
- let prev;try{prev=JSON.parse(localStorage.getItem(SAVE_KEY))}catch{}
- if(prev)opt('Continue · '+towns[Math.max(0,ids.indexOf(prev.map))],()=>{if(loadGame()){let s=Game.s;prepare(s.seed);Game.s=s;Field.enter(s.map,s.x,s.y,s.dir)}})
- const seed=UI.el('label','small','Story seed <input inputmode="numeric" maxlength="9" value="'+(prev?1+Math.floor(Math.random()*999999):73)+'">',w).querySelector('input')
- opt('New journey  ♫',()=>{if(prev&&!confirm('Replace the current Hollow Bell save?'))return;AUD.setVol('music',AUD.vol.music||.75);begin(Number(seed.value)>>>0||73)})
- const sound=opt('♫  Test music',()=>{AUD.setVol('music',.75);AUD.setVol('sfx',.8);AUD.play('crossing');setTimeout(()=>{if(Game.mode!=='title')return;motif();sound.textContent=AUD.ok()?'♫ Playing · The Reach':'Audio paused · tap to retry'},200)})
- const back=UI.el('a','skip','‹ Arcade');back.href='../index.html'
 }
 // Shared bell charge. Ordinary blows build meter, elemental chains accelerate it.
 const baseCmd=Battle.doCmd,baseMenu=Battle.menu,baseFoe=Battle.foeTurn,baseTurn=Battle.partyTurn
@@ -1049,19 +1025,6 @@ Battle.partyTurn=async function(u){
  const rank=await baseTurn.call(this,u)
  b.notes=Math.min(3,b.notes+2*(b.reactions-before))
  return rank
-}
-Battle.menu=function(u){
- const b=this.B,p=baseMenu.call(this,u),w=$('#bcmd'),h=w.querySelector('h3')
- h.textContent=u.name+'   ·   Chime '+ '◆'.repeat(b.notes)+'◇'.repeat(3-b.notes)
- const charging=this.alive('e').find(e=>e.charge)
- if(charging){let skill=DB.ESKILL[charging.charge.sk];h.textContent+='  ·  '+skill.name+(skill.all?' (all)':'')+' in '+charging.charge.t}
- const btn=UI.el('button','opt','Chime<span class="desc">Stop charge / hit all</span>')
- const g=w.querySelector('.grid2');g.insertBefore(btn,g.children[2])
- btn.onclick=()=>{b.cmdResolve=null;h.remove();g.remove();b.cmdResolve=null;resolveBell()}
- let bell;const other=new Promise(r=>bell=r)
- function resolveBell(){bell('chime')}
- g.firstChild.querySelector('.desc').textContent='+1 note · tap ring'
- return Promise.race([p,other])
 }
 Battle.doCmd=async function(u,cmd){
  const b=this.B
@@ -1141,4 +1104,286 @@ Field.draw=function(ctx,w,h,dt){
  }
  }
  ctx.restore()
+}
+
+// The Reach • media playback is unlocked by the same click that begins the journey.
+const art='../hollow-bell/art/',faces={sera:0,kael:1,mira:2}
+const portrait=id=>art+'face'+faces[id]+'.webp'
+UI.pfURL=Battle.faceURL=portrait
+const music=(()=>{
+ const songs={crossing:0,prelude:0,frost:1,temple:1,town:2,battle:3,battle2:3,dungeon:4,boss:5,final:5}
+ const media=typeof Audio==='function'?new Audio():null,play=AUD.play,stop=AUD.stop,set=AUD.setVol
+ let requested='crossing',current=-1,enabled=false,attempt=0,fallback=false
+ const setVolume=()=>{if(media){media.muted=AUD.vol.music<=0;media.volume=clamp(AUD.vol.music*.65,0,1)}}
+ function start(force){
+ if(!enabled||!media||!requested||document.hidden)return
+ const key=songs[requested]
+ if(key===undefined)return
+ if(key===current&&!media.paused&&!fallback&&!force)return
+ const ticket=++attempt
+ stop();fallback=false
+ if(current!==key){current=key;media.src=art+'score'+key+'.mp3';media.loop=true}
+ setVolume()
+ const fail=()=>{if(ticket===attempt){fallback=true;media.pause();play(requested)}}
+ try{media.play()?.catch(fail)}catch{fail()}
+ }
+ AUD.setVol=(k,v)=>{set(k,v);setVolume()}
+ AUD.play=name=>{
+ requested=name
+ if(!media)return play(name)
+ if(name in songs)start()
+ else{attempt++;media.pause();play(name)}
+ }
+ AUD.stop=()=>{requested=null;attempt++;media?.pause();stop()}
+ function activate(){
+ AUD.unlock();enabled=true;start(true);AUD.sfx('ok')
+ }
+ if(media){
+ document.addEventListener('visibilitychange',()=>{if(document.hidden){attempt++;media.pause()}else start()})
+ document.addEventListener('click',()=>{if(enabled&&media.paused&&requested in songs)start()},true)
+ }
+ return {activate,progress:()=>media&&!media.paused&&media.currentTime>0?media.currentTime:0}
+})()
+const scenery=[]
+if(typeof Image!=='undefined')for(let i=0;i<4;i++){const a=new Image();a.src=art+'arena'+i+'.webp';scenery.push(a)}
+Main.drawSky=function(c,dt){
+ this.t=(this.t||0)+dt
+ c.fillStyle='#080f1d';c.fillRect(0,0,this.W,this.H)
+}
+Main.title=function(){
+ Game.mode='title';UI.clear();AUD.ambient(null);AUD.play('crossing')
+ let prev;try{prev=JSON.parse(localStorage.getItem(SAVE_KEY))}catch{}
+ const t=UI.el('div',null,'<div class="painting"></div><div class="embers"></div><div class="letter">A TALE OF THE REACH</div><h1>The Hollow Bell</h1><div class="orn">◆</div>');t.id='title'
+ const w=UI.el('div','opening',null,t)
+ const opt=(name,fn)=>{let b=UI.el('button','start',name,w);b.onclick=()=>{music.activate();fn()};return b}
+ if(prev)opt('Continue  ·  '+(prev.map==='world'?'The Reach':towns[ids.indexOf(prev.map)]||'The Lantern'),()=>{if(loadGame()){let s=Game.s;prepare(s.seed);Game.s=s;Field.enter(s.map,s.x,s.y,s.dir)}})
+ opt('New journey',()=>{if(prev&&!confirm('Replace your current Hollow Bell save?'))return;begin(Number(seed.value)>>>0||73)})
+ const row=UI.el('div','titleRow','<label>Seed <input inputmode="numeric" maxlength="9" value="'+(prev?1+Math.floor(Math.random()*999999):73)+'"></label>',w)
+ const seed=row.querySelector('input')
+ const sound=UI.el('button',null,'♫  Test music',row)
+ sound.onclick=()=>{AUD.setVol('music',.75);music.activate();sound.textContent='♫  Starting…';const old=music.progress();setTimeout(()=>{sound.textContent=music.progress()>old?'♫  Music on':'♫  Tap to retry'},1250)}
+ const back=UI.el('a','back','‹  Arcade',t);back.href='../index.html'
+}
+const oldBackdrop=GFX.backdrop
+GFX.backdrop=function(kind,w,h){
+ const idx=({snow:1,monastery:0,ruins:3,cave:3,spire:0})[kind]??2
+ const img=scenery[idx];return img?.naturalWidth?img:oldBackdrop(kind,w,h)
+}
+const oldUI=Battle.buildUI
+Battle.buildUI=function(){oldUI.call(this);this.B.notes=0;this.B.chains=0}
+Battle.renderParty=function(){
+ const b=this.B;if(b.fast)return
+ const w=$('#bparty');if(!w)return
+ w.innerHTML=b.party.map(u=>'<div class="ally '+(u===b.actor?'acting ':'')+(u.ko?'fallen':'')+'"><img src="'+portrait(u.id)+'"><div><strong>'+u.name+'</strong><small>'+u.hp+' <i>HP</i>　'+u.mp+' <i>MP</i></small><div class="life"><div style="width:'+100*u.hp/u.mhp+'%"></div></div><em>'+Object.keys(u.st).filter(k=>u.st[k]).join(' ')+'</em></div></div>').join('')
+}
+Battle.renderTL=function(){
+ let b=this.B;if(b.fast)return
+ const w=$('#tl');if(!w)return
+ const timeline=this.alive().map(u=>({u,n:u.next}));let html=''
+ for(let i=0;i<6&&timeline.length;i++){
+ timeline.sort((a,b)=>a.n-b.n)
+ const a=timeline[0],u=a.u;a.n+=this.wait(u)
+ const src=u.side==='p'?portrait(u.id):u.icon??(u.icon=GFX.monster(u.E.tpl,u.E.pal,56).toDataURL())
+ html+='<div title="'+esc(u.name)+'" class="turn '+(u.side==='e'?'enemy':'')+'"><img alt="'+esc(u.name)+'" src="'+src+'">'+(u.charge?'<b>!</b>':'')+'</div>'
+ }
+ w.innerHTML=html
+}
+const signatures={
+ sera:['Aria','Burn one · 3 MP','fire'],kael:['Rime cut','Chill one · 3 MP','ice'],mira:['Rain vial','Soak all · 3 MP','water']
+}
+Battle.menu=function(u){
+ const b=this.B,w=$('#bcmd'),sig=signatures[u.id],foes=this.alive('e'),threat=foes.find(f=>f.charge)
+ const reaction=foes.find(f=>f.aura&&DB.REACT[sig[2]+'>'+f.aura.k])
+ const special=({sera:['Sing','sing'],kael:['Tech','tech'],mira:['Gadgets','gadget']})[u.id]
+ const opts=[['Strike','+1 note','attack'],[sig[0],reaction?DB.REACT[sig[2]+'>'+reaction.aura.k].name+' · 3 MP':sig[1],'signature'],['Chime','Team skills','chime'],['Magic','Spells','magic'],[special[0],'Arts',special[1]],['Pack','Items / flee','bag']]
+ w.innerHTML='<div class="commandTop"><strong>'+u.name+'</strong><span>CHIME  '+'◆'.repeat(b.notes)+'<i>'+'◇'.repeat(3-b.notes)+'</i></span></div>'
+ if(threat){let k=DB.ESKILL[threat.charge.sk];UI.el('div','alarm','⚠ '+k.name+' · '+(k.all?'all allies':'one ally')+' · '+threat.charge.t+' turn'+(threat.charge.t===1?'':'s'),w)}
+ const g=UI.el('div','skills',null,w)
+ return new Promise(done=>{
+ b.cmdResolve=done
+ for(let [label,desc,key] of opts){
+ let el=UI.el('button',key==='signature'&&reaction||key==='chime'&&b.notes>=2?'ready':'',label+'<small>'+desc+'</small>',g)
+ el.disabled=key==='signature'&&u.mp<3
+ el.onclick=()=>{if(!b.cmdResolve)return;b.cmdResolve=null;AUD.sfx('ok');done(key)}
+ }
+ if(Game.auto)setTimeout(()=>done('attack'),1)
+ })
+}
+const command=Battle.doCmd
+Battle.doCmd=async function(u,cmd){
+ const b=this.B
+ if(cmd==='bag'){
+ cmd=await this.sub('Pack',[{label:'Items',value:'item'},...(!b.opts.boss&&!b.opts.noflee?[{label:'Flee',value:'flee'}]:[])])
+ if(!cmd)return null
+ }
+ if(cmd!=='signature')return command.call(this,u,cmd)
+ const [name,,el]=signatures[u.id],group=u.id==='mira'
+ let targets=group?this.alive('e'):[await this.target('enemy')]
+ if(!targets[0])return null
+ u.mp-=3;this.clearCmd()
+ const oldCount=b.reactions,combo=targets.some(t=>t.aura&&DB.REACT[el+'>'+t.aura.k])
+ b.cut={id:u.id,text:combo?name+'  ×  Echo':name,start:b.t}
+ AUD.sfx(el);this.castFx(u,el);await this.sleep(480)
+ for(let t of targets)if(!t.ko)await this.strike(u,t,u.id==='kael'?{phys:1.1,el}:{mag:group?12:22,el})
+ if(combo&&b.reactions>oldCount){b.chains++;for(let ally of this.alive('p'))if(ally!==u){ally.mp=Math.min(ally.mmp,ally.mp+2);ally.next=Math.max(u.next,ally.next-this.wait(ally)*.3)}}
+ return 1.05
+}
+const oldDraw=Battle.draw
+Battle.draw=function(c,w,h,dt){
+ oldDraw.call(this,c,w,h,dt)
+ let b=this.B;if(!b)return
+ c.save()
+ for(let i=0;i<26;i++){let x=((i*83+b.t*9)%w),y=b.H-((b.t*20+i*47)%b.H);c.fillStyle=b.backdrop==='ruins'?'#90ffe5':'#ffda8c';c.globalAlpha=.4+.3*Math.sin(i+b.t*2);c.fillRect(x,y,2,2)}
+ c.globalAlpha=1
+ if(b.cut){
+ let v=(b.t-b.cut.start)/.44
+ if(v>=1)b.cut=null
+ else{const y=b.H*.38;c.translate(Math.max(0,.18-v)*w*4,y);c.globalAlpha=Math.min(1,(1-v)*5);c.fillStyle='#101629ed';c.fillRect(0,0,w,56);c.fillStyle='#ffd483';c.fillRect(0,55,w,1)
+ const img=$('#bparty img[src="'+portrait(b.cut.id)+'"]');if(img?.naturalWidth)c.drawImage(img,0,img.naturalHeight*.22,img.naturalWidth,img.naturalHeight*.45,0,0,125,55)
+ c.font='italic bold 21px Georgia';c.textAlign='left';c.fillText(b.cut.text,138,35)}
+ }
+ c.restore()
+}
+// Field atlas. Draw at native pixel scale and cache each seasonal variant.
+;(()=>{
+ const tile=GFX.tile,prop=GFX.prop,cache=new Map(),house=GFX.house
+ function canvas(key,w,h,draw){
+ if(cache.has(key))return cache.get(key)
+ const [img,c]=GFX.canvas(w,h)
+ const box=(x,y,a,b,col)=>{c.fillStyle=col;c.fillRect(Math.round(x),Math.round(y),a,b)}
+ let seed=33;for(const ch of key)seed=Math.imul(seed,31)+ch.charCodeAt(0)
+ const rand=n=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return (seed>>>8)%n}
+ draw(box,rand,c);cache.set(key,img);return img
+ }
+ const ground={
+ grass:['#729854','#80a65b','#9db961','#628954'],plains:['#87a15a','#a2bb66','#ffdb91','#d8d497'],
+ darkgrass:['#47785e','#548457','#608c54','#397068'],snow:['#cddde2','#dce8e7','#eff5eb','#b3c8d7'],
+ nsnow:['#8293b7','#98abcd','#b7cde2','#7584ab'],sand:['#d6aa6a','#e7bf83','#f1d395','#c19360'],
+ road:['#c59b65','#d9ae77','#f0c78e','#ac805f'],stone:['#655868','#836971','#987a70','#523e56'],cobble:['#9d8877','#b99e81','#d5b38c','#867064'],
+ ncobble:['#43577c','#536a8a','#7987a8','#334362'],ruinfloor:['#2a4051','#385364','#607579','#1b2d41']}
+ GFX.tile=(name,v=0,f=0)=>{
+ const id=GFX.PROPOF[name]?.[1]||name,p=ground[id]
+ if(!p)return tile(name,v,f)
+ return canvas('g'+id+v,16,16,(b,r)=>{
+ b(0,0,16,16,p[0])
+ if(['stone','cobble','ncobble','ruinfloor'].includes(id)){
+ for(let y=0;y<16;y+=4)for(let x=-(y%8);x<16;x+=8){b(x,y,7,3,p[1]);b(x+1,y,3+r(4),1,p[2]);b(x+1,y+3,5,1,p[3]);if(!r(4))b(x+4,y+2,2,1,p[0])}
+ }else{
+ for(let i=0;i<34;i++)b(r(16),r(16),1+r(3),1,p[r(4)])
+ if(['grass','plains'].includes(id))for(let i=0;i<4;i++){let x=r(15),y=r(15);b(x,y,1,2,p[3]);b(x+1,y-1,1,2,p[2]);if(id==='plains')b(x,y-1,1,1,'#fff0d7')}
+ }
+ })
+ }
+ GFX.prop=(n,v=0,f=0)=>{
+ if(n==='mountain'||n==='snowmtn'||n==='hills'){
+ const snow=n==='snowmtn',hill=n==='hills',h=(hill?14:28)+v%4
+ return canvas(n+v,24,h,(b,r)=>{
+ const p=hill?['#344d4a','#50745a','#80a35d','#b4bf76']:['#302c47','#4e4865','#776581','#ae8b8c']
+ for(let y=0;y<h;y++){
+ let hw=Math.floor(y*11/h),mid=11+Math.round((v%3-1)*Math.sin(y/6)*2)
+ for(let x=-hw;x<=hw;x++){
+ let l=x<Math.sin(y*.51)*1.5?2:0;l+=r(4)?1:0
+ if(x===-hw||x===hw)l=0
+ let col=y<(snow?h*.64:hill?0:6)+Math.sin(x*1.8)*2?(x>0?'#a4b9cd':'#fff5dc'):p[l]
+ if(y>h-3&&r(2))col=snow?'#bbd2df':'#658554'
+ b(mid+x,y,1,1,col)
+ }}
+ })
+ }
+ if(['forest','aforest','pine','towntree','maple'].includes(n)){
+ const ice=n==='pine',big=['towntree','maple'].includes(n),red=n==='aforest'||n==='maple',w=big?30:20,h=big?38:24
+ const p=red?['#482843','#913144','#d45435','#ed843f','#ffbd61']:ice?['#213352','#364967','#527589','#a9c8d6','#e8f8f6']:['#163b42','#205454','#377354','#659544','#a1bb5d']
+ return canvas('leaf'+n+v,w,h,(b,r)=>{
+ let tree=(x,y,k)=>{
+ b(x-1,y-6,3,7,'#35283a');b(x-1,y-5,1,4,'#976447')
+ for(let j=0;j<4;j++){let span=Math.round((6-j)*k)
+ for(let l=0;l<span+2;l++){
+ let t=y-3-j*3*k-l,half=Math.floor(span-l*.76)
+ for(let m=-half;m<=half;m++){
+ let shade=m>0?1:2;if(l>span*.6)shade++;if(r(5)===0)shade++;if(!l||Math.abs(m)===half)shade=0
+ b(x+m,t+r(2),1,2,p[Math.min(shade,4)])
+ }}}
+ }
+ if(big)tree(15,36,1.8);else{tree(5,19,.86);tree(14,17+v%3,.94);tree(10,23,.82)}
+ })
+ }
+ return prop(n,v,f)
+ }
+ GFX.house=(w,h,roof,kind,door)=>{
+ if(!['monastery','town','frost'].includes(Field.map?.id))return house(w,h,roof,kind,door)
+ const cold=roof==='night',port=Field.map.id==='town',W=w*16,H=h*16+8
+ return canvas([roof,kind,door,w,h].join('/'),W,H,(b,r)=>{
+ const dark='#221e34',beams=cold?'#4b3648':'#603743',wall=cold?'#695063':port?'#ffe1ad':'#c27852'
+ b(3,34,W-6,H-34,dark);b(5,39,W-10,H-41,wall)
+ for(let x=7;x<W-6;x+=16)b(x,39,3,H-41,beams)
+ b(4,42,W-8,4,beams)
+ for(let x of [13,33,73]){b(x-2,48,13,16,beams);b(x,49,9,12,'#fc9953');b(x,49,8,4,'#ffdb7e');b(x+3,49,2,12,dark);b(x,55,10,1,beams);b(x-3,61,15,2,'#bb7752')}
+ b(13,4,10,26,beams);b(12,3,12,3,dark);b(15,8,3,10,'#c07953')
+ const p=cold?['#2e2d51','#435582','#627da1','#91a7c7','#d9edf6']:port?['#173856','#266784','#358c9e','#63b7ba','#beeadf']:['#52223b','#903237','#bf5340','#ed8454','#fcc487']
+ for(let y=0;y<30;y++){
+ let x=12-Math.floor(y*.4)
+ b(x,y+9,W-x*2,1,p[y%5===4?0:1])
+ for(let i=x+2;i<W-x-4;i+=5)b(i+(Math.floor(y/5)%2)*2,y+9,3,1,p[cold&&y<4?4:y%5===0?3:r(3)+1])
+ }
+ b(0,38,W,3,dark);b(0,37,W,1,p[4]);b(8,8,W-16,2,p[4])
+ for(let x of [19,66]){b(x,19,12,12,dark);b(x+2,20,8,10,'#ffbb58');b(x+5,20,2,10,dark);for(let j=0;j<10;j++)b(x+5-j,11+j,2*j+2,1,j<8?p[1]:dark)}
+ let x=door*16;b(x-3,H-26,22,26,beams);b(x,H-23,16,23,dark);b(x+3,H-20,10,20,'#59313c');b(x+10,H-11,2,2,'#ffcf67')
+ b(x-5,34,26,11,dark);b(x-4,35,24,9,'#a25c36')
+ for(let j=0;j<7;j++)b(x+5+j,36,1,6,kind==='inn'?(j<3?'#ffe499':'#a25c36'):(j===3?'#ffde95':'#a25c36'))
+ if(kind==='inn')b(x+7,36,3,4,'#a25c36');else b(x+4,37,9,2,'#ffde95')
+ })
+ }
+})()
+// Animate the party's clothing in the wind, with separate frames for casting and running.
+Object.assign(DB.CHARS.kael.spr,{cape:'#902439',accent:'#f6be76'})
+Object.assign(DB.CHARS.sera.spr,{robe:1,cape:'#662954',accent:'#efbd60'})
+;(()=>{
+ const actor=GFX.battler,walk=GFX.person,frames=new Map()
+ function costume(spec,dir,f,pose){
+ const name=Object.keys(faces).find(id=>DB.CHARS[id].spr===spec)
+ const src=pose?actor(spec,pose,f):walk(spec,dir,f)
+ if(!name)return src
+ const tick=Math.floor((pose?Battle.B.t:Field.t)*6)%6
+ const key=[name,dir,f,pose,tick].join('/')
+ if(frames.has(key))return frames.get(key)
+ const [img,c]=GFX.canvas(src.width,src.height)
+ c.drawImage(src,0,0)
+ if(dir===3){c.translate(src.width,0);c.scale(-1,1)}
+ if(pose)c.translate(8,2)
+ const b=(x,y,w,h,col)=>{c.fillStyle=col;c.fillRect(x,y,w,h)}
+ const wave=(j)=>Math.round(Math.sin(tick*Math.PI/3-j*.53)*(pose==='attack'?2:1))
+ if(name==='kael'){
+ const scarf=dir===1?12:10
+ for(let j=0;j<(pose?12:6);j++){
+ let y=scarf+wave(j)+(pose==='attack'?0:Math.floor(j/4))
+ b(9+j,y,1,3,'#842038');b(9+j,y,1,1,'#f36140')
+ }
+ b(4,10,8,2,'#b12138');b(5,10,6,1,'#fc623f');b(9,11,2,1,'#ffd38b')
+ }else if(name==='sera'){
+ if(dir!==0){
+ for(let j=0;j<12;j++){
+ const x=dir===1?7:11+Math.min(5,Math.floor(j*.6)),a=x+wave(j>>1)
+ b(a-1,j+3,4,1,'#194358');b(a-1,j+3,2,1,'#47bbb4');b(a-1,j+3,1,1,'#aeefd0')
+ }
+ }
+ b(dir===1?7:10,3,3,2,'#fdcc6f')
+ if(dir===2)b(9,8,1,3,'#ffe783')
+ }else{
+ for(let x of [3,9]){b(x,3,5,4,'#492333');b(x+1,3,3,3,'#e48b3c');b(x+1,3,2,2,'#b9f6e4')}
+ }
+ if(pose==='cast')for(let j=0;j<4;j++)b(2+(j*7+tick)%11,4+(tick*2+j*9)%14,1,1,'#fff3aa')
+ frames.set(key,img);return img
+ }
+ GFX.person=(s,d,f)=>costume(s,d,f,null)
+ GFX.battler=(s,p,f)=>costume(s,2,f,p)
+})()
+const beginFight=Battle.start
+Battle.start=function(...args){
+ if(!args[1]?.sim)$('#guide')?.remove()
+ return beginFight.apply(this,args)
+}
+const arrange=Battle.layout
+Battle.layout=function(){
+ arrange.call(this)
+ for(const e of this.B.foes)e.py=Math.min(e.py,this.B.H-41)
 }

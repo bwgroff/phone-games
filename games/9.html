@@ -11,6 +11,62 @@
 #guide{left:8px;font-size:14px;max-width:calc(100% - 106px);text-align:left;padding:4px 9px}
 #guide:active{color:#ffda85}
 @media(max-height:590px){#title{padding-top:0;overflow:auto;justify-content:flex-start}#title .win{padding:4px}}
+:root{--win1:#18313f;--win2:#101528;--gold:#ffd594;--dim:#adc7ce;--ink:#fff4db}
+body{background:radial-gradient(#203340,#070b14);font-family:Georgia,serif}
+#stage{max-width:min(100%,max(430px,70vh));background:#0c1220;box-shadow:0 0 60px #000}
+.win{background:linear-gradient(120deg,#142a36f9,#10162bfa 75%);border:1px solid #e0b574;border-radius:3px;box-shadow:inset 0 0 0 3px #101524, inset 0 0 0 4px #b99b6240,0 4px 12px #05081380}
+#title{overflow:hidden;background:#090d1a;justify-content:flex-end;gap:1.3vh;padding:0 0 max(5vh,env(safe-area-inset-bottom));isolation:isolate}
+.painting,.embers{position:absolute;inset:0;z-index:-2;pointer-events:none}
+.painting{background:linear-gradient(transparent 33%,#090d1a70 46%,#090d1a 70%),url(../hollow-bell/art/face3.webp) center top / auto 67% no-repeat}
+.embers{z-index:-1;background-image:radial-gradient(1.8px 1.8px at 40% 35%,#ffdd7a,transparent),radial-gradient(1.5px 1.5px at 75% 86%,#ffbc6c,transparent);background-size:129px 169px,173px 154px;animation:ash 11s linear infinite;mask-image:linear-gradient(black 30%,transparent 76%)}
+@keyframes ash{to{background-position:129px -169px,0 -154px}}
+#title h1{font:normal clamp(32px,10.2vw,61px)/1.1 Georgia;letter-spacing:-1.5px;color:#fff3c2;text-shadow:0 2px 5px black,0 0 26px #e9954a66;position:static;font-variant:small-caps}
+#title .letter{font:600 10px system-ui;letter-spacing:4px;color:#fff0bb;text-shadow:1px 1px 4px black}
+.orn{display:flex;align-items:center;gap:10px;color:#f8c47a;font-size:11px}
+.orn:before,.orn:after{content:"";width:21vw;max-width:124px;height:1px;background:linear-gradient(90deg,transparent,#dbb276)}
+.orn:after{transform:scaleX(-1)}
+.opening{width:min(83%,340px);display:grid;gap:9px;margin-top:1vh}
+.start{display:block;min-height:50px;text-align:center;border:1px solid #be975f;background:#142433;color:#ffe9be;font:19px Georgia;letter-spacing:.6px;box-shadow:inset 0 0 0 3px #111625,inset 0 0 0 4px #90744b}
+.start:first-child{background:linear-gradient(#ffe3a6,#dca962);color:#271e24;box-shadow:inset 0 0 0 3px #edc182,inset 0 0 0 4px #9d663c}
+.start:active,.skills button:active{filter:brightness(1.45)}
+.titleRow{display:flex;align-items:center;justify-content:space-between;color:#dbc39d;font:14px system-ui}
+#title .titleRow input{width:6em;background:transparent;border:none;border-bottom:1px solid #806342;font-size:16px;border-radius:0}
+.titleRow button{min-height:44px}
+.back{position:absolute;top:calc(14px + env(safe-area-inset-top));left:14px;text-decoration:none;color:#ffebb9;padding:9px 14px;background:#080c1abf;font:14px system-ui;border:1px solid #ecd9b14d}
+#dlg{left:10px;right:10px;padding:16px 16px 22px;min-height:125px;line-height:1.4;font-size:18px}
+#dlg.pt{padding-left:112px}
+#dlg .pf{width:88px;height:97px;left:11px;top:13px;object-fit:cover;image-rendering:auto;border:1px solid #d7ad73}
+#dlg .nm{font:600 12px system-ui;text-transform:uppercase;letter-spacing:2px}
+#guide,#menuBtn{font:15px Georgia;min-height:42px;padding:8px 13px}
+#bparty{display:flex;gap:4px;padding:7px}
+.ally{position:relative;flex:1;overflow:hidden;background:#0a111e;isolation:isolate;min-height:70px;padding:6px;border:1px solid #3f4e58}
+.ally img{position:absolute;top:0;right:0;width:66%;height:100%;object-fit:cover;z-index:-1;mask-image:linear-gradient(90deg,transparent,#000 85%)}
+.ally.acting{border-color:#ffdb8e;background:#22454b}
+.ally.fallen{filter:grayscale(1);opacity:.62}
+.ally small{display:block;font:600 12px system-ui;margin:4px 0;text-shadow:0 1px 3px black}
+.ally i{font:9px system-ui;color:#d9edf3}
+.ally em{font:10px system-ui;position:absolute;bottom:0;color:#ffd594}
+.life{height:4px;background:#08111e;margin-bottom:8px}.life div{height:100%;background:#78e6c4}
+#bpanel{gap:3px;bottom:calc(5px + env(safe-area-inset-bottom))}
+#bcmd{height:clamp(177px,26vh,214px);padding:9px}
+.commandTop,.skills{display:flex;justify-content:space-between;align-items:center}
+.commandTop{padding:0 4px 6px;color:#ffda92}
+.commandTop span{font:600 12px system-ui;letter-spacing:2px}
+.commandTop i{font-style:normal;color:#9e8e74}
+.skills{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.skills button{text-align:center;background:linear-gradient(#26414c,#182635);border:1px solid #586069;padding:5px 1px;font:17px Georgia;min-height:clamp(49px,7.3vh,66px)}
+.skills button.ready{background:#583934;border-color:#ffd18f;color:#ffe19e}
+.skills small{display:block;font:11px system-ui;color:#c2dada;letter-spacing:-.2px;margin-top:3px}
+.alarm{color:#ffb778;font:12px system-ui;margin:0 0 4px}
+#tl{right:79px;gap:5px;background:#080e1ea8;padding:5px;border-radius:3px}
+.turn{flex:1;position:relative;height:33px;border-bottom:2px solid #6bcbbd;background:#162b36;text-align:center}
+.turn.enemy{background:#4b2a31;border-color:#e38563}
+.turn img{height:100%;width:100%;object-fit:cover}
+.turn.enemy img{object-fit:contain;image-rendering:pixelated}
+.turn:first-child{outline:2px solid #ffcf75}
+.turn b{position:absolute;right:1px;color:#faa}
+#autoBtn{top:calc(7px + env(safe-area-inset-top));min-height:42px}
+@media(max-height:640px){#title{padding-bottom:2vh;gap:4px}.opening{gap:5px}.start{min-height:42px}.ally{min-height:54px;padding:3px}#bparty{padding:5px}#dlg{font-size:16px}}
 </style><body><template id="card"><svg viewBox="0 0 160 110" xmlns="http://www.w3.org/2000/svg"><circle cx="80" cy="53" r="43" fill="#35477a"/><path fill="#ffce69" d="M76 22h8v7h8v6h6v10h4v21h6v6h6v6H46v-6h6v-6h6V45h4V35h6v-6h8zM73 81h14v6h-4v4h-6v-4h-4z"/><path fill="#fff4ac" d="M69 39h7v6h-5v18h-6V45h4zM20 32h4v-5h3v5h5v3h-5v5h-3v-5h-4zM123 64h6v-6h3v6h6v3h-6v6h-3v-6h-6z"/></svg></template><div id="stage"><canvas id="cv"></canvas><div id="ui"></div></div><script src="../rpg/gfx.js"></script>
 <script src="../rpg/sprite3d.js"></script>
 <script src="../rpg/people.js"></script>
@@ -19,4 +75,4 @@
 <script src="../rpg/mini.js"></script>
 <script src="../rpg/battle.js"></script>
 <script src="../rpg/menu.js"></script>
-<script src="../hollow-bell/reach.js"></script></body></html>
+<script src="../hollow-bell/reach.js?v=223"></script></body></html>
