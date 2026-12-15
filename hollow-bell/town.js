@@ -100,7 +100,6 @@ const District = (() => {
   }else if(n===2||n===3){
    house('temple',n===2?3:5,4,0,Y)
    if(n===2){
-    for(let k=0;k<4;k++)g.drawImage(GFX.tile('water',0,phase%2),48+16*(k%2),Y-16-16*(k>>1))
     box(40,Y-29,40,7,beam)
     const x=56,y=Y-23
     for(const [a,col] of [[23,ink],[21,wood],[19,brass],[18,ink],[16,'#423340']])disc(x,y,a,col)

@@ -82,6 +82,28 @@ async function check(){
  for(const id of ['frost','town','monastery']){
  const m=MAPS[id]
  Field.enter(id,...MAPS.world.doors[id])
+ // Validate streets independent of moving actors, then walk real routes below.
+ const open=(x,y)=>m.leg[m.rows[y]?.[x]]?.walk
+ const seen=new Set(),queue=[[Field.px,Field.py]]
+ for(const [x,y] of queue){
+  if(!open(x,y)||seen.has(x+','+y))continue
+  seen.add(x+','+y)
+  queue.push([x+1,y],[x-1,y],[x,y+1],[x,y-1])
+ }
+ m.rows.forEach((r,y)=>[...r].forEach((c,x)=>{
+  if(open(x,y))assert(seen.has(x+','+y),id+' disconnected '+[x,y])
+  if(c==='%')assert(open(x,y-1)&&open(x,y+1),id+' stair landing '+[x,y])
+ }))
+ for(const [x,y,w,h] of m.quarter.falls||[]){
+  for(let j=y-1;j<=y+h;j++)assert.equal(m.rows[j].slice(x,x+w),'~'.repeat(w),'spillway '+j)
+ }
+ if(id==='monastery'){
+  const mill=m.spots.find(p=>p.cell===2)
+  assert.equal(m.rows[mill.y].slice(mill.x+1,mill.x+3),'~~')
+ }
+ for(const o of m.quarter.homes){
+  for(let j=o.y-o.h+1;j<=o.y;j++)assert.match(m.rows[j].slice(o.x,o.x+o.w),/^[&@]+$/,id+' frontage '+[o.x,j])
+ }
  for(const o of [...m.npcs,...m.objs])assert(Field.findPath(o.x,o.y,true),id+' '+[o.x,o.y])
  for(const key in m.chests)assert(Field.findPath(...key.split(',').map(Number),true),id+' chest '+key)
  for(const key in m.links){

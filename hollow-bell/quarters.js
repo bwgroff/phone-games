@@ -51,85 +51,112 @@ const Quarters=(()=>{
    map(key,r,{...ILEG(indoor),D:L('stairs',1,{door:1})},{name,inside:indoor,music:m.music,amb:port?'birds':snow?'drip':'hearth',links,passage:base,
     npcs:[person(actor,5,8,'#43928d',[say(actor,words)])],chests:{'10,3':{item:loot,n:1}},canSave:true})
   }
+  // A row is a shared masonry plinth with independently stepped bays above.
+  function row(x,y,h,...widths){
+   const w=widths.reduce((a,b)=>a+b)
+   rect(x,y-h+1,w,h,'&')
+   q.homes.push({x,y,w,h,widths})
+  }
+  const points=(ch,...coords)=>{for(const [x,y] of coords)a[y][x]=ch}
+  const lamps=(...coords)=>points(port?'i':'l',...coords)
   if(snow){
-   // Three levels of the hillside, with offset stairs and a ravine east of the works.
-   wall(1,10,10,2,6);wall(11,11,10,2,13);wall(21,10,13,2,28)
-   wall(1,20,14,3,10);wall(15,21,6,2,15);wall(21,21,13,1,28)
-   wall(1,28,12,2,9);wall(23,29,10,2,27)
-   path(10,23,9,2);path(15,19,3,2);path(17,25,2,5)
-   path(3,17,16,2);path(9,8,17,2);path(28,8,2,13);rect(28,10,2,2,'%')
-   path(13,13,2,6);path(13,14,7,1)
-   rect(20,18,8,2,'|');rect(19,16,2,2,'~');rect(20,20,7,1,'~')
-   rect(21,27,7,2,road);rect(26,23,4,2,road)
+   // Both terrace walls run from cliff to cliff. Every flight has a landing on each end.
+   wall(1,10,37,2,2,15,29)
+   wall(1,20,37,2,9,17,31)
+   row(1,7,6,3,3,2);row(16,7,5,3,4)
+   const high=house(23,7,5,4,'night','Valve room')
+   row(28,7,5,3,2,3);prop('tank',36,7,2)
+   row(1,16,4,3);row(9,16,4,3,3)
+   rect(19,12,9,6,'*')
+   row(28,16,4,3,3);row(34,17,5,4)
+   prop('boiler',18,16,2,2);prop('tank',26,16,2)
+   prop('cart',4,18,2);prop('boiler',34,19,2,2)
+   row(1,27,5,3,3);prop('tank',9,26,2,2)
    const low=house(11,27,4,3,'night','Pump house')
-   const high=house(18,7,5,4,'night','Valve room')
-   house(2,26,5,3,'night');house(25,6,4,3,'night')
-   house(30,18,3,4,'night');house(10,16,3,3,'night')
-   prop('boiler',18,17,2,2);prop('boiler',26,26,2,2)
-   prop('tank',8,27,2,2);prop('tank',23,6,2,2)
-   prop('winch',30,26,2,2);prop('cart',5,19,2)
-   for(const [x,y] of [[9,17],[12,23],[17,20],[25,9],[27,12],[19,8],[17,13],[3,27],[11,8]])a[y][x]='l'
-   q.decks.push([14,27,6,'pipe'],[12,17,6,'pipe'],[24,8,6,'pipe'])
-   q.vapour.push([9,25],[18,15],[27,24],[7,13],[21,22],[24,4],[30,24],[14,24])
-   line(3,21,9,21,'pipe');line(17,22,28,21,'pipe');line(17,11,27,10,'pipe')
+   row(25,26,4,3,3);row(33,27,5,2,3)
+   prop('winch',31,26,2,2)
+   row(1,34,5,3,2,3);row(9,33,4,4);row(23,33,4,3,4);row(30,34,5,3,2,3)
+   rect(13,30,3,5,'^');rect(20,30,3,5,'^')
+   q.decks.push([14,29,6,'pipe'],[14,17,5,'pipe'],[22,8,6,'pipe'])
+   q.vapour.push([19,14],[35,17],[10,23],[27,13],[37,4])
+   line(1,10,6,10,'pipe');line(17,10,29,10,'pipe')
+   line(11,20,17,20,'pipe');line(19,20,30,20,'pipe')
+   lamps([8,8],[14,9],[18,8],[24,8],[31,9],[5,12],[11,18],[17,13],[20,18],[28,18],[8,22],[16,22],[19,27],[25,28],[37,22],[16,32],[19,32])
+   points('^',[1,9],[36,9],[37,9],[36,28],[37,28],[1,28],[2,28])
    resident('Heater crew',15,25,'See the copper pipes? Follow them west to the pump house. The service tunnel comes out above the second flight of stairs.')
-   resident('Miner',31,20,'My brother works the hoist. Twelve hours a day pulling baskets of coal up that shaft, and he still walks home uphill.')
-   connect('Steam tunnels',low,high,'Fitter','The stairs at the far end come out by the cathedral. Mind the hot pipes.','ether')
+   resident('Miner',32,19,'My brother works the hoist. Twelve hours a day pulling baskets of coal up that shaft, and he still walks home uphill.')
+   connect('Steam tunnels',low,high,'Fitter','The stairs at the far end come out above the springs. Mind the hot pipes.','ether')
   }else if(wood){
-   // Canal town. The old millrace cuts through a hillside of stepped orchards.
-   wall(1,6,14,2,5,11);wall(19,4,14,2,28)
-   wall(1,16,11,1,5,9);wall(22,21,11,2,22,29)
-   wall(1,27,8,2,4);wall(13,27,4,2);wall(22,28,11,2,25)
-   rect(14,13,3,2,'~');rect(14,15,4,2,'|');rect(16,23,4,2,'~')
-   rect(16,25,5,2,'|');rect(16,20,4,2,'~');rect(16,22,3,1,'~')
-   
-   for(const [x,y] of [[15,11],[16,11],[17,11],[15,12],[16,12],[17,12],[16,27],[17,27],[18,27]])a[y][x]='~'
-   q.falls=[[15,11,3,2],[16,27,3,1]]
-   path(5,8,1,8);path(8,14,6,2);path(7,24,9,2)
-   path(21,12,2,9);path(22,23,10,2);path(29,13,2,8)
+   // Millrace descends from the north spillway past the wheel into the lower canal.
+   wall(1,7,8,2,4);wall(13,7,8,2,16);wall(30,7,8,2,31)
+   wall(1,28,15,2,6,10);wall(19,28,19,2,22,33)
+   rect(21,0,6,6,'m');rect(9,0,4,17,'~');rect(10,17,4,1,'~');rect(12,18,4,1,'~')
+   rect(13,19,4,1,'~');rect(14,20,4,2,'~');rect(15,22,4,6,'~');rect(16,28,3,8,'~')
+   rect(9,15,4,2,'|');rect(15,24,4,2,'|');rect(16,31,3,2,'|')
+   q.falls=[[9,7,4,2],[16,28,3,2]]
+   row(1,5,4,3,3);row(13,5,4,3,2,3);row(27,5,4,4,3,3)
+   row(1,13,4,3);row(15,13,3,3,3)
+   row(27,10,4,3);row(31,14,4,3,2,2)
+   row(28,19,4,3,3);row(34,20,5,2,2)
    const low=house(2,22,3,4,'temple','Dye shop')
-   const high=house(25,27,5,3,'temple','Laundry')
-   house(8,5,5,3,'temple');house(18,9,4,4,'temple')
-   house(27,10,4,3,'temple');house(28,18,4,3,'temple')
-   house(10,22,3,4,'temple')
-   path(13,17,2,7);path(3,23,2,3);path(24,28,6,1)
-   prop('rice',3,12,2,2);prop('rice',20,24,2,2)
-   prop('bales',28,14,2);
-   q.decks.push([9,30,4,'arch'],[19,15,4,'arch'])
-   line(4,23,12,24,'lamp');line(13,15,20,15,'lamp');line(20,12,28,12,'lamp')
-   line(22,21,31,21,'ivy');line(1,16,8,16,'ivy')
-   q.vapour.push([6,19],[28,7],[9,2],[29,15],[26,24])
-   for(const [x,y] of [[11,14],[20,16],[19,14],[23,11],[28,23],[4,17],[21,20],[8,29],[13,29]])a[y][x]='l'
-   resident('Dyer',4,24,'We dry the cloth on the sunny bank. The dye shop has a passage under the canal to the laundry.')
-   resident('Ferryman',19,19,'Keep an eye on the spray where the water drops. I lost my hat down there last spring.')
+   row(10,23,4,2,2)
+   const high=house(28,26,4,4,'temple','Laundry')
+   row(32,26,4,2,3)
+   row(1,34,4,3,2,2);row(25,34,4,3,4);row(32,33,3,3,3)
+   rect(1,25,4,3,'m');rect(20,22,3,4,'g')
+   points('m',[7,4],[8,5],[7,6],[14,12],[1,16],[2,16],[3,17],[35,6],[36,6],[21,23],[20,24],[19,33],[20,34],[13,34],[14,34],[15,34],[37,26])
+   prop('rice',19,23,2,2);prop('bales',28,13,2)
+   q.decks.push([9,32,4,'arch'],[18,16,4,'arch'])
+   line(4,24,12,25,'lamp');line(8,16,13,16,'lamp');line(20,12,28,12,'lamp')
+   line(23,28,32,28,'ivy');line(1,7,3,7,'ivy')
+   lamps([8,25],[13,26],[5,14],[20,16],[19,14],[23,11],[28,21],[4,17],[21,20],[9,30],[12,30],[15,9],[30,14],[24,31],[30,6])
+   resident('Dyer',2,23,'We dry the cloth on the sunny bank. The dye shop has a passage under the canal to the laundry.')
+   resident('Ferryman',19,19,'I used to ferry people across here. Then they built the second bridge.')
    connect('Old aqueduct',low,high,'Weaver','The stairs to the north lead out to the laundry on the east bank. My first week here I hauled everything over the bridge.','hipotion')
   }else{
-   // Customs hill descends to the open market, with a second way out above the tide line.
-   wall(2,9,8,2,6);wall(11,6,10,2,16)
-   wall(2,25,6,2,5)
-   path(5,11,7,2);path(10,10,2,12);path(7,20,3,3)
-   path(8,22,3,7);rect(11,22,8,2,'|')
-   path(9,14,10,2);path(12,17,7,2);path(17,14,2,9)
-   rect(19,18,11,2,'|');rect(20,14,11,2,'|')
-   rect(29,14,2,11,'|');rect(26,13,3,2,'|')
-   rect(11,26,5,2,'|');rect(12,23,2,5,'|')
-   const low=house(3,24,4,3,'blue','Net loft')
+   // A continuous quay wall along the market, with piers out over open water.
+   for(let y=1;y<35;y++)path(1,y,y<7?19:y<13?21:y<17?20:y<23?18:y<28?11:10,1)
+   row(1,5,4,3,3,3);row(10,5,4,2,3)
    const high=house(15,5,5,3,'slate','Customs')
-   house(8,6,4,4,'green');house(3,5,4,3,'blue')
-   house(18,11,3,3,'green')
-   path(5,25,2,2);path(5,26,4,1);path(16,6,2,2);path(12,6,5,2);path(12,8,1,6)
-   prop('crane',22,15,2);prop('crane',30,23,2)
-   prop('bales',15,24,2);prop('bales',21,20,2)
+   row(1,11,4,3,3,2);row(18,12,5,2,2)
+   row(1,19,5,3);row(9,19,5,3)
+   const low=house(3,24,4,3,'blue','Net loft')
+   row(1,31,5,3,3)
+   rect(1,32,5,3,'t');rect(1,22,2,5,'t');rect(10,31,1,4,'t')
+   rect(19,18,14,3,'|');rect(21,14,10,2,'|')
+   rect(29,13,2,7,'|');rect(26,13,4,2,'|')
+   rect(11,22,11,2,'|');rect(11,23,3,5,'|');rect(12,23,2,8,'|');rect(12,29,7,2,'|')
+   rect(31,18,2,9,'|');rect(30,24,5,3,'|')
+   prop('crane',22,15,2);prop('crane',33,26,2)
+   prop('bales',15,22,2);prop('bales',21,18,2)
    prop('fish',13,21,2);prop('fish',12,16,3);prop('fish',15,16,2)
-   prop('bales',8,11,2);prop('bales',20,13,2)
-   line(6,20,16,20,'flag');line(11,15,18,15,'flag');line(3,10,9,10,'ivy')
-   line(20,18,30,18,'flag')
-   q.decks.push([7,30,4,'sail'])
-   for(const [x,y] of [[7,27],[10,28],[9,20],[11,16],[19,17],[24,15],[28,20],[17,8]])a[y][x]='i'
-   resident('Dockhand',11,24,'Looking for Customs? Go through the net loft on the west side of the docks. You can skip the market.');
+   prop('bales',17,30,2)
+   line(6,22,16,22,'flag');line(11,15,18,15,'flag');line(20,18,30,18,'flag')
+   q.decks.push([7,32,4,'sail'])
+   lamps([7,27],[10,28],[9,20],[12,17],[19,17],[24,15],[28,19],[17,7],[2,13],[11,7],[18,13],[14,29],[7,33])
+   points('j',[1,21],[2,21],[3,25],[10,25],[17,21],[20,22],[30,25])
+   resident('Dockhand',11,24,'Looking for Customs? Go through the net loft on the west side of the docks. You can skip the market.')
    resident('Fishmonger',16,17,'The red flags mean the boats are in. Give me ten minutes and I’ll have these cleaned.')
    connect('Bonded warehouse',low,high,'Clerk','Those steps lead to Customs. If you’ve got anything to declare, do it before you open that door.','ether')
   }
+  for(const {x,y,size,cell} of m.spots){
+   if(cell===11)continue
+   const h=cell===10?2:cell===7?3:cell===2?4:size
+   rect(x-(size>>1),y-h+1,cell===2?3:size,h,'Z')
+  }
+  const sx=MAPS.world.doors[base][0]
+  if(port){rect(1,1,14,1,'~');rect(15,1,5,2,'~');rect(19,17,2,1,'|')}
+  if(snow){
+   rect(1,1,8,1,'#');rect(1,22,2,1,'^');rect(1,17,2,3,'^');rect(1,12,1,1,'^');rect(34,12,4,1,'^')
+   rect(1,29,3,1,'^');rect(35,29,3,1,'^');rect(16,1,22,2,'#');rect(23,3,5,1,'#')
+   rect(36,3,2,4,'#');rect(36,18,2,2,'^');rect(9,34,4,1,'^');rect(23,34,7,1,'^')}
+  if(wood){rect(1,1,8,1,'m');rect(13,1,25,1,'m')
+   rect(7,2,2,5,'m');rect(37,2,1,5,'m');rect(27,6,3,1,'m')
+   rect(32,34,6,1,'m');rect(19,34,1,1,'m')
+   rect(1,22,1,3,'m');rect(1,30,5,1,'m');rect(35,30,3,1,'m');rect(1,14,2,2,'m')
+   rect(35,21,3,2,'m');rect(37,23,1,3,'m');rect(23,22,2,2,'g')
+   points('m',[23,22],[24,23],[26,25],[26,26],[25,25],[22,33],[23,33],[23,34])}
+  path(sx,30,2,5);rect(sx,35,2,1,'+')
   for(const [j,n] of m.npcs.entries()){
    if(a[n.y][n.x]!=='|')a[n.y][n.x]=road
    if(typeof n.spr==='object')Object.assign(n.spr,{
@@ -140,7 +167,7 @@ const Quarters=(()=>{
     cape:!port&&j%2===0?'#863441':undefined,robe:wood&&j%2===0,accent:gold
    })
   }
-  for(const key in m.chests){const [x,y]=key.split(',').map(Number);a[y][x]=road}
+  for(const key in m.chests){const [x,y]=key.split(',').map(Number);if(a[y][x]!=='|')a[y][x]=road}
   // Protect old saved landmarks and service door approaches.
   for(const k in m.links){const [x,y]=k.split(',').map(Number);a[y][x]='@';a[y+1][x]=road}
   m.rows=a.map(row=>row.join(''))
@@ -175,13 +202,13 @@ const Quarters=(()=>{
  }
  function terrain(m){
   const q=m.quarter,snow=q.i===2,port=q.i===3
-  const [cv,c]=GFX.canvas(560,512),{b,panel,rand,pipe,lantern}=brush(c,q.i+73)
+  const [cv,c]=GFX.canvas(624,576),{b,panel,rand,pipe,lantern}=brush(c,q.i+73)
   const at=(x,y)=>m.rows[y]?.[x]||' '
   const road=port?'d':'.'
   const rock=snow?['#13192c','#252b49','#353d62','#465883','#718ab5','#a4c3dd','#deedf6']:['#211927','#3d2937','#593743','#845245','#ae7352','#df9b68','#ffd38b']
   const green=snow?'#a5b9d2':port?'#b1b147':'#8e8936'
   const lamps=q.lamps=[]
-  for(let y=0;y<32;y++)for(let x=0;x<35;x++){
+  for(let y=0;y<36;y++)for(let x=0;x<39;x++){
    const a=at(x,y),u=x*16,v=y*16
    if('li'.includes(a))lamps.push([u+8,v-3])
    if(a===':'){
@@ -284,7 +311,24 @@ const Quarters=(()=>{
     }
    }
   }
-  // A warm, low shopfront on each block and shadows that reach the street.
+  
+  // Tide marks, capped pilings and shadows tie the warehouses to their quay.
+  if(port)for(let y=1;y<35;y++)for(let x=1;x<38;x++){
+   if(at(x,y)!=='~')continue
+   const u=x*16,v=y*16
+   for(const d of [-1,1])if('d&Zjti'.includes(at(x+d,y))){
+    const edge=u+(d<0?0:12)
+    b(edge,v,4,16,ink);b(edge+1,v,2,16,'#865542');b(edge+1,v,1,16,'#e4ad65')
+    if(y%2)panel(edge-1,v+4,6,7,'#68453a',lit)
+   }
+   if('d&Zjti'.includes(at(x,y-1))){
+    b(u,v,16,8,'#111c3999');b(u,v,16,5,ink);b(u,v,16,2,'#aa7051')
+    b(u,v,15,1,'#edc28c');panel(u,v,4,7,'#7f5141',lit)
+    b(u+rand(6),v+8,7,1,'#96ddd9')
+   }
+   if(at(x,y-1)==='|'&&x%2===0)panel(u+6,v-3,5,9,'#895945',lit)
+  }
+  // Shopfronts cast shadows into the street.
   for(const h of [...q.homes,...m.spots.filter(s=>s.cell!==11).map(s=>({x:s.x-(s.size>>1),w:s.size,y:s.y}))]){
    const X=h.x*16,Y=h.y*16+16
    for(let j=0;j<10;j++)b(X+2+j,Y+j,h.w*16-3,1,j<4?'#140e275a':'#1b10282b')
@@ -320,6 +364,113 @@ const Quarters=(()=>{
   const snow=i===2,port=i===3,W=o.w*16
   const [cv,c]=GFX.canvas(W,128),{b,panel,pipe,lantern,rand,crate}=brush(c,o.x+o.y*313)
   const base=126
+  if(o.widths){
+   // A shared cornice, balconies and shop bays. The silhouette changes by district.
+   const eave=base-29,depth=o.h*16-30
+   const tops=snow?['#344766','#39425b','#46516b']:port?['#315977','#34685e','#933e35']:['#473549','#3d4852','#524045']
+   const walls=snow?['#605463','#515469','#554454']:port?['#df995c','#e7b979','#ca7d58']:['#b47155','#995244','#c18c62']
+   const trim=snow?'#a2bed3':port?'#f3d48b':'#d99352',dark=snow?'#25273a':'#502735'
+   let x=0
+   for(const [i,w] of o.widths.entries()){
+    const width=w*16,mid=x+width/2
+    const roof=tops[rand(3)],wall=walls[rand(3)],hi=base-o.h*16+rand(7)
+    const edge=depth>40||depth>30&&rand(2)?eave-18:eave
+    panel(x,edge,width,base-edge,wall,trim)
+    for(let y=edge+1;y<base-2;y+=4){
+     b(x+1,y,width-2,1,'#25183142')
+     for(let k=x+2+(y%8);k<x+width-1;k+=9)b(k,y,1,4,'#21102444')
+    }
+    // Slate courses and a shaded party wall.
+    b(x,hi,width,edge-hi,ink)
+    for(let y=hi+2;y<edge;y+=4){
+     b(x+1,y,width-2,3,roof)
+     b(x+1,y,width-2,1,'#e4e3fa38')
+     for(let k=x+2+y%7;k<x+width-2;k+=7)b(k,y,1,3,'#17152588')
+    }
+    b(x,hi,width,2,snow?'#c7dfea':trim)
+    if(rand(3)===0){
+     const u=x+width-11
+     panel(u,hi-6,7,14,dark,trim);panel(u-1,hi-7,9,4,iron,trim)
+     b(u+1,hi-2,2,9,wall)
+    }
+    if((i+o.x+o.y)%3===0){
+     const y=edge-13
+     panel(mid-7,y,14,13,dark,trim)
+     for(let j=-4;j<6;j+=4)b(mid+j,y+2,2,7,rand(3)?lit:zinc)
+     for(let k=0;k<=9;k++){
+      b(mid-k,y-9+k,2*k+1,1,ink)
+      b(mid-k,y-9+k,k,1,k%3?roof:trim)
+      b(mid+k,y-9+k,2,1,snow?'#d3e0ec':copper)
+     }
+    }
+    for(let y=edge;y<base-14;y+=18){
+     const shop=y+18>=base-14
+     panel(x,y,width,4,dark,trim)
+     b(x,y+4,width,4,'#22162c66')
+     for(let k=x+4;k<x+width-6;k+=10){
+      const on=rand(5)
+      panel(k,y+5,8,11,dark,trim)
+      for(let t of [1,5]){
+       b(k+t,y+6,2,8,on?(snow?'#e7873f':'#ffa94a'):iron)
+       b(k+t,y+7,2,4,on?lit:zinc)
+      }
+      b(k-1,y+15,10,1,trim)
+     }
+     if(shop){
+      panel(x,y+16,width,12,dark,trim)
+      for(let j=2;j<width-5;j+=8)panel(x+j,y+18,7,9,rand(4)?wall:iron,trim)
+      if(port&&(i+o.y)%3!==0){
+       for(let j=0;j<width;j+=4){
+        b(x+j,y+13,4,6,j%8?'#f6dba6':roof)
+        b(x+j,y+19,3,1,dark)
+       }
+      }else{
+       for(let j=2;j<width;j+=4)b(x+j,y+12,1,7,ink)
+       b(x,y+12,width,1,trim);b(x,y+13,width,1,dark)
+      }
+     }
+    }
+    // Projecting guild bays and covered shop doors break up the shared frontage.
+    const style=(o.x+o.y+i)%4
+    if(style===1||style===2){
+     const u=mid+(style===1?-4:3)
+     panel(u-8,base-22,16,21,dark,trim)
+     for(let k=-5;k<=5;k+=3)b(u+k,base-18,2,16,snow?iron:'#884537')
+     b(u-6,base-18,12,3,lit);b(u-5,base-7,2,2,gold)
+     panel(u-10,base-24,20,5,roof,trim)
+     if(!port)lantern(u-14,base-20)
+    }
+    if(style===3){
+     for(let j=0;j<16;j++){
+      b(mid-j,edge-14+j,2*j+1,1,ink)
+      b(mid-j,edge-15+j,j,1,j%4?roof:trim)
+      b(mid+j-1,edge-15+j,2,1,trim)
+     }
+     panel(mid-9,edge,18,17,wall,trim)
+     for(const k of [-6,-1,4])panel(mid+k,edge+3,4,10,lit,trim)
+    }
+    if(snow){
+     for(let k=x+1;k<x+width-3;k+=3){
+      b(k,edge,3,1+rand(3),'#b8d5e9')
+      if(!rand(3))b(k,edge+2,1,rand(5)+1,'#cedeea')
+     }
+     if(style===0)pipe(x+5,hi+1,7,base-hi-5,true)
+    }else if(!port){
+     for(let j=0;j<6;j++){
+      b(x+j,edge-6+j,width-2*j,2,j===0?trim:ink)
+      b(x+1+j,edge-5+j,width-2*j-2,1,roof)
+     }
+     if(style===0)for(let k=x+6;k<x+width-6;k+=9)lantern(k,edge+1)
+    }
+    b(x+width-5,hi,5,base-hi,'#120e244c')
+    b(x+1,edge,2,base-edge,trim)
+    if(snow&&style%2===0)pipe(x+3,base-12,width-4,7)
+    else if(!rand(3))lantern(x+3,base-16)
+    x+=width
+   }
+   panel(0,base-4,W,4,iron,trim)
+   return cv
+  }
   if(o.roof){
    const h=snow?Math.max(2,o.h-1):o.h
    const art=GFX.house(o.w,h,o.roof,o.name?'house':'elder',o.w>>1)
@@ -388,7 +539,7 @@ const Quarters=(()=>{
  function draw(c,m,T,ox,oy,t,tall){
   const q=m.quarter,s=T/16
   q.base??=terrain(m)
-  c.drawImage(q.base,-Math.round(ox),-Math.round(oy),560*s,512*s)
+  c.drawImage(q.base,-Math.round(ox),-Math.round(oy),624*s,576*s)
   for(const row of q.falls||[]){
    const [x,y,w,h]=row
    const {b,panel}=brush(c)
@@ -406,6 +557,19 @@ const Quarters=(()=>{
     const foot=Y+h*T
     b(X,foot-2*s,s,(4+Math.round(2*Math.sin(t*6+j*.67)))*s,'#a7e5da')
     b(X,foot+(Math.floor(Math.sin(j+t*3)*2)+3)*s,s,s,'#e2fffa')
+   }
+  }
+  // Foam follows the current downstream, including the tailrace under the wheel.
+  if(q.falls){
+   const {b}=brush(c)
+   for(const [x,y,w] of [[9,9,4],[16,30,3],[9,14,2]]){
+    const left=x*T-Math.round(ox),top=y*T-Math.round(oy)
+    for(let j=0;j<w*16;j++){
+     const d=5+Math.round(2*Math.sin(j*.6+t*4)+2*Math.sin(j*.27-t))
+     b(left+j*s,top,s,d*s,'#b6e3c95e')
+     if(j%3===0)b(left+j*s,top+d*s,2*s,s,'#d0ffee98')
+     if(j%7===1)b(left+j*s,top+Math.floor((j*5+t*12)%15)*s,3*s,s,'#93dbc3aa')
+    }
    }
   }
   for(const o of [...q.props,...q.homes]){
@@ -442,7 +606,7 @@ const Quarters=(()=>{
   c.save();c.translate(-Math.round(ox),-Math.round(oy));c.scale(s,s)
   const {b}=brush(c)
   for(let k=0;k<650;k++){
-   const x=k*101%560,y=(k*43+Math.floor(k/8)*7)%512
+   const x=k*101%624,y=(k*43+Math.floor(k/8)*7)%576
    if(m.rows[y>>4]?.[x>>4]==='~')b(x,y,2+Math.round(2*Math.sin(k+t*2)),1,'#93e4cb70')
   }
   for(const [x,y] of q.vapour)for(let j=0;j<6;j++){

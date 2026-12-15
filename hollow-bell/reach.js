@@ -897,27 +897,9 @@ function build(seed){
  // Each town has an independent street plan, service doors and a local errand.
  for(let i=1;i<=3;i++){
  const id=ids[i],fire=i===1,snow=i===2,port=i===3
- const ground=snow?'*':'g',road=port?'d':'.',lamp=port?'i':'l'
+ const road=port?'d':'.'
  const music=['','temple','frost','town'][i],spots=[],links={},objs=[],chests={},npcs=[]
- const a=grid(35,32,(x,y)=>{
- if(!x||x===34||!y||y===31)return port?'~':snow?'#':'T'
- if(port&&(x>21+Math.round(2*Math.sin(y*.4))||y>22&&x>12||y<5&&x>13))return '~'
- if(fire&&Math.abs(x-16-Math.round(2*Math.sin(y*.35)))<=1)return '~'
- if(snow&&(y===11||y===21)&&x>1&&x<34)return 'F'
- if(snow&&Math.hypot(x-24,y-17)<5)return '~'
- if(x<3||x>31||y<3||y>28)return snow?'^':fire?'m':'t'
- return ground
- })
- function rect(x,y,w,h,ch){for(let j=y;j<y+h;j++)a[j].fill(ch,x,x+w)}
- function street(...points){
- let [x,y]=points[0]
- for(const [u,v] of points){
- for(;;){
- for(let j=y;j<=y+1;j++)for(let k=x;k<=x+1;k++)a[j][k]=a[j][k]==='~'||a[j][k]==='|'?'|':a[j][k]==='F'||a[j][k]==='s'?'s':road
- if(x===u&&y===v)break
- if(x!==u)x+=Math.sign(u-x);else y+=Math.sign(v-y)
- }
- }}
+ const a=grid(39,36,(x,y)=>port?'~':(!x||x===38||!y||y===35)?snow?'#':'T':road)
  const layouts=[
  null,
  [[10,28],[23,14],[7,23],[25,19],[8,13],[24,10],[6,8],[27,24],[11,18],[21,16]],
@@ -926,41 +908,10 @@ function build(seed){
  ][i]
  const [start,lead,inn,forge,site,detail,loot,cache,kid,seller]=layouts
  const [sx,sy]=start
- if(fire){
- street(start,[10,24],[12,24],[12,15],[8,15],[8,14])
- street([7,24],[12,24]);street([10,15],[26,15],[26,20],[22,20],[22,25],[12,25])
- street([24,15],[24,11],[30,11],[30,6],[21,6])
- street([11,17],[5,17],[5,8],[11,8])
- rect(21,12,7,4,'.');rect(5,24,6,2,'.')
- for(const [x,y] of [[13,22],[19,23],[13,14],[20,14],[8,26],[12,27],[22,11],[28,15],[5,18]])a[y][x]=lamp
- for(const [x,y] of [[6,26],[9,19],[28,21],[30,22],[4,15],[22,26],[12,10],[20,8],[29,13],[4,9],[8,6],[14,6]])a[y][x]='m'
- for(let y=4;y<28;y+=4)a[y][30]='c'
- }else if(snow){
- street(start,[17,23],[10,23],[10,18],[6,18],[6,17])
- street([17,27],[24,27],[28,27],[28,22],[29,22],[29,10],[25,10],[25,8])
- street([10,18],[17,18],[17,13],[13,13],[13,9],[24,9])
- street([15,26],[15,18]);street([18,18],[20,18]);street([25,18],[29,18])
- rect(9,8,8,3,'.');rect(23,18,3,1,'|')
- for(const [x,y] of [[14,27],[19,27],[9,22],[12,20],[7,18],[16,14],[19,16],[11,10],[16,10],[28,12],[30,20],[27,26]])a[y][x]=lamp
- for(const [x,y] of [[5,24],[7,26],[7,8],[21,6],[29,5],[4,19],[19,12],[24,23],[31,24],[4,6],[6,7],[18,5]])a[y][x]='^'
- }else{
- street(start,[8,20],[6,20]);street([9,22],[18,22],[18,14],[11,14],[11,8],[6,8],[6,6])
- street([10,21],[10,12],[5,12]);street([16,14],[28,14],[28,13])
- rect(20,18,12,2,'|');rect(30,15,2,11,'|');rect(13,24,7,2,'|');rect(11,22,3,4,'|')
- rect(11,15,7,4,'_');rect(4,23,3,4,'"')
- for(const [x,y] of [[6,27],[11,27],[7,21],[19,20],[22,17],[28,17],[29,14],[12,13],[10,9],[15,20]])a[y][x]=lamp
- for(const [x,y] of [[12,16],[15,16],[17,16],[4,10],[14,20]])a[y][x]='s'
- for(const [x,y] of [[4,21],[21,18],[29,19],[30,24],[14,24],[16,24],[19,13]])a[y][x]='j'
- }
- rect(sx,29,2,2,road);rect(sx,31,2,1,'+')
  const base=4*(i-1)
  function place([x,y],cell,size,title,door){
  spots.push({x,y,cell,size,title})
- if(cell===11)return
- if(cell===10){rect(x-2,y-4,5,5,'~');rect(x-2,y-1,5,2,'Z');return}
- const r=Math.floor(size/2)
- rect(x-r,y-size+1,size,size,'Z')
- if(door){a[y][x]='D';links[[x,y]]=[id+door,5,6,1];a[y+1][x]=road}
+ if(door)links[[x,y]]=[id+door,5,6,1]
  }
  place(inn,base,5,'Inn','Inn');place(forge,base+1,5,port?'Bazaar':'Forge','Forge')
  place(site,base+2,snow?7:5,['','Mill','Cathedral','Beacon'][i])
@@ -974,16 +925,16 @@ function build(seed){
  const friend=['','Mara','Ansel','Bea'][i]
  objs.push({x:site[0],y:site[1],steps:[['if',errand,[say('',found)],[say('',found),['flag',errand],say('Linn','We should bring this to '+friend+' by the south gate.')]]]})
  if(!port)objs.push({x:detail[0],y:detail[1],steps:[say('',fire?'You rest on the bench beneath the clock.':'You wash the road dust off in the warm spring.'),['heal'],say('','HP and MP restored.')]})
- const citizen=(key,[x,y],cloth,lines,walk=0)=>{a[y][x]=a[y][x]==='|'?'|':road;npcs.push(person(key,x,y,cloth,lines,walk))}
+ const citizen=(key,[x,y],cloth,lines,walk=0)=>{npcs.push(person(key,x,y,cloth,lines,walk))}
  citizen('lead',lead,'#bb3549',[['bell',i]])
  citizen('child',kid,'#4281a6',[say('Child',['','My dad works at the mill. I get to pull the whistle on Saturdays.','Watch out on the stairs. I slipped twice this morning.','Don’t leave your lunch on the pier. The gulls got mine.'][i])],2)
  citizen('seller',seller,'#398768',[say('Apothecary','Supplies for the road?'),['shop','frostItems']])
  citizen(friend,[sx-1,sy-1],'#9a5da9',[['if',paid,[say(friend,thanks)],[['if',errand,[say(friend,thanks),['give','hipotion',2],['gold',75],['flag',paid],say('','Received 75 crowns.')],[say(friend,ask)]]]]])
  citizen('porter',[sx+2,sy-3],'#89684a',[say('Porter',['','Cross the canal at either bridge. Ivo works just south of the clock.','Take the west stairs, then the north stairs to the cathedral. Sister Edda keeps watch there.','Pip is counting cargo on the east jetty. Follow the market down to the sea.'][i])])
  citizen('regular',[[0,0],[29,11],[26,9],[13,18]][i],'#497b95',[say(['','Timekeeper','Organist','Fishwife'][i],['','At noon I set every clock in town by the length of that chimney’s shadow.','I give lessons in the chapel. You can hear the organ all the way down the hill.','My son takes his boat out at dawn. If you want fresh fish, come by early.'][i])],2)
- for(const [x,y] of [loot,cache]){a[y][x]=ground;chests[[x,y]]={item:x===loot[0]?'hipotion':['','ether','icegem','firegem'][i],n:2}}
+ for(const [x,y] of [loot,cache]){chests[[x,y]]={item:x===loot[0]?'hipotion':['','ether','icegem','firegem'][i],n:2}}
  const [wx,wy]=sites[i]
- MAPS.world.doors[id]=[sx,sy,1]
+ MAPS.world.doors[id]=[sx,33,1]
  map(id,a,{...LEG[id],'~':L('water'),'|':L('planks',1),'^':L('pine'),Z:L(snow?'nsnow':port?'cobble':'grass')},{name:towns[i],music,amb:fire?'bell':snow?'wind':'birds',night:snow,dusk:fire,warm:port,ambient:fire?'leaf':port?'butterfly':null,canSave:true,exitTo:['world',wx+(fire?1:port?-1:0),wy+(snow?1:0),0],npcs,links,spots,chests,objs,lead})
  Quarters.build(MAPS[id],i)
  for(let inn of [true,false]){
