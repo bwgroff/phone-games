@@ -1,0 +1,41 @@
+<!doctype html><html lang=en><meta charset=utf-8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover,user-scalable=no"><title>The Gods of Summer</title>
+<style>
+*{box-sizing:border-box;touch-action:manipulation;-webkit-tap-highlight-color:transparent;user-select:none}
+body{margin:0;background:#080b15;color:#fff3d8;font:16px system-ui;display:grid;place-items:center;height:100dvh}
+main{position:relative;width:min(100vw,570px);height:100%;overflow:hidden;background:#12182b}
+canvas{width:100%;height:100%;image-rendering:pixelated;touch-action:none}
+header,footer,article{position:absolute;left:0;right:0;padding:12px;pointer-events:none}
+header{top:0;padding-top:max(12px,env(safe-area-inset-top));background:linear-gradient(#080b1bea,transparent);display:flex;justify-content:space-between;align-items:flex-start;text-shadow:1px 2px 2px black}
+footer,article{bottom:0;padding-bottom:max(12px,env(safe-area-inset-bottom))}
+button,section{font:inherit;color:inherit;border:1px solid #94866d;border-radius:8px;background:linear-gradient(160deg,#253855fa,#10142afa);box-shadow:0 2px 0 #080918,inset 0 0 0 2px #12172a;pointer-events:auto}
+button{min-height:46px;padding:9px 12px;cursor:pointer;line-height:1.2}
+button:active{filter:brightness(1.6)}button:disabled{opacity:.55}b,h2{color:#ffd693}small{display:block;color:#bfdbdc;font-size:13px}
+section{padding:15px;line-height:1.45;max-height:82dvh;overflow:auto}
+section p{font:19px/1.4 Georgia;margin:6px 0 12px}
+h1,h2{font-family:Georgia;font-weight:normal;margin:6px 0 12px}
+h1{font-size:clamp(38px,7vh,64px);line-height:1;color:#fff1bf;text-shadow:1px 3px #693736,0 4px 15px black}
+.row,.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:6px;margin-top:7px}
+.grid{grid-template-columns:repeat(3,1fr);font-size:24px}
+.grid button{padding:0;min-height:clamp(40px,8dvh,67px)}
+.cover{height:100%;display:flex;flex-direction:column;justify-content:space-between;align-items:center;text-align:center;padding:12dvh 15px 9dvh;background:linear-gradient(#0c152294,transparent 54%,#050a19ea)}
+.cover div{width:100%}.cover button{width:73%;margin:4px}
+footer{text-align:center}footer button{max-width:100%}
+i{display:block;height:5px;background:#f5c272;margin:6px 0}
+@media(max-height:590px){section{padding:8px;font-size:14px}button{min-height:36px;padding:6px}.grid button{min-height:32px}section p{font-size:16px}}
+</style>
+<main><canvas></canvas><header></header><footer></footer><article></article></main>
+<script src="../rpg/gfx.js"></script>
+<script src="../rpg/sprite3d.js"></script>
+<script src="../rpg/people.js"></script>
+<script src="../rpg/pixels.js"></script>
+<script src="../rpg/data.js"></script>
+<script src="../rpg/mini.js"></script>
+<script src="../rpg/battle.js"></script>
+<script src="../rpg/menu.js"></script>
+<script src="../hollow-bell/scenes.js"></script>
+<script src="../hollow-bell/quarters.js"></script>
+<script src="../hollow-bell/town.js"></script>
+<script src="../hollow-bell/vale.js"></script>
+<script src="../hollow-bell/reach.js"></script>
+<script src="../hollow-bell/worlds/generate.js"></script>
+<script src="../hollow-bell/summer/opening.js"></script>
