@@ -39,6 +39,21 @@ for(const route of C.roads){
 }
 delete C.roads
 for(const d of C.dungeons){
+ if(d.floors){
+  assert.equal(d.floors.length,2,d.name)
+  for(const f of [...d.floors,d]){
+   for(const k of ['hp','power','reward'])assert(Number.isFinite(f.profile[k])&&f.profile[k]>0,f.name+' '+k)
+   if(f===d)continue
+   const cell=([x,y])=>f.rows[y]?.[x]
+   assert(f.rows.every(row=>row.length===f.rows[0].length),f.name)
+   assert.equal(cell(f.down),'>')
+   assert.equal(cell(f.exit),'+')
+   assert.equal(cell(f.mark),f===d.floors[0]?'@':'!')
+   assert(f.rate[0]>0&&f.rate[1]>=f.rate[0])
+   for(const point of [f.start,f.landing,...f.loot])assert(['.','r','b','G'].includes(cell(point)),f.name+' '+point)
+   if(f.returnBridge)unique(f.returnBridge)
+  }
+ }
  if(d.template)continue
  const r=Array.from({length:31},()=>Array(31).fill('#'))
  for(const [x,y,u,v,k='.'] of d.rooms){

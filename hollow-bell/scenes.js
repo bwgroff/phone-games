@@ -2,7 +2,7 @@
 // when a gate moves. Monsters, treasure, switches and the party remain sprites.
 const VaultArt=(()=>{
  function build(m){
-  const mine=m.id==='mine',mint=m.id==='spire',well=m.id==='ruins'
+  const type=m.root||m.id,mine=type==='mine',mint=type==='spire',well=type==='ruins',inner=!m.level||m.level===3
   const W=m.rows[0].length*16,H=m.rows.length*16,[cv,c]=GFX.canvas(W,H)
   const lamps=[],smoke=[],flow=[]
   let seed=61523
@@ -84,7 +84,52 @@ const VaultArt=(()=>{
   const deck=(x,y)=>{const ch=at(x,y),l=m.leg[ch];return !'#wZ'.includes(ch)&&(!l?.flag||Game.s.flags[l.flag])}
   const bridge=(x,y)=>'bG'.includes(at(x,y))||!!m.leg[at(x,y)]?.flag
   b(0,0,W,H,ink)
-  if(mine){
+  if(m.level===1&&mine){
+   // Tree roots through sunlit gaps in the orchard roof.
+   for(let y=-8;y<H;y+=14)for(let x=-10;x<W;x+=24)rock(x+rnd(10),y,32,20,far)
+   for(let k=0;k<22;k++){
+    const x=rnd(W),y=rnd(H),h=18+rnd(86)
+    for(let i=0;i<7;i++){
+     const u=x+rnd(55)-26,v=y+rnd(24)
+     line(x,y,u,v,3,'#483138');line(u,v,u-6,v+rnd(h),2,'#735033')
+     for(let j=0;j<7;j++)disk(u+rnd(16)-8,v+rnd(12)-6,2+rnd(4),['#3a3835','#5e532f','#846031','#a56b39'][rnd(4)])
+    }
+    glow(x,y,50,'185,122,46',.32)
+   }
+   for(let x of [48,240,430,595]){
+    girder(x,0,H,true);chain(x+10,0,H)
+    for(let y=18;y<H;y+=80){girder(x-15,y,36);lamp(x+1,y+14)}
+   }
+   b(0,0,W,H,'#0b11236e')
+  }else if(m.level===1&&mint){
+   // The vault walls are lined with locked deposit drawers.
+   for(let y=0;y<H;y+=52){
+    for(let x=0;x<W;x+=36){
+     box(x,y,35,50,'#302238','#ae8051')
+     for(let j=3;j<47;j+=11)for(let i=3;i<33;i+=15){
+      box(x+i,y+j,14,10,rnd(2)?'#6d3c38':'#473039','#8d6647')
+      b(x+i+5,y+j+4,4,2,'#d39a43')
+     }
+    }
+    girder(0,y+46,W)
+   }
+   for(let x=19;x<W;x+=108){pipe(x,0,H,true);for(let y=30;y<H;y+=102)lamp(x+4,y)}
+   b(0,0,W,H,'#140e25a3')
+  }else if(m.level===2&&well){
+   // Deep open water with the submerged remains of a star chart.
+   b(0,0,W,H,'#09162f')
+   for(let j=0;j<4600;j++)b(rnd(W),rnd(H),rnd(8)+1,1,'#223862')
+   for(let i=0;i<21;i++){
+    const x=rnd(W),y=rnd(H),r=14+rnd(43)
+    for(let j=0;j<16;j++){
+     const a=j*Math.PI/8,z=a+Math.PI/8
+     line(x+r*Math.sin(a),y+r*Math.cos(a),x+r*Math.sin(z),y+r*Math.cos(z),1,'#48609b')
+     if(!(j%2))disk(x+Math.floor(r*Math.sin(a)),y+Math.floor(r*Math.cos(a)),2,'#aab8d0')
+    }
+    glow(x,y,r*2,'54,48,162',.44)
+   }
+   b(0,0,W,H,'#05162964')
+  }else if(mine){
    for(let y=-6;y<H;y+=12)for(let x=-12;x<W;x+=23)rock(x+rnd(9),y,29,19+rnd(6),far)
    // Underground lake and braced lift shaft between the two working galleries.
    for(let j=0;j<175;j++){
@@ -253,7 +298,72 @@ const VaultArt=(()=>{
    }
    if(!deck(x,y-1))for(let j=0;j<3;j++)b(X+rnd(12),Y+rnd(4),3,2,'#263855')
   }
-  if(mine){
+  // Upper-floor landmarks sit on the void side of the road.
+  if(mine&&m.level===1){
+   for(let [x,y] of [[4,13],[18,7],[33,16]]){
+    x=x*16+8;y=y*16+4
+    for(const k of [-23,17]){
+     girder(x+k,y-30,42,true);line(x+k,y-12,x+(k<0?-9:3),y-26,4,'#845339')
+    }
+    girder(x-29,y-32,58)
+    for(const k of [-20,19]){chain(x+k,y-28,13);lamp(x+k,y-12)}
+   }
+  }
+  if(mine&&m.level===2){
+   for(let j=0;j<7;j++){
+    const x=260+j*6
+    chain(x,0,58)
+    box(x-2,53,7,17,iron,brass)
+   }
+   for(let x of [116,171,411]){
+    girder(x,548,72,true);chain(x+7,552,64)
+    for(let y of [561,601]){girder(x-5,y,19);lamp(x+2,y+10)}
+   }
+  }
+  if(mint&&m.level===1){
+   // Tellers' brass shutters and bundles of coin.
+   for(let [x,y,n] of [[4,3,10],[2,12,3],[20,4,5],[34,2,7],[33,14,4]]){
+    x*=16;y*=16
+    for(let j=0;j<n;j++){
+     const u=x+j*16
+     box(u,y-30,17,31,'#321a26')
+     for(let k=2;k<16;k+=4)b(u+k,y-27,2,24,brass)
+     box(u,y-7,17,8,rust)
+     for(let k=2;k<11;k+=5)for(let i=0;i<rnd(4);i++)box(u+k,y-7-i*2,5,3,brass,pale)
+    }
+    lamp(x,y-13);lamp(x+n*16,y-13)
+   }
+  }
+  if(mint&&m.level===2){
+   for(let [x,y] of [[12,7],[8,16],[30,19],[20,26]]){
+    x*=16;y*=16
+    box(x-17,y,35,56,'#3d2635')
+    for(let j=0;j<5;j++){
+     box(x-14,y+3+j*10,29,9,iron,brass)
+     b(x-12,y+5+j*10,25,2,'#dd935b')
+    }
+    for(let k of [-18,13])girder(x+k,y-3,62,true)
+   }
+  }
+  if(well&&m.level===1){
+   for(const [x,y] of [[5,7],[13,2],[26,2],[34,7],[13,18],[27,18],[10,29],[31,28]]){
+    const X=x*16+8,Y=y*16
+    box(X-10,Y,21,39,iron,'#91b2c8')
+    for(let i=-7;i<=7;i+=5)b(X+i,Y+2,3,30,'#628699')
+    box(X-15,Y-4,31,9,iron);box(X-14,Y+31,29,9,iron)
+    disk(X,Y-7,9,ink);disk(X,Y-7,7,'#5eb5bb');disk(X,Y-9,4,ice)
+    lamps.push([X,Y-7,true])
+   }
+  }
+  if(well&&m.level===2){
+   for(const [x,y] of [[8,14],[22,5],[27,20],[34,5],[4,26],[38,28]]){
+    const X=x*16,Y=y*16
+    for(let d=0;d<3;d++)box(X-16+d*4,Y-d*5,32-d*8,6,'#4f517c','#89abcf')
+    disk(X,Y-22,10,ink);disk(X,Y-22,8,'#827db0');disk(X-2,Y-24,5,'#c2ddea')
+    glow(X,Y-22,40,'100,173,229')
+   }
+  }
+  if(mine&&inner){
    function track(x,y,n,v=false){
     x=x*16+8;y=y*16+8
     for(let i=0;i<n*16;i+=6)b(x+(v?-8:i),y+(v?i:-7),v?16:3,v?3:15,'#4e3535')
@@ -293,7 +403,7 @@ const VaultArt=(()=>{
    for(let x of [217,279]){disk(x,16,13,ink);disk(x,16,10,brass);disk(x,16,7,iron);disk(x,16,3,gold)}
    for(let x of [146,330])for(let j=0;j<4;j++)seam(x+rnd(18),39+rnd(10),24,6)
   }
-  if(mint){
+  if(mint&&inner){
    // Raised coining press, heat pipes and furnace doors.
    for(let x of [170,326]){
     arch(x,39,18,27,true);pipe(x-21,4,44);smoke.push([x,39])
@@ -328,7 +438,7 @@ const VaultArt=(()=>{
     disk(x,23,6,ink);disk(x,23,4,gold)
    }
   }
-  if(well){
+  if(well&&inner){
    // Drowned basilica. The belfry and sluice controls stand on the sealed footprints.
    for(const o of m.spots){
     const x=o.x*16+8,y=(o.y+1)*16-2
@@ -398,11 +508,39 @@ const VaultArt=(()=>{
     b(x0+(dx?1:6),y0+(dy?1:6),3,3,ice)
    }
   }
+  if(m.level){
+   // Distinct visible ascent, descent, and service-lift tiles.
+   for(let [pos,d] of [[m.up,-1],[m.down,1],[m.mark,0]]){
+    if(!pos)continue
+    const [x,y]=pos,X=x*16,Y=y*16
+    if(d){
+     const col=d>0?'#ffb754':'#9af7f0'
+     box(X-2,Y-3,20,19,ink,col)
+     for(let k=0;k<5;k++){
+      const w=d>0?16-k*2:8+k*2
+      b(X+8-w/2,Y+k*3,w,2,k%2?iron:'#9199ac')
+     }
+     disk(X+8,Y-6,7,ink)
+     for(let j=-4;j<=4;j++)b(X+8+j,Y-7+d*(2-Math.abs(j)),1,3,col)
+    }else{
+     const ready=Game.s.flags[m.express]
+     const col=ready?'#70ff9b':gold
+     box(X-1,Y-9,18,25,'#482639',col)
+     for(let j=1;j<16;j+=4)b(X+j,Y-5,2,19,brass)
+     box(X+1,Y-9,14,14,ink,col)
+     if(m.level===2){
+      line(X+4,Y-6,X+11,Y+1,2,col);line(X+4,Y+1,X+11,Y-6,2,col)
+     }else for(let j=-3;j<=3;j++){
+      b(X+8+j,Y-7+Math.abs(j),1,2,col);b(X+8+j,Y+1-Math.abs(j),1,2,col)
+     }
+    }
+   }
+  }
   for(const [x,y,cold] of lamps)glow(x,y,29,cold?'49,198,216':'255,116,36',.54)
   return {cv,lamps,smoke,flow}
  }
  function draw(c,m,T,ox,oy,time){
-  const state=Object.values(m.leg).filter(l=>l.flag).map(l=>+!!Game.s.flags[l.flag]).join('')
+  const state=Object.values(m.leg).filter(l=>l.flag).map(l=>+!!Game.s.flags[l.flag]).join('')+!!Game.s.flags[m.express]
   if(m.artState!==state||!m.scenery){m.scenery=build(m);m.artState=state}
   const {cv,lamps,smoke,flow}=m.scenery,s=T/16
   c.save();c.translate(-Math.round(ox),-Math.round(oy));c.scale(s,s)

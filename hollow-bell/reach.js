@@ -344,6 +344,7 @@ const Field = {
   enter(id, x, y, dir, quiet) {
     const S = Game.s, M = MAPS[id];
     if(M.quarter)[x,y]=Quarters.landing(M,x,y)
+    if(M.arrival&&M.rows[y]?.[x]==='@')[x,y]=M.arrival
 
     this.pending=null;this.map = M; S.map = id; this.px = S.x = x; this.py = S.y = y; this.trail = []; this.dir = S.dir = dir || 0; this.path = []; this.from = null;
     { const [bx, by] = [[0, -1], [0, 1], [1, 0], [-1, 0]][this.dir] || [0, 1]; this.trail = []; let cx = x, cy = y; for (let i = 0; i < 3; i++) { const c = this.cell(cx + bx, cy + by); if (c && c.walk && !c.L.exit && !c.L.door && !c.L.enter) { cx += bx; cy += by } this.trail.push([cx, cy, this.dir]) } }
@@ -477,15 +478,24 @@ const Field = {
 
   async arrive() {
     const S = Game.s, M = this.map, c = this.cell(this.px, this.py); S.x = this.px; S.y = this.py; S.dir = this.dir;
-    if (c.L.enter) { const d = MAPS.world.doors[c.L.enter]; this.path = []; AUD.sfx('door'); await this.fadeOut(); return this.enter(c.L.enter, d[0], d[1], d[2]) }
-    if (c.L.door && M.links) { const l = M.links[this.px + ',' + this.py]; if (l) { this.path = []; AUD.sfx('door'); await this.fadeOut(); return this.enter(l[0], l[1], l[2], l[3], !MAPS[l[0]].passage) } }
+    if (c.L.enter) { const dest=MAPS[c.L.enter].entry||c.L.enter,d=MAPS.world.doors[dest]; this.path = []; AUD.sfx('door'); await this.fadeOut(); return this.enter(dest, d[0], d[1], d[2]) }
+    if (c.L.door && M.links) { const l = M.links[this.px + ',' + this.py]; if (l) {
+      this.path=[]
+      if(M.returnBridge&&!S.flags[M.returnBridge]){
+       S.flags[M.returnBridge]=1
+       await this.run([['sfx','door'],['say','','The stones behind you rise out of the water. A causeway now leads straight back to the entrance.']])
+      }
+      AUD.sfx('door');await this.fadeOut()
+      return this.enter(l[0],l[1],l[2],l[3],!MAPS[l[0]].passage&&!M.level)
+    } }
     if (c.L.exit) { const e = M.exitTo; this.path = []; AUD.sfx('door'); await this.fadeOut(); return this.enter(e[0], e[1], e[2], e[3], e[4]) }
     const trg = (M.triggers || []).find(t => t.x === this.px && t.y === this.py && !(t.once && S.flags[t.once]));
     if (trg) { this.path = []; await this.run(typeof trg.steps === 'string' ? EVENTS[trg.steps] : trg.steps); return }
     if (c.L.save && !this.path.length && !Game.auto) { this.busy = true; const v = await UI.choose('Save point', [{ label: 'Save your journey', value: 'save', right: savedLabel() }, { label: 'Orin’s still', value: 'still' }], { style: { position: 'absolute', left: '10%', right: '10%', top: '30%' } }); this.busy = false; if (v === 'save') await Menu.save(); if (v === 'still') { Game.mode = 'menu'; await Menu.still(); Game.mode = 'field' } }
     // encounters
     if (c.L.enc && (M.zone || M.zones) && S.flags.intro) {
-      S.encSteps -= c.L.enc;
+      const cleared=M.root&&S.flags[({mine:'drill',spire:'mint',ruins:'won'})[M.root]]
+      S.encSteps -= c.L.enc*(cleared ? .56 : 1);
       if (S.encSteps <= 0) { const r = M.rate || [12, 22]; S.encSteps = rand(r[0], r[1]); this.path = []; await this.encounter() }
     }
   },
@@ -521,6 +531,7 @@ const Field = {
     try {
       for (const st of steps) {
         const [op, a, b, c, d] = st, S = Game.s;
+        if(op==='freight'){await Campaign.freight();return}
         if(op==='scene'){await Campaign.play(a);return}
         else if(op==='bell'){if(await bellEvent(a)===false)return}
         else if (op === 'say') await UI.say(a, b);
@@ -575,7 +586,7 @@ const Field = {
       const c = this.cell(x, y); if (!c) continue; const sx = x * T - ox, sy = y * T - oy;
       const nz = (Math.sin(x * .37 + y * .21) + Math.sin(x * .13 - y * .29 + 1.7) + Math.sin((x + y) * .19 + .4)) / 3, v = GRASSY.has(c.tile) ? (nz < -.25 ? 0 : nz > .3 ? 2 : 1) : (x * 7 + y * 13) % 3;
       if(vault){
-        if(['crystal','save','lever','leverdown','machine'].includes(c.tile)){
+        if(!['@','!'].includes(c.ch)&&['crystal','save','lever','leverdown','machine'].includes(c.tile)){
           const img=GFX.prop(c.tile,v,fr)
           if(img)tall.push({x,y,img,prop:1})
           else ctx.drawImage(GFX.tile(c.tile,v,fr),sx,sy,T,T)
@@ -1690,6 +1701,18 @@ Object.assign(DB.CHARS.sera.spr,{robe:1,cape:'#662954',accent:'#efbd60'})
 const beginFight=Battle.start
 Battle.start=function(...args){
  if(!args[1]?.sim)$('#guide')?.remove()
+ const m=Field.map
+ if(m?.level&&!args[1]?.boss&&Array.isArray(args[0])){
+  const {hp,power,reward}=m.profile
+  const enemyProfile={}
+  for(const id of args[0]){
+   const e=DB.ENEMIES[id]
+   if(!e||e.boss)continue
+   enemyProfile[id]={...e,hp:Math.round(e.hp*hp),mag:Math.round(e.mag*power),str:Math.round(e.str*power),
+    xp:Math.round(e.xp*reward),gold:Math.round(e.gold*reward),ap:Math.round(e.ap*reward)}
+  }
+  args[1]={...args[1],enemyProfile}
+ }
  return beginFight.apply(this,args)
 }
 const arrange=Battle.layout

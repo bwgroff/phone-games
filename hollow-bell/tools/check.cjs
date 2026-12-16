@@ -16,21 +16,42 @@ new Function('require',src+'\n;('+check.toString()+')()')(require)
 async function check(){
  const assert=require('node:assert/strict')
  const sim=process.argv.includes('--combat')
- let random=789
+ let random=Number(process.env.SEED||789)
+ const express=process.argv.includes('--express')
  Math.random=()=>((random=(Math.imul(random,1664525)+1013904223)>>>0)/2**32)
  Game.auto=true
  UI.say=async(who,text)=>assert(text);UI.toast=()=>{};Main.title=()=>{}
  Field.enter=function(m,x,y,dir){this.map=MAPS[m];this.px=x;this.py=y;this.dir=dir;Object.assign(Game.s,{map:m,x,y,dir});this.path=[];assert(!this.blocked(x,y),m+' entry '+x+','+y)}
- let decisions,walked,battles,pots,arrivals
+ let decisions,walked,battles,pots,arrivals,counts
  UI.choose=async(title,items)=>{const i=decisions.shift();assert(items[i],title);return items[i].value}
  const fight=Battle.start
+ // Estimate from actual simulated actions at default text speed. The fast
+ // mode bypasses animations, so sum their normal durations without sleeping.
+ let ms,commands,trialsUsed
+ if(process.argv.includes('--timing')){
+  Battle.sleep=n=>{ms+=n}
+  Battle.say=(text,n)=>{ms+=n||600}
+  Battle.lunge=()=>{ms+=144}
+  for(const k of ['partyTurn','foeTurn']){
+   const original=Battle[k]
+   Battle[k]=function(...args){
+    if(k==='partyTurn')commands++
+    if(k==='foeTurn'&&(!['warden','ironmaw'].includes(args[0].eid)||args[0].charge))ms+=240
+    return original.apply(this,args)
+   }
+  }
+  const origTrial=resolveTrial
+  resolveTrial=(...args)=>{trialsUsed++;return origTrial(...args)}
+ }
  Battle.start=async function(form,opts={}){
   for(const id of form)assert(DB.ENEMIES[id],id)
-  battles++
+  battles++;counts[Field.map.id]=(counts[Field.map.id]||0)+1
   if(!sim)return 'win'
   const pct=()=>Math.round(100*partyChars().reduce((a,c)=>a+c.hp,0)/partyChars().reduce((a,c)=>a+stats(c).mhp,0))
   if(opts.boss)arrivals.push([form[0],partyChars()[0].lv,pct()])
+  ms=1000+(opts.boss?1500:700);commands=trialsUsed=0
   const result=await fight.call(this,form,{...opts,sim:1})
+  if(process.argv.includes("--timing"))console.log("time",Field.map.id,opts.boss?"boss":opts.noflee?"event":"normal",ms,commands,trialsUsed,this.B.turns)
   if(result!=='win')throw Error('Lost '+form+' after '+battles+' fights, '+JSON.stringify(arrivals))
   for(const c of partyChars()){
    const cap=stats(c).mhp
@@ -48,15 +69,48 @@ async function check(){
    if(i<p.length-1)assert.equal(Field.map.id,from)
   }
  }
+ async function operateLift(){
+  const m=Field.map
+  const obj=m.objs.find(o=>o.steps[0][0]==='freight')
+  await walk(obj.x,obj.y,true)
+  if(m.level===2&&m.root==='spire'){
+   const coin=Game.s.lightCoin??=random%9,tray=Math.floor(coin/3)
+   decisions.unshift(2,tray,tray,coin%3)
+  }else if(m.level!==2)decisions.unshift(0)
+  const count=Game.s.inv.elixir||0
+  await Field.interact({obj})
+  if(m.level===2&&m.root==='ruins'){assert.equal(Game.s.inv.elixir,count+1);await Field.interact({obj});assert.equal(Game.s.inv.elixir,count+1)}
+  if(m.level===2){assert(Game.s.flags[m.express]);reload()}
+  else assert.equal(Field.map.level,4-m.level)
+ }
  async function travel(to){
   if(Field.map.id===to)return
   while(Field.map.id!=='world'){
    const m=Field.map
-   await walk(m.rows.at(-1).indexOf('+'),m.rows.length-1)
+   if(m.returnBridge&&Game.s.flags[m.returnBridge])assert(Field.findPath(...m.up).length<25)
+   if(express&&m.level===3&&Game.s.flags[m.express])await operateLift()
+   else if(m.level)await walk(...m.up)
+   else await walk(m.rows.at(-1).indexOf('+'),m.rows.length-1)
    assert.notEqual(Field.map.id,m.id)
   }
   const city=to.replace(/Inn$/,'')
   await walk(...sites[ids.indexOf(city)])
+  while(Field.map.root===to&&Field.map.down){
+   const m=Field.map
+   assert(Field.findPath(...m.up),'retreat '+m.id)
+   assert(Field.findPath(...m.mark,true),'lift '+m.id)
+   for(const key in m.chests)assert(Field.findPath(...key.split(',').map(Number),true),m.id+' loot '+key)
+   if(express&&m.level===2&&!Game.s.flags[m.express])await operateLift()
+  if(m.returnBridge){
+   assert(Field.findPath(...m.down).length>120)
+   assert(!Field.cell(20,23).walk)
+  }
+   await walk(...m.down)
+   assert.equal(Field.map.level,m.level+1)
+   if(m.returnBridge)assert(Game.s.flags[m.returnBridge])
+   if(express&&!sim&&Field.map.level===3){await operateLift();await operateLift()}
+   saveGame();reload()
+  }
   if(city!==to){
    const key=Object.keys(Field.map.links).find(k=>Field.map.links[k][0]===to)
    await walk(...key.split(',').map(Number))
@@ -77,7 +131,7 @@ async function check(){
   const s=Game.s;prepare();Game.s=s;Field.enter(s.map,s.x,s.y,s.dir)
  }
  for(const path of [[0,0],[1,0],[0,1],[1,1]]){
-  walked=battles=pots=0;decisions=path.slice();arrivals=[]
+  walked=battles=pots=0;decisions=path.slice();arrivals=[];counts={}
   await begin()
  for(const id of ['frost','town','monastery']){
  const m=MAPS[id]
@@ -154,6 +208,6 @@ async function check(){
    reload();assert(Game.s.flags[g.key],g.key)
   }
   assert(Game.s.flags.won&&Game.s.end&&!decisions.length)
-  console.log(path,Game.s.end,{walked,battles,pots,gold:Game.s.gold,arrivals})
+  console.log(path,Game.s.end,{walked,battles,pots,gold:Game.s.gold,arrivals,counts})
  }
 }

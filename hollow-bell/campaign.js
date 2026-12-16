@@ -30,13 +30,90 @@ const Campaign = window.book && (() => {
    zone,depths:true,rate:d.rate,exitTo:['world',...d.return,0],objs:[],npcs:[],chests,spots:d.spots})
   MAPS.world.doors[d.map]=[...d.start,1]
  }
+ // The world landmark retains its original ID. Existing saves inside a boss
+ // chamber still resolve there. New trips start on the outer floor.
+ function stack(d){
+  if(!d.floors)return
+  const deep=MAPS[d.map],start=MAPS.world.doors[d.map].slice(0,2)
+  const ids=d.floors.map((_,i)=>d.map+'B'+(i+1)).concat(d.map)
+  const out=deep.exitTo,key='express_'+d.map
+  const access=(x,y)=>({x,y,steps:[['freight']]})
+  const root=d.map,base=DB.FORMATIONS[root]
+  for(const [i,p] of d.floors.entries()){
+   const chests={},links={}
+   for(const [x,y,item,n] of p.loot)chests[[x,y]]={item,n}
+   const zone=ids[i]
+   DB.FORMATIONS[zone]=i?base:base.map(f=>f.slice(0,2))
+   DB.BACKDROP[zone]=DB.BACKDROP[root]
+   const leg={...deep.leg,'>':L('stairs',1,{door:1}),'@':L('machine'),'!':L('lever',0,{flagTile:key,alt:'leverdown'}),
+    n:L('murk',0,{flag:'north',alt:'grate'}),s:L('murk',0,{flag:'sea',alt:'grate'})}
+   for(const ch of ['.','G','r','b'])leg[ch]={...leg[ch],enc:1}
+   if(p.returnBridge)leg.j=L('murk',0,{flag:p.returnBridge,alt:'grate'})
+   links[p.down]=[ids[i+1],...(d.floors[i+1]?.start||start),1]
+   map(zone,p.rows,leg,{name:d.name+' B'+(i+1)+' · '+p.name,
+    zone,amb:deep.amb,music:deep.music,glow:deep.glow,depths:true,root,level:i+1,profile:p.profile,down:p.down,
+    up:p.exit,returnBridge:p.returnBridge,links,chests,rate:p.rate,npcs:[],objs:[access(...p.mark)],mark:p.mark,
+    express:key,exitTo:i?[ids[i-1],...d.floors[i-1].landing,0]:out})
+  }
+  const prev=d.floors.at(-1),up=[start[0],deep.rows.length-1]
+  const mark=[start[0]-2,start[1]]
+  Object.assign(deep,{root,level:ids.length,profile:d.profile,up,mark,express:key,
+   name:d.name+' B'+ids.length+' · '+({mine:'Drill chamber',spire:'Central press',ruins:'Drowned nave'})[root],
+   exitTo:[ids.at(-2),...prev.landing,0]})
+  deep.objs.push(access(...mark))
+  deep.leg={...deep.leg,'@':L('machine')}
+  const row=deep.rows[mark[1]]
+  deep.rows[mark[1]]=row.slice(0,mark[0])+'@'+row.slice(mark[0]+1)
+  for(const ch of ['.','b','G','r'])if(deep.leg[ch]?.walk)deep.leg[ch]={...deep.leg[ch],enc:1}
+  deep.entry=ids[0]
+  deep.title=d.name
+  deep.arrival=start
+  MAPS.world.doors[ids[0]]=[...d.floors[0].start,1]
+ }
+ async function freight(){
+  const m=Field.map,deep=MAPS[m.root],key=m.express
+  const options=(title,desc,labels)=>UI.choose(title,labels.map((label,value)=>({label,value})),{desc,back:false,style:{position:'absolute',left:'5%',right:'5%',top:'16%',maxHeight:'78%'}})
+  if(m.level===2){
+   if(flags()[key])return UI.say('Lift','The express lift is running between B1 and B3.')
+   if(m.root==='spire'){
+    // One counterfeit is lighter. Two comparisons suffice if the first
+    // divides the coins into thirds. A wrong claim costs no resources.
+    const fake=Game.s.lightCoin??=rand(0,8)
+    const size=await options('Assay desk','Nine seals numbered 1–9. One is lighter. Find it in two weighings to start the freight lift. Choose the first weighing.',['1 vs 2','1–2 vs 3–4','1–3 vs 4–6','1–4 vs 5–8','Leave'])
+    if(size===4||size==null)return
+    const n=size+1
+    const result=fake<n?'Left pan rises.':fake<2*n?'Right pan rises.':'The pans balance.'
+    const pairs=[[0,1],[3,4],[6,7],[2,5]]
+    const test=await options('One weighing left',result+' You weighed '+(n===1?'1 vs 2':('1–'+n+' vs '+(n+1)+'–'+(2*n)))+'.',pairs.map(([a,b])=>(a+1)+' vs '+(b+1)).concat('Leave'))
+    if(!pairs[test])return
+    const [a,b]=pairs[test]
+    const weight=fake===a?'Left pan rises.':fake===b?'Right pan rises.':'The pans balance.'
+    const notes='First weighing: '+result+'  '+(a+1)+' vs '+(b+1)+': '+weight
+    const tray=await options('Which tray holds the light seal?',notes,['1–3','4–6','7–9','Leave'])
+    if(tray===3||tray==null)return
+    const guess=await options('Choose the light seal',notes,[1,2,3].map(i=>'Seal '+(3*tray+i)))
+    if(guess==null||3*tray+guess!==fake)return UI.say('Assay desk','The seal does not fit. You can try again.')
+   }else await UI.say('',m.root==='mine'?'You free the counterweight. A cage rattles up the shaft.':'You raise the sluice. Water turns the old lift wheel.')
+   flags()[key]=1;AUD.sfx('door')
+   if(m.root==='ruins'){addItem('elixir',1);await UI.say('','A sealed flask rolls out of the lift cage. You found an Elixir. It restores one ally’s HP and MP.')}
+   await UI.say('Express lift','B1 and B3 are now connected. Look for the brass cage near the stairs on either floor.')
+   saveGame()
+   return
+  }
+  if(!flags()[key])return UI.say('Express lift','Out of service. '+({mine:'Release the counterweight',spire:'Check the seals at the assay desk',ruins:'Raise the sluice'})[m.root]+' on B2. Look for the crossed tools on your map.')
+  const up=m.level===3
+  if(await options('Express lift','This lift skips the middle level.',[up?'Ride up to B1':'Ride down to B3','Stay here'])!==0)return
+  await Field.fadeOut()
+  if(up)Field.enter(deep.entry,...MAPS.world.doors[deep.entry])
+  else Field.enter(deep.id,...deep.arrival,1)
+ }
  prepare=()=>{
   base(C.seed)
   const world=MAPS.world,rows=world.rows.map(x=>[...x])
   world.leg={...world.leg};world.name=C.region
   for(const [x,y,ch] of C.road)rows[y][x]=ch
   for(const [i,d] of C.dungeons.entries()){
-   dungeon(d)
+   dungeon(d);stack(d)
    ids[i+4]=d.map;sites[i+4]=d.site;towns[i+4]=d.name
    const [x,y]=d.site;rows[y][x]=d.symbol
    world.leg[d.symbol]=L('wruins',1,{enter:d.map})
@@ -78,8 +155,13 @@ const Campaign = window.book && (() => {
  objective=()=>{
   const g=goal(),m=Field.map
   if(!g)return C.title+' · Fin'
-  if(m.id===g.map)return compass(position(g))+' '+g.label
-  const name=MAPS[g.map].name
+  if(m.id===g.map)return (m.level?'B'+m.level+' ':'')+compass(position(g))+' '+g.label
+  if(m.level){
+   const deeper=g.map===m.root
+   const lift=flags()[m.express]&&(deeper?m.level===1:m.level===3)
+   return 'B'+m.level+' '+compass(lift?m.mark:deeper?m.down:m.up)+' '+(lift?'Express lift':deeper?'Descend':m.level===1?'Outside':'Ascend')
+  }
+  const name=MAPS[g.map].title||MAPS[g.map].name
   return m.id==='world'?compass(sites[targetSite()])+' '+name:(m.passage?'Either stair':m.inside?'Exit':'South exit')+' → '+name
  }
  function sideStage(s){return s.steps.findIndex((_,i)=>!flags()[s.id+i])}
@@ -121,8 +203,10 @@ const Campaign = window.book && (() => {
   }
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){
    const {L}=Field.cell(x,y)
-   if(L.exit||L.door||L.save)mark(x,y,'#ffe9cd',L.exit?'↓':L.save?'S':m.passage||m.links?.[[x,y]]?.[0].endsWith('Hall')?'↕':m.links?.[[x,y]]?.[0].endsWith('Inn')?'I':'F')
+   if(m.level&&(L.exit||L.door||L.save))mark(x,y,'#ffe9cd',L.exit?'↑':L.door?'↓':'S')
+   else if(L.exit||L.door||L.save)mark(x,y,'#ffe9cd',L.exit?'↓':L.save?'S':m.passage||m.links?.[[x,y]]?.[0].endsWith('Hall')?'↕':m.links?.[[x,y]]?.[0].endsWith('Inn')?'I':'F')
   }
+  if(m.level)mark(...m.mark,flags()[m.express]?'#70ff9b':'#ffbd62',m.level===2?'⚒':'↕')
   if(world)for(let i=1;i<sites.length;i++){
    const [x,y]=sites[i]
    c.font='bold 16px Georgia';c.textAlign='center';c.lineWidth=4;c.strokeStyle='#081831'
@@ -135,7 +219,7 @@ const Campaign = window.book && (() => {
   }
   if(g&&(world||g.map===m.id))mark(...(world?sites[targetSite()]:position(g)),'#ffcd60','◆')
   mark(Field.px,Field.py,'#fff','☆')
-  UI.el('div','small','☆ You　<span style="color:#ffcd60">◆ Story</span>　<span style="color:#9afaff">✦ Optional</span>'+(world?'':'<br>I  Inn　F  Forge　↕ Passage　S  Save　↓  Exit'),panel)
+  UI.el('div','small','☆ You　<span style="color:#ffcd60">◆ Story</span>　<span style="color:#9afaff">✦ Optional</span>'+(world?'':m.level?'<br>↑ Return　↓ Deeper　S Save　↕ Lift　⚒ Repair':'<br>I  Inn　F  Forge　↕ Passage　S  Save　↓  Exit'),panel)
   const [,who,desc]=journal()[0]
   UI.el('p','small gold',esc(desc),panel)
   for(const [,name,text] of journal().slice(1,-1))UI.el('p','small','<b>'+esc(name)+'</b> · '+esc(text),panel)
@@ -252,5 +336,5 @@ const Campaign = window.book && (() => {
   await perform(lines.slice(lines.findIndex(line=>line[0]==='choice')+1))
   await UI.say(C.title,'Fin  ◆  '+Game.s.end)
  }
- return {goal,play,epilogue,perform,sideStage,position,journal}
+ return {freight,goal,play,epilogue,perform,sideStage,position,journal}
 })()

@@ -21,7 +21,7 @@ const Battle = {
     const count = {};
     ids.forEach(id => count[id] = (count[id] || 0) + 1); const seen = {};
     ids.forEach((id, i) => {
-      const E = DB.ENEMIES[id]; seen[id] = (seen[id] || 0) + 1;
+      const E = opts.enemyProfile?.[id] || DB.ENEMIES[id]; seen[id] = (seen[id] || 0) + 1;
       const T = DB.TUNE, ehp = Math.round(E.hp * (E.boss ? T.bossHp : T.hp));
       const u = { side: 'e', eid: id, E, name: E.name + (count[id] > 1 ? ' ' + 'ABCD'[seen[id] - 1] : ''), hp: ehp, mhp: ehp, dmgMul: E.boss ? T.bossDmg : T.dmg, mp: 999, mmp: 999, str: E.str, mag: E.mag, def: E.def, mdef: E.mdef, spd: E.spd, atk: E.str * 3, st: {}, aura: null, charge: null, ko: false, slot: i, n: ids.length, alpha: 1 };
       B.foes.push(u); B.units.push(u);

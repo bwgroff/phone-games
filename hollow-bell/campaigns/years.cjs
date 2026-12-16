@@ -32,7 +32,7 @@ beat('school','monastery','lead','Tess · red coat','Cross the canal in Vesper. 
  fight('trooper','scout','trooper'),
  say('Tess','Take the ridge road northeast to Deepwell. Release the brake in the west pit first. If the lift jams, look for Nell. She’s our mechanic.'),
  ['chapter',1,'Choose a specialty for Linn in Menu → Training.'],heal])
-beat('brake','mine',[4,22],'West brake','Deepwell lies north of the bend in the west road. Take the west tunnel and tap the brass brake.',[
+beat('brake','mine',[4,22],'West brake','Deepwell lies north of the bend in the west road. Descend to the third level. Take the west tunnel to the brass brake.',[
  bell,shake,n('The lift drops a few feet and stops. Someone bangs on the floor of the cage.'),
  rook('Hello? Can you hear me?'),
  say('Woman','Yes! There’s a second brake on the other side. You should be able to cross now.'),
@@ -53,9 +53,9 @@ beat('drill','mine',[15,5],'Stop the Borer','Follow the upper tunnel west to the
  nell('I thought the Mint was here to inspect the place. I let them in.'),
  linn('Tess said the drill hadn’t run in years. Does she know what it was built for?'),
  nell('She’s got the original plans in her office. Let’s ask her.'),
- ['recruit','mira','mareth','tide'],['music','dungeon'],heal,
+ ['recruit','mira','mareth','tide'],['music','dungeon'],
  ['chapter',2,'Rook can specialize. Nell can delay enemies. Orin can master a brewing technique in Menu → Still.'],
- n('You ride the lift back to the surface.'),['warp','world',12,10,0]])
+ nell('We still have to climb out. If you released the counterweight in the blind shaft, the cage by the south stairs will take us up.')])
 beat('route','monastery','lead','Tess · red coat','Bring the printout back to Tess across the canal in Vesper.',[
  say('Tess','The date on this slip is twenty-three years ago today. Remember that early frost?'),
  rook('Dad lost half his wheat. He still talks about it.'),
@@ -89,10 +89,10 @@ beat('tide','town','lead','Aster · red coat','In Shoal follow the market to the
  rook('Can you get us into the Mint?'),
  say('Aster','I can open the east lock for you. Follow the coast northwest. I’ll send someone ahead.'),
  ['give','hipotion',2],heal],{when:'sea'})
-beat('firebox','spire',[4,9],'West furnace','At the Mint take the west passage. Set the furnace regulator.',[
+beat('firebox','spire',[4,9],'West furnace','At the Mint descend to the third level and take the west passage. Set the furnace regulator.',[
  nell('The guards have barricaded the stairs. We can get around them if we shut off the steam.'),
  fight('lancer','scout','lancer'),['dial','Furnace regulator',[0,0,0],[3,2,1]],bell,shake,nell('That did it. We can cross the upper gallery now.')],{when:'north',switch:true})
-beat('sluice','spire',[26,15],'East sluice','At the Mint follow the east grating around the reservoir. Open the sluice.',[
+beat('sluice','spire',[26,15],'East sluice','On the third level of the Mint follow the east grating around the reservoir. Open the sluice.',[
  n('The water is up to your knees. Something brushes past Orin’s boot.'),fight('crab','eel','crab'),['dial','Tide regulator',[2,2,2],[1,3,0]],bell,shake,
  orin('Next time we’re taking the stairs.')],{when:'sea',switch:true})
 beat('mint','spire',[15,5],'The Comptroller','Cross the upper gallery toward the central press. Tap the Comptroller. Carry healing supplies.',[
@@ -105,10 +105,10 @@ beat('mint','spire',[15,5],'The Comptroller','Cross the upper gallery toward the
  nell('Let me see. Yes. My mother used to joke that I was born on a day that didn’t exist.'),
  orin('If we undo those three days, what happens to the people born then?'),
  nell('I don’t know. I’d like to find out before we do it.'),
- ['attune','gaius'],['chapter',3,'Nell can now specialize in Menu → Training.'],heal,
+ ['attune','gaius'],['chapter',3,'Nell can now specialize in Menu → Training.'],
  when('north',n('A message arrives from Shoal. By the time the warning reached the boats, all six crews had died.')),
  when('sea',n('A message arrives from Rime. The nurses got twelve people out. The patients left in the ward died at dusk.')),
- ['warp','world',26,11,0]])
+ rook('Back to the south stairs. If we have the freight seal, we can take the express cage.')])
 beat('reckoning','monastery','lead','Return to Tess','Return to Vesper. Tess has the plans for the Well of Years.',[
  say('Tess','Kit’s been asking for you. Did you get the plate?'),
  rook('We did. But if we give Kit her years back, Nell might disappear. There are eleven other names on here too.'),
@@ -119,7 +119,7 @@ beat('reckoning','monastery','lead','Return to Tess','Return to Vesper. Tess has
  say('Kit','Nell? You’ll want these back.'),
  nell('Hang on to them for me. I’ll pick them up when we get back.'),
  say('Tess','The west lever opens the walkway. Then pull the east one.')])
-beat('first','ruins',[5,9],'West lever','At the Well of Years walk west around the flooded hall and pull the upper lever.',[
+beat('first','ruins',[5,9],'West lever','On the third level of the Well walk west around the flooded hall and pull the upper lever.',[
  bell,shake,n('A stone panel slides aside. The terms of the loan are engraved underneath.'),
  linn('“If the three days are erased, all who were born during them will cease to exist.”'),
  rook('There has to be more. Help me with the other lever.')],{switch:true})
@@ -228,6 +228,13 @@ const spire={map:'spire',symbol:'J',name:'The Mint',icon:8,site:[26,9],return:[2
  tiles:[[4,9,'L'],[26,15,'K'],[15,27,'P'],[6,8,'P'],[25,8,'P'],[12,23,'m'],[18,23,'m'],[2,21,'m'],[7,27,'m'],[11,19,'m'],[2,8,'m'],[28,21,'m'],[23,27,'m'],[28,13,'m'],[19,18,'m'],[13,7,'m'],[17,7,'m']],
  spots:[{x:15,y:4,cell:12,size:5}]}
 const vault={map:'ruins',symbol:'R',name:'Well of Years',template:'ruins',site:[19,24],rate:[15,21],icon:11}
+const descents=require('./descents.cjs')
+for(const d of [vault,mine,spire]){
+ d.floors=descents[d.map]
+ d.floors[0].profile={hp:.82,power:.9,reward:.26}
+ d.floors[1].profile={hp:.94,power:1,reward:.36}
+ d.profile={hp:1.1,power:1.12,reward:.55}
+}
 module.exports={id:'years',title:'Borrowed Years',subtitle:'THE HOLLOW BELL  •  II',region:'The Vale',version:1,seed:39595,variant:0,start:[14,13],
  economy:{gold:.26,prices:{potion:85,hipotion:230,ether:120,tent:260,chain:340,silkrobe:360,emberrod:395,tiger:420,runeblade:535,stormknuckle:455,frostbrand:480,galedagger:385}},
  roads:[[[12,13],[12,8]],[[26,15],[26,9]],[[19,10],[26,10]]],
