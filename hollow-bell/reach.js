@@ -283,7 +283,7 @@ const SAVE_KEY = window.book ? 'reach-'+book.id+'-v'+book.version : 'hollow2-sav
 function saveGame() { try { Game.s.savedAt = Date.now(); localStorage.setItem(SAVE_KEY, JSON.stringify(Game.s)); return localStorage.getItem(SAVE_KEY) !== null } catch (e) { return false } }
 function savedLabel() { const t = Game.s && Game.s.savedAt; if (!t) return 'Not saved yet'; const d = new Date(t); return 'Saved ' + d.toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' }) + (Date.now() - t > 864e5 ? ' ' + d.toLocaleDateString() : '') }
 function hasSave() { try { return !!localStorage.getItem(SAVE_KEY) } catch (e) { return false } }
-function loadGame() { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s && s.roster) { for (const k in s.inv || {}) if (!DB.ITEMS[k]) delete s.inv[k]; Game.s = s; return true } } catch (e) {} return false }
+function loadGame() { try { const s = JSON.parse(localStorage.getItem(SAVE_KEY)); if (s && s.roster) { for (const k in s.inv || {}) if (!DB.ITEMS[k]) delete s.inv[k]; for(const c of Object.values(s.roster))if(c.equip?.relic==='ring')c.hp=Math.min(c.hp,stats(c).mhp); Game.s = s; return true } } catch (e) {} return false }
 
 /* ---------- UI helpers ---------- */
 const UI = {
@@ -1212,7 +1212,7 @@ Main.title=function(){
  if(window.book){
  t.querySelector('h1').textContent=book.title
  t.querySelector('.letter').textContent=book.subtitle
- row.querySelector('label').textContent=book.region
+ row.querySelector('label').textContent=book.region+' · v1.32'
  t.querySelector('.painting').style.filter='hue-rotate(310deg) saturate(.8)'
  }
  const sound=UI.el('button',null,'♫  Test music',row)

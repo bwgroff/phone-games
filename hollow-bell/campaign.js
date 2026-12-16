@@ -189,14 +189,24 @@ const Campaign = window.book && (() => {
   UI.el('h3',null,esc(m.name),panel)
   const cv=UI.el('canvas',null,null,panel)
   const w=m.rows[0].length,h=m.rows.length,r=12
-  cv.width=w*r;cv.height=h*r
+  const scale=m.quarter?32/r:1
+  cv.width=w*r*scale;cv.height=h*r*scale
   cv.style.cssText='display:block;width:100%;max-height:41vh;object-fit:contain;margin:8px auto'
   const c=cv.getContext('2d'),world=m.id==='world'
+  if(m.quarter){
+   // Snapshot at the review scale without moving the player's camera.
+   const view=Object.assign(Object.create(Field),{forceS:2,fade:0,shakeT:0,cam:()=>({x:0,y:0}),update(){},amb:null,inc:null,steam:[]})
+   c.save()
+   draw.call(view,c,cv.width,cv.height,0)
+   c.restore()
+   c.scale(scale,scale)
+  }
   const mark=(x,y,color,letter)=>{
    c.fillStyle='#081831';c.beginPath();c.arc((x+.5)*r,(y+.5)*r,11,0,Math.PI*2);c.fill()
+   if(letter==='☆'){c.fillStyle=color;c.beginPath();for(let i=0;i<10;i++){const a=i*Math.PI/5-Math.PI/2,d=i%2?4:9;c.lineTo((x+.5)*r+d*Math.cos(a),(y+.5)*r+d*Math.sin(a))}c.closePath();c.fill();return}
    c.textAlign='center';c.font='bold 17px Georgia';c.fillStyle=color;c.fillText(letter,(x+.5)*r,(y+.5)*r+6)
   }
-  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  if(!m.quarter)for(let y=0;y<h;y++)for(let x=0;x<w;x++){
    const cell=Field.cell(x,y)
    c.fillStyle=!cell.walk?(/sea|water|murk/.test(cell.tile)?'#18466a':'#182444'):world?(/road|bridge|planks/.test(cell.tile)?'#e5b767':y<10?'#a6c6cf':'#689272'):'#648485'
    c.fillRect(x*r,y*r,r,r)
@@ -240,7 +250,7 @@ const Campaign = window.book && (() => {
   let b=$('#guide')
   if(Game.mode!=='field'||Field.busy){b?.remove();return}
   if(!b){b=UI.el('button','win fbtn');b.id='guide';b.onclick=()=>{Field.path=[];Field.pending=null;openAtlas()}}
-  const text=objective();if(b.textContent!==text)b.textContent=text
+  const text=(Field.map.quarter?'Map · ':'')+objective();if(b.textContent!==text)b.textContent=text
  }
  const draw=Field.draw
  Field.draw=function(ctx,w,h,dt){

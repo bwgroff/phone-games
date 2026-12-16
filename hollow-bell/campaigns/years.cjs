@@ -162,7 +162,7 @@ const towns=[
 towns[1].loss='We got twelve out before the floor began to shake. I’ve been writing to the other families all night.'
 towns[2].loss='The boats drifted in on the tide. We found no one alive on board.'
 const relics={
- ring:{name:'Millwright’s Cuff',hpPct:.45,def:5,desc:'+45% max HP and +5 defense.'},
+ ring:{name:'Millwright’s Cuff',hpPct:.12,def:2,desc:'+12% max HP and +2 defense.'},
  wing:{name:'Choir Wing',spd:5,startHaste:true,desc:'+5 speed. Begin each fight with Haste.'},
  eye:{name:'Storm Lens',magPct:.4,mpHit:5,desc:'+40% magic. Basic hits recover 5 extra MP.'},
  second:{name:'Second Hand',twin:true,drain:.2,desc:'Strike twice and drain 20% of physical damage as HP.'}
