@@ -345,6 +345,8 @@ const Field = {
 
   enter(id, x, y, dir, quiet) {
     const S = Game.s, M = MAPS[id];
+    // Saves on the former eastern road or headland land at the port gate.
+    if(id==='world'&&x>=28&&y>=12&&y<=17&&M.rows[y]?.[x]==='~')[x,y]=[28,15]
     if(M.quarter)[x,y]=Quarters.landing(M,x,y)
     if(M.arrival&&M.rows[y]?.[x]==='@')[x,y]=M.arrival
 
@@ -895,9 +897,14 @@ function build(seed){
  if(x!==a)x+=Math.sign(a-x);else y+=Math.sign(b-y)
  }while(true)
  }}
- route([9,15],[12,15],[12,13],[16,13],[16,15],[27,15],[27,16],[29,16],[29,15])
+ route([9,15],[12,15],[12,13],[16,13],[16,15],[29,15])
  route([19,6],[19,10],[20,10],[20,12],[19,12],[19,18],[18,18],[18,22],[19,22],[19,24])
- tiles[15][24]='=';tiles[20][18]='|';tiles[15][28]='-';tiles[15][27]='-';tiles[16][27]='-'
+ tiles[15][24]='=';tiles[20][18]='|'
+ // The port sits on a point at the head of a tidal inlet.
+ for(const [y,lo,hi] of [[12,33,34],[13,31,35],[14,30,38],[15,30,38],[16,29,38],[17,30,32]]){
+  for(let x=lo;x<=hi;x++)tiles[y][x]='~'
+ }
+ tiles[16][27]='.';tiles[16][28]='s';tiles[14][29]='s';tiles[13][30]='s'
   sites.forEach(([x,y],i)=>{tiles[y][x]='-MFWR'[i]})
  map('world',tiles,LEG.world,{name:'The Reach',music:'crossing',canSave:true,doors:{monastery:[10,16,1],town:[10,16,1],frost:[10,16,1],ruins:[10,18,1]},zone:'plains',zones:[[0,0,38,10,'snow'],[0,11,13,18,'hills']],rate:[21,30]})
  // Each town has an independent street plan, service doors and a local errand.
@@ -1214,7 +1221,7 @@ Main.title=function(){
  if(window.book){
  t.querySelector('h1').textContent=book.title
  t.querySelector('.letter').textContent=book.subtitle
- row.querySelector('label').textContent=book.region+' · v1.34.1'
+ row.querySelector('label').textContent=book.region+' · v1.34.2'
  t.querySelector('.painting').style.filter='hue-rotate(310deg) saturate(.8)'
  }
  const sound=UI.el('button',null,'♫  Test music',row)
@@ -1951,7 +1958,21 @@ function atlas(M){
  pen.restore()
  }
  ValeArt.relief(c,tile,rand,pen)
- for(let i=1;i<sites.length;i++){const [x,y]=sites[i];stamp(c,land,MAPS[ids[i]]?.icon??(i+7),x*T+16,y*T+26,75)}
+ for(let i=1;i<sites.length;i++){
+  const [x,y]=sites[i],port=ids[i]==='town',X=x*T+16,Y=y*T+26
+  if(port){
+   c.save();c.translate(X,Y)
+   for(const [a,b,len] of [[8,-5,45],[-19,8,46]]){
+    c.fillStyle='#17394d99';c.fillRect(a,b+3,len,7)
+    c.fillStyle='#502f29';c.fillRect(a,b,len,7)
+    for(let u=1;u<len;u+=4){c.fillStyle='#d69957';c.fillRect(a+u,b+1,3,5)}
+    for(let u=7;u<len;u+=11){c.fillStyle='#5b392d';c.fillRect(a+u,b-2,3,4);c.fillStyle='#ffda87';c.fillRect(a+u,b-2,3,1)}
+   }
+   c.restore()
+   stamp(c,land,15,X+83,Y+7,33)
+  }
+  stamp(c,land,MAPS[ids[i]]?.icon??(i+7),X+(port?4:0),Y+(port?10:0),75)
+ }
  return {M,cv}
 }
 const localDraw=Field.draw
