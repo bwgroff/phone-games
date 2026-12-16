@@ -327,7 +327,7 @@ const UI = {
       if (opts.back !== false) { const b = UI.el('button', 'opt', '<span class="dim">Back</span>', box); b.onclick = () => { AUD.sfx('back'); w.remove(); res(null) } }
       const leave=[...box.querySelectorAll('button')].find(btn=>/^(Back|Close|Cancel)$/.test(btn.textContent.trim()))
       if(leave)leave.dataset.dismiss='yes'
-      for(const b of box.querySelectorAll('.desc'))if(b.textContent.startsWith('Auto-perform timed'))b.textContent='Skip timed techniques and score two successes out of three.'
+      for(const b of box.querySelectorAll('.desc'))if(b.textContent.startsWith('Auto-perform timed'))b.textContent='Skip timed techniques and score two successes.'
       if (Game.auto && items.length) setTimeout(() => { const f = items.find(i => !i.disabled); w.remove(); res(f ? (f.value !== undefined ? f.value : f.label) : null) }, 5);
     });
   },
@@ -1212,7 +1212,7 @@ Main.title=function(){
  if(window.book){
  t.querySelector('h1').textContent=book.title
  t.querySelector('.letter').textContent=book.subtitle
- row.querySelector('label').textContent=book.region+' · v1.32'
+ row.querySelector('label').textContent=book.region+' · v1.33'
  t.querySelector('.painting').style.filter='hue-rotate(310deg) saturate(.8)'
  }
  const sound=UI.el('button',null,'♫  Test music',row)
@@ -1263,7 +1263,7 @@ const combos={shatter:'Shatter · double damage',freeze:'Freeze · stop their tu
 function preview(u,t,skill,id){
  const spec=id
  const el=spec?spec.el:skill?kit[u.id][2]:null,e=t.E,ice=el==='ice',phys=!skill||ice||!!spec?.phys
- let n=spec?.phys?u.atk*spec.phys*100/(100+(t.st.rend?.5:1)*t.def*2.5):phys?u.atk*(ice?1.1:1)*100/(100+(t.st.rend?.5:1)*t.def*2.5):(spec?.mag||(el==='water'?12:22))*(u.mag+10)*10/(100+t.mdef*2.5)
+ let n=spec?.phys?u.atk*spec.phys*100/(100+(t.st.rend?.5:1)*t.def*2.5):phys?u.atk*(ice?1.1:1)*100/(100+(t.st.rend?.5:1)*t.def*2.5):(spec?.mag||(el==='water'?12:22))*(u.mag+10)*10/(100+(spec?.pierce?0:t.mdef*2.5))
  let notes=[]
  n*=u.dmgMul||1; if(u.st.valor)n*=1.3
  if(t.st.ward&&!spec?.pierce)n*=.6
@@ -1283,12 +1283,12 @@ function preview(u,t,skill,id){
 // Optional manual techniques. The battle loop awaits the trial, so a boss keeps
 // its HP, auras and queued action until the result is applied.
 const trials={
- prism:['Prism','Find the odd gem three times before the light fades. Each match powers up one ray.','Three matches blind the target.'],
- duel:['Duel','Read the opponent’s three tells. Tap the matching guard before each hit.','Two parries delay the enemy. Three also cancel a charge.'],
+ prism:['Prism','Tap the odd gem for 5 seconds. First miss ends the streak. Keep all earned power.','3 blind · 6 ignore magic defense and Ward.'],
+ duel:['Duel','Three flashes. Pick a drill. Multipliers apply to each parry.','Two parries delay the enemy. Three also cancel a charge.'],
  dial:['Time slip','Stop the hand inside the gold arc. Three passes. Each catch delays your target.','Three catches also give your team Haste.']
 }
 const talents={
- sera:[['Refraction','Each Prism match also deals 15 light damage to every other foe.'],['Afterglow','Each Prism match heals every active ally for 5% of max HP.']],
+ sera:[['Refraction','Each Prism match also deals 15 light damage to every other foe.'],['Afterglow','Heal allies by 5% per match, up to 20%.']],
  kael:[['Riposte','Each parry adds another 40% of Attack to Duel.'],['Sanctuary','Two parries give the whole party 40% damage reduction for two turns.']],
  mira:[['Borrowed time','Once per battle, two catches give Nell another turn immediately.'],['Rewind','Each catch restores 2 MP to every other active ally.']]
 }
@@ -1313,98 +1313,156 @@ Menu.training=async function(){
  await train(id)
  }
 }
+const prismPower=n=>14+9*Math.min(n,3)+12*Math.max(0,n-3)
+function prismScore(n){
+ return n+' matched · ×'+(prismPower(n)/14).toFixed(1)+(n>=6?' · Pierce':n>=3?' · Blind':'')
+}
+const duelModes=[
+ ['Line','Match the bright stroke.',1],
+ ['Cell','Match its square on the pad.',1.2],
+ ['Cross','Match both in either order.',1.55],
+ ['Feint','Watch the cue. The required controls change each round.',1.8]
+]
 function trial(u,t,id){
- const [title,how,prize]=trials[id],isLight=id==='prism',duel=id==='duel'
+ const [title,how,prize]=trials[id],light=id==='prism',duel=id==='duel'
  return new Promise(resolve=>{
  const cover=UI.el('div','trialCover','')
  const box=UI.el('div','win trial','',cover)
  const face=GFX.monster(t.E.tpl,t.E.pal,96)
  UI.el('div','matchup','<img src="'+portrait(u.id)+'"><span>'+u.name+'  ×  '+esc(t.name)+'</span><img src="'+face.toDataURL()+'">',box)
- UI.el('h2','',title,box)
+ const heading=UI.el('h2','',title,box)
  const prompt=UI.el('p','',how,box)
  const bar=UI.el('div','sand','<i></i>',box).firstChild
  const arena=UI.el('div','arena25','',box)
  const score=UI.el('div','marks',prize,box)
  const passive=talents[u.id][talent(u.id)]
- if(passive)UI.el('small','',passive.join(' · '),box)
- let hits=0,round=0,frame,open=true,active=false,end,needle,phase=0,answer,symbols=false
+ const tip=UI.el('small','',passive?passive.join(' · '):'',box)
+ let hits=0,round=0,frame,open=true,active=false,end,needle,phase=0,symbols=false,mode=0,duration,serial=0
  function finish(cancel=false){
- if(!open)return
- open=false;cancelAnimationFrame(frame)
- if(cancel){cover.remove();resolve(null);return}
- prompt.textContent=['Glancing hit','Good','Great','Perfect'][hits]+' · '+hits+'/3'
- arena.style.pointerEvents='none';setTimeout(()=>{cover.remove();resolve(hits)},480)
+  if(!open)return
+  open=false;cancelAnimationFrame(frame)
+  if(cancel){cover.remove();resolve(null);return}
+  prompt.textContent=light?prismScore(hits):['Glancing hit','Good','Great','Perfect'][hits]+' · '+hits+'/3'
+  arena.style.pointerEvents='none'
+  setTimeout(()=>{cover.remove();resolve(duel?{hits,mode}:hits)},480)
  }
  function mark(ok){
- if(!active||!open)return
- active=false;round++;hits+=+ok
- score.textContent='◆ '.repeat(hits)+'× '.repeat(round-hits)+'◇ '.repeat(3-round)
- AUD.sfx(ok?'ok':'miss');if(ok)buzz(18)
- arena.style.opacity='.46'
- if(round===3)return finish()
- setTimeout(()=>{if(open)next()},230)
+  if(!active||!open)return
+  active=false;round++;hits+=+ok
+  AUD.sfx(ok?'ok':'miss');if(ok)buzz(14)
+  if(light){
+   if(!ok){score.textContent='Miss · streak banked';return finish()}
+   score.textContent=prismScore(hits)
+   return next()
+  }
+  score.textContent='◆ '.repeat(hits)+'× '.repeat(round-hits)+'◇ '.repeat(3-round)
+  arena.style.opacity='.46'
+  if(round===3)return finish()
+  setTimeout(()=>{if(open)next()},230)
  }
  function next(){
- active=true;arena.style.opacity='1';arena.replaceChildren()
- answer=Math.floor(Math.random()*(isLight?9:3))
- if(isLight){
- arena.className='arena25 gems'
- const hue=Math.floor(Math.random()*360)
- for(let i=0;i<9;i++){
- const btn=UI.el('button','',symbols?(i===answer?'X':'O'):'',arena)
- btn.style.setProperty('--gem',((hue+(i===answer?[86,58,36][round]:0))%360)+'deg')
- btn.setAttribute('aria-label','Gem '+(i+1))
- btn.onclick=()=>mark(i===answer)
- }
- }else if(duel){
- end=performance.now()+[2300,1800,1450][round]
- arena.className='arena25 parry'
- const names=['Left','High','Right'],icons=['←','↑','→']
- UI.el('div','tell',icons[answer]+' '+names[answer],arena)
- for(let i=0;i<3;i++)UI.el('button','',icons[i]+'<br>'+names[i],arena).onclick=()=>mark(i===answer)
- }else{
- end=performance.now()+2600
- arena.className='arena25 clock25'
- needle=UI.el('div','dial25','<i></i>',arena).firstChild
- phase=0
- UI.el('button','','Stop',arena).onclick=()=>mark(phase>=.43&&phase<=.57)
- }
+  active=true;arena.style.opacity='1';arena.replaceChildren()
+  const turn=++serial,random=n=>Math.floor(Math.random()*n)
+  function valid(){
+   if(!open||turn!==serial||!active)return false
+   if(performance.now()<end)return true
+   if(light)finish();else mark(false)
+   return false
+  }
+  if(light){
+   arena.className='arena25 gems'
+   const hue=random(360),answer=random(9),delta=Math.max(22,80-10*hits)
+   for(let i=0;i<9;i++){
+    const btn=UI.el('button','',symbols?(i===answer?'X':'O'):'',arena)
+    btn.style.setProperty('--gem',((hue+(i===answer?delta:0))%360)+'deg')
+    btn.setAttribute('aria-label','Gem '+(i+1)+(symbols?(i===answer?' X':' O'):''))
+    btn.onclick=()=>{if(valid())mark(i===answer)}
+   }
+  }else if(duel){
+   const cell=random(9),line=random(3),task=mode===3?random(3):mode
+   const needed=new Set(task===2?['Line','Cell']:[duelModes[task][0]])
+   const cue=()=>{prompt.textContent='Match '+[...needed].join(' + ')}
+   cue()
+   arena.className='arena25 blade'
+   const grid=UI.el('div','bladeGrid','',arena)
+   for(let i=0;i<9;i++){
+    const tile=UI.el('div',i===cell?'lit':'','',grid)
+    for(let j=0;j<3;j++)UI.el('i',i===cell&&j===line?'flare':'','',tile)
+   }
+   const controls=UI.el('div','guards','',arena)
+   if(mode===3&&random(2))controls.style.flexDirection='row-reverse'
+   for(const key of mode===0?['Line']:mode===1?['Cell']:['Line','Cell']){
+    const pad=UI.el('div',key==='Cell'?'cellPad':'linePad','',controls)
+    if(!needed.has(key))pad.classList.add('rest')
+    const icons=['╱','━','╲']
+    for(let i=0;i<(key==='Cell'?9:3);i++){
+     const btn=UI.el('button','',key==='Cell'?String(i+1):icons[i],pad)
+     btn.disabled=!needed.has(key)
+     btn.setAttribute('aria-label',key+' '+(i+1))
+     btn.onclick=()=>{
+      if(!valid()||!needed.has(key))return
+      if(i!==(key==='Cell'?cell:line))return mark(false)
+      needed.delete(key);btn.classList.add('caught')
+      if(!needed.size)return mark(true)
+      pad.classList.add('rest');cue();buzz(10)
+     }
+    }
+   }
+   duration=[1700,1450,1200][round]+(task===2?650:task===1?170:0)+(mode===3?250:0)
+   end=performance.now()+duration
+  }else{
+   duration=2600;end=performance.now()+duration
+   arena.className='arena25 clock25'
+   needle=UI.el('div','dial25','<i></i>',arena).firstChild
+   phase=0
+   UI.el('button','','Stop',arena).onclick=()=>{if(valid())mark(phase>=.43&&phase<=.57)}
+  }
  }
  function tick(now){
- if(!open)return
- const left=Math.max(0,end-now)
- bar.style.width=Math.min(100,100*left/(isLight?6500:duel?[2300,1800,1450][round]:2600))+'%'
- if(active&&!duel&&!isLight){
- phase=((2600-left)/[1900,1600,1300][round])%1
- needle.style.transform='rotate('+(360*phase-180)+'deg)'
+  if(!open)return
+  const left=Math.max(0,end-now)
+  bar.style.width=Math.min(100,100*left/duration)+'%'
+  if(active&&!duel&&!light){
+   phase=((2600-left)/[1900,1600,1300][round])%1
+   needle.style.transform='rotate('+(360*phase-180)+'deg)'
+  }
+  if(left<=0){if(light)return finish();if(active)mark(false)}
+  if(open)frame=requestAnimationFrame(tick)
  }
- if(left<=0){if(isLight)return finish();if(active)mark(false)}
- if(open)frame=requestAnimationFrame(tick)
+ function start(i){
+  mode=i;tip.hidden=true;tip.style.display='none';box.classList.add('playing')
+  prompt.textContent=light?'Tap the odd gem':'Stop in the gold arc'
+  if(duel)heading.textContent='Duel · '+duelModes[i][0]
+  score.textContent=light?'3 blind · 6 pierce':'◇ ◇ ◇'
+  duration=5000;end=performance.now()+duration;next();frame=requestAnimationFrame(tick)
  }
- if(isLight)UI.el('button','', 'Show shape clues',arena).onclick=e=>{symbols=!symbols;e.currentTarget.textContent=symbols?'Shape clues on':'Show shape clues'}
- UI.el('button','ready','Begin',arena).onclick=()=>{
- prompt.textContent=isLight?'Tap the odd gem':duel?'Match the guard':'Stop in the gold arc'
- score.textContent='◇ ◇ ◇';end=performance.now()+6500;next();frame=requestAnimationFrame(tick)
- }
+ if(light)UI.el('button','', 'Show shape clues',arena).onclick=e=>{symbols=!symbols;e.currentTarget.textContent=symbols?'Shape clues on':'Show shape clues'}
+ if(duel){
+  duelModes.forEach(([label,hint,mul],i)=>{
+   const btn=UI.el('button',i?'':'ready',label+' · ×'+mul+'<small>'+hint+'</small>',arena)
+   btn.onclick=()=>start(i)
+  })
+ }else UI.el('button','ready','Begin',arena).onclick=()=>start(0)
  UI.el('button','','Back',arena).onclick=()=>finish(true)
- cover.onpointerdown=e=>{if(e.target===cover&&round===0&&!end)finish(true)}
+ cover.onpointerdown=e=>{if(e.target===cover&&!end)finish(true)}
  })
 }
-function trialAttack(id,hits,u){
- if(id==='prism')return {mag:14+hits*9,el:'holy'}
- if(id==='duel')return {phys:1+hits*(talent(u.id)===0?1.05:.65)}
+function trialAttack(id,hits,u,mode=0){
+ if(id==='prism')return {mag:prismPower(hits),pierce:hits>=6,el:'holy'}
+ if(id==='duel')return {phys:1+hits*duelModes[mode][2]*(talent(u.id)===0?1.05:.65)}
  return {mag:12+hits*4,el:'bolt'}
 }
-async function resolveTrial(u,t,id,hits){
+async function resolveTrial(u,t,id,result){
+ const {hits,mode}=typeof result==='number'?{hits:result,mode:0}:result
  const b=Battle.B,team=Battle.alive('p'),perk=talent(u.id)
- if(!b.fast){AUD.sfx('react');Battle.bigText(trials[id][0]+' · '+hits+'/3','#ffda88')}
+ if(!b.fast){AUD.sfx('react');Battle.bigText(id==='prism'?prismScore(hits):trials[id][0]+' · '+hits+'/3','#ffda88')}
  if(id==='duel')await Battle.lunge(u)
  else Battle.castFx(u,id==='prism'?'holy':'bolt')
- await Battle.strike(u,t,trialAttack(id,hits,u))
+ await Battle.strike(u,t,trialAttack(id,hits,u,mode))
  if(id==='prism'){
- if(hits===3&&!t.ko)t.st.blind=3
+ if(hits>=3&&!t.ko)t.st.blind=3
  if(perk===0&&hits)for(const f of Battle.alive('e'))if(f!==t)Battle.dmg(f,hits*15,'#ffdf82')
- if(perk===1&&hits)for(const p of team)Battle.heal(p,Math.ceil(p.mhp*.05*hits))
+ if(perk===1&&hits)for(const p of team)Battle.heal(p,Math.ceil(p.mhp*.05*Math.min(4,hits)))
  }else if(id==='duel'&&hits>=2){
  if(!t.ko){
  t.next+=Battle.wait(t)*.7
@@ -1423,8 +1481,8 @@ async function resolveTrial(u,t,id,hits){
 
 const schools={brann:['Brews','Private stock'],sera:['Light','Flame · Mend · Prism'],kael:['Blade','Frost · Duel · Guard'],mira:['Time','Rain · Slip · Haste']}
 const arts={
- sera:[['Flame','Burn one foe. Pair with Frost for double damage.',3,'signature'],['Mend','Heal 40% HP and clear blind and slow.',5,'mend'],['Prism','Pick odd gems for light damage and blind.',6,'prism']],
- kael:[['Frost','Slow one foe. Freeze wet or shatter burning.',3,'signature'],['Duel','Parry three tells to hit and disrupt a foe.',5,'duel'],['Guard','Cut damage by 40% until the ally’s second turn.',2,'guard']],
+ sera:[['Flame','Burn one foe. Pair with Frost for double damage.',3,'signature'],['Mend','Heal 40% HP and clear blind and slow.',5,'mend'],['Prism','5s streak. 3 blind, 6 pierce.',6,'prism']],
+ kael:[['Frost','Slow one foe. Freeze wet or shatter burning.',3,'signature'],['Duel','Match flashes. 2 delay, 3 interrupt.',5,'duel'],['Guard','Cut damage by 40% until the ally’s second turn.',2,'guard']],
  mira:[['Rain','Soak all foes for Frost, Flame or Time slip.',3,'signature'],['Time slip','Stop a dial to shock and delay one foe.',5,'dial'],['Haste','Advance one ally and speed up their turns.',4,'haste']]
 }
 function chorus(b){
@@ -1517,7 +1575,8 @@ async function perform(u,id,auto){
  return 1
 }
 function trialRange(u,p,id){
- const low=preview(u,p,true,trialAttack(id,0,u)),high=preview(u,p,true,trialAttack(id,3,u))
+ if(id==='prism')return '3 hits '+preview(u,p,true,trialAttack(id,3,u))+' · 6 hits '+preview(u,p,true,trialAttack(id,6,u))
+ const low=preview(u,p,true,trialAttack(id,0,u)),high=preview(u,p,true,trialAttack(id,3,u,id==='duel'?3:0))
  return low.startsWith('≈')?high.replace('≈','≈'+low.match(/[0-9]+/)[0]+'–'):low
 }
 Battle.pickHit=function(u,skill){
@@ -1734,7 +1793,7 @@ Menu.open=async function(){
  const k=await UI.choose(null,['Items','Equip','Training','Still','Combat guide','Config','Save','Close'].map(label=>({label,right:(label==='Training'&&untrained()||label==='Still'&&labChoice())?'◆':'',disabled:label==='Save'&&!this.canSave()})),{parent:f,grid:true,back:false})
  f.remove()
  if(!k||k==='Close')break
- if(k==='Combat guide')await UI.choose('Combat',[{label:'Close'}],{desc:'Strike hits one foe and restores 3 MP. Light, Blade and Time each have one timed technique and two regular skills. Auto gets one success. Assist gives two and skips timed challenges. Check Training at story milestones. Flame burns, Frost slows, and Rain soaks the enemy group. Pair Flame with Frost on one foe for double damage. After Rain, use Frost to freeze one foe or Flame to blind the group. Strike earns one note and a reaction earns two. Hush spends two to cancel charges. Refrain heals and advances allies. Finale hits all foes and consumes marks for double damage. Each costs three notes.',back:false})
+ if(k==='Combat guide')await UI.choose('Combat',[{label:'Close'}],{desc:'Orin brews while walking. Use tea and heals in Items. Auto saves bombs for bosses. Strike hits one foe and restores 3 MP. Light, Blade and Time each have one timed technique and two regular skills. Auto gets one success. Assist gives two and skips timed challenges. Check Training at story milestones. Flame burns, Frost slows, and Rain soaks the enemy group. Pair Flame with Frost on one foe for double damage. After Rain, use Frost to freeze one foe or Flame to blind the group. Strike earns one note and a reaction earns two. Hush spends two to cancel charges. Refrain heals and advances allies. Finale hits all foes and consumes marks for double damage. Each costs three notes.',back:false})
  else await this[k.toLowerCase()]()
  }
  Game.mode='field'
@@ -1768,7 +1827,7 @@ Battle.autoAct=async function(u){
  if(u.id==='brann'){
  const stock=still().stock
  if(weak&&stock.balm)return brewCommand(u,{key:'balm',target:weak})
- if(stock.cinder&&foes.some(t=>t.aura?.k==='chilled'))return brewCommand(u,{key:'cinder',target:foes.find(t=>t.aura?.k==='chilled')})
+ if(b.opts.boss&&stock.cinder&&foes.some(t=>t.aura?.k==='chilled'))return brewCommand(u,{key:'cinder',target:foes.find(t=>t.aura?.k==='chilled')})
  return this.doCmd(u,'attack',foes[0])
  }
  if(u.id==='sera'&&weak&&u.mp>=5)return perform(u,'mend',weak)
@@ -1955,28 +2014,69 @@ Object.assign(DB.CHARS.brann,{name:'Orin',role:'Alchemist'})
 Object.assign(DB.CHARS.brann.spr,{cloth:'#196556',accent:'#97db72',skin:'#a96040',beard:'#322331'})
 kit.brann=['Cinder','Burn','fire']
 const recipes={
- balm:['Balm',12,'Restore 55% HP to one ally.'],
- cinder:['Cinder bomb',16,'Burn one foe. Combos with Frost.'],
- mist:['Silver mist',26,'Heal all allies for 30% HP.'],
- burst:['Star bomb',26,'Hit every foe for 68 damage.']
+ balm:['Balm',42,'Restore 90 HP to one ally.',90],
+ cinder:['Cinder bomb',108,'180 base fire damage to one foe. Pair with Frost.',180],
+ tea:['Iron tea',66,'Ward one ally for 3 turns (−40% damage). Use before a fight or during it.'],
+ mist:['Silver mist',105,'Restore 165 HP to each standing ally.',165],
+ burst:['Star bomb',144,'260 base fire damage to every foe.',260]
 }
 function still(){
- return Game.s.lab??={stock:{balm:1,cinder:1,mist:0,burst:0},steps:0,progress:0,cursor:0,focus:'cycle',path:null,master:null}
+ const l=Game.s.lab??={stock:{balm:1,cinder:3,mist:0,burst:0},steps:0,progress:0,cursor:0,focus:'cycle',path:null,master:null}
+ l.stock.tea??=0
+ return l
 }
 function formulas(l){
- return ['balm','cinder',...(l.path?[l.path==='herbal'?'mist':'burst']:[])]
+ return ['balm','cinder',...(l.path?[l.path==='herbal'?'mist':'burst']:[]),'tea']
+}
+function brewCost(k,l){
+ const specialist=k==='balm'&&l.path==='herbal'||k==='cinder'&&l.path==='ember'
+ return Math.ceil(recipes[k][1]/((l.master==='quick'?1.5:1)*(specialist?1.5:1)))
 }
 function nextBrew(){
  const l=still(),keys=formulas(l)
  for(let j=0;j<keys.length;j++){
- const i=(l.cursor+j)%keys.length,k=keys[i]
- if(l.focus!=='cycle'&&l.focus!==k)continue
- const shared=l.master==='apothecary'&&k==='balm'
- const count=shared?Game.s.inv.potion||0:l.stock[k]
- if(count>=(shared?12:3))continue
- const speed=(l.master==='quick'?1.5:1)*((k==='balm'&&l.path==='herbal'||k==='cinder'&&l.path==='ember')?1.5:1)
- return {k,i,shared,cost:Math.ceil(recipes[k][1]/speed),label:shared?'Pack potion':recipes[k][0]}
+  const i=(l.cursor+j)%keys.length,k=keys[i]
+  if(l.focus!=='cycle'&&l.focus!==k)continue
+  const shared=l.master==='apothecary'&&k==='balm'
+  const count=shared?Game.s.inv.potion||0:l.stock[k]
+  if(count>=(shared?12:3))continue
+  // Each recipe keeps its own unfinished batch, including on a focus change.
+  l.batches??={[k]:l.progress||0}
+  l.progress=l.batches[k]||0
+  return {k,i,shared,cost:brewCost(k,l),label:shared?'Pack potion':recipes[k][0]}
  }
+}
+function canDrink(c,k){
+ return c.hp>0&&(k==='tea'?!c.ironTea:c.hp<stats(c).mhp)
+}
+Menu.fieldBrews=function(){
+ const l=still()
+ return formulas(l).filter(k=>['balm','mist','tea'].includes(k)&&l.stock[k]).map(k=>({
+  label:recipes[k][0],value:'brew-'+k,right:'Orin ×'+l.stock[k],
+  info:k==='tea'?'Begin next battle with Ward for 3 turns.':recipes[k][2],
+  disabled:!Game.s.party.includes('brann')||Game.s.roster.brann.hp<=0||!partyChars().some(c=>canDrink(c,k))
+ }))
+}
+Menu.drink=async function(k){
+ const l=still(),team=partyChars()
+ if(!this.fieldBrews().some(row=>row.value==='brew-'+k&&!row.disabled))return
+ const whole=k==='mist'
+ const id=await UI.choose(recipes[k][0],whole?[{label:'Heal party',value:'all',info:recipes[k][2]}]:
+ team.map(c=>({value:c.id,label:cname(c.id),disabled:!canDrink(c,k),right:c.hp+'/'+stats(c).mhp+' HP',info:c.ironTea?'Ward ready for next battle':''})))
+ if(!id)return
+ const targets=team.filter(c=>(whole||c.id===id)&&canDrink(c,k))
+ if(!targets.length||!l.stock[k])return
+ l.stock[k]--
+ let restored=0
+ for(const c of targets){
+  if(k==='tea')c.ironTea=true
+  else{
+   const amount=Math.min(recipes[k][3],stats(c).mhp-c.hp)
+   c.hp+=amount;restored+=amount
+  }
+ }
+ AUD.sfx('heal')
+ UI.toast(k==='tea'?cname(id)+' · Ward ready for next battle':'Restored '+restored+' HP')
 }
 function labChoice(){
  const l=still()
@@ -1986,7 +2086,9 @@ function brewStep(){
  if(!Game.s.party.includes('brann'))return
  const l=still(),r=nextBrew()
  l.steps++
- if(r&&++l.progress>=r.cost){
+ if(r)l.batches[r.k]=++l.progress
+ if(r&&l.progress>=r.cost){
+ l.batches[r.k]=0
  l.progress=0;l.cursor=(r.i+1)%formulas(l).length
  if(r.shared)addItem('potion',1)
  else l.stock[r.k]++
@@ -2003,17 +2105,17 @@ Menu.still=async function(){
  for(;;){
  const r=nextBrew(),f=this.frame('Orin · Travelling still'),w=f[1]
  w.innerHTML+='<p class="gold">'+labLine()+'</p><div class="life"><div style="width:'+(r?Math.min(100,100*l.progress/r.cost):100)+'%"></div></div><div class="small">'+[l.path==='herbal'?'Herbalist':l.path?'Embercraft':'Apprentice',l.master==='quick'?'Quick still':l.master?'Apothecary':'',l.steps+' steps'].filter(Boolean).join(' · ')+'</div>'
- const desc=l.master==='apothecary'?'New balms enter the Pack as 150 HP potions, up to 12. Existing balms stay with Orin.':'Only Orin uses these brews. Each holds up to 3. Walking advances the still, even in town.'
+ const desc=l.master==='apothecary'?'New balms enter the Pack as 150 HP potions, up to 12. Existing balms stay with Orin.':'Walk to refill up to 3 per recipe. Use heals and tea in Items.'
  const opts=['cycle',...formulas(l)].map(k=>{
  const shared=k==='balm'&&l.master==='apothecary'
- return {label:(l.focus===k?'◆ ':'')+(k==='cycle'?'Rotate recipes':shared?'Pack potion':recipes[k][0]),value:k,right:k==='cycle'?'Auto':shared?(Game.s.inv.potion||0)+'/12':l.stock[k]+'/3',info:k==='cycle'?'Skip full recipes. Tap a recipe below to focus on it.':shared?'Anyone can use these from Pack.':recipes[k][2]}
+ return {label:(l.focus===k?'◆ ':'')+(k==='cycle'?'Rotate recipes':shared?'Pack potion':recipes[k][0]),value:k,right:k==='cycle'?'Auto':shared?(Game.s.inv.potion||0)+'/12':l.stock[k]+'/3',info:k==='cycle'?'Skip full recipes. Tap a recipe to focus.':brewCost(k,l)+' steps · '+(shared?'Anyone can use these from Pack.':recipes[k][2])}
  })
- if(!l.master)opts.unshift({label:l.path?'Mastery':'Specialize',value:'learn',disabled:!labChoice(),right:labChoice()?'Choose':l.path?'After witness 2':l.steps+'/20 steps'})
+ if(!l.master)opts.unshift({label:l.path?'Mastery':'Specialize',value:'learn',disabled:!labChoice(),right:labChoice()?'Choose':l.path?'Chapter 3':l.steps+'/20 steps'})
  const k=await UI.choose(null,opts,{parent:f[0],desc})
  f[0].remove()
  if(!k)return
  if(k==='learn'){
- const choices=l.path?[['apothecary','Apothecary','Stabilize future balms as shared Potions in the Pack.'],['quick','Quick still','Brew every private recipe 50% faster.']]:[['herbal','Herbalist','Unlock Silver mist for party healing. Brew Balm 50% faster.'],['ember','Embercraft','Unlock Star bomb for group damage. Brew Cinder 50% faster.']]
+ const choices=l.path?[['apothecary','Apothecary','Stabilize future balms as shared Potions in the Pack.'],['quick','Quick still','Brew every private recipe 50% faster.']]:[['herbal','Herbalist','Silver mist heals 165 HP per ally. Brew Balm 50% faster.'],['ember','Embercraft','Star bomb deals 260 base fire damage to all. Brew Cinder 50% faster.']]
  const value=await UI.choose('Choose a permanent branch',choices.map(([value,label,info])=>({label,value,info})))
  if(value&&await UI.choose('Learn '+choices.find(c=>c[0]===value)[1]+'?',[{label:'Learn permanently',value:1}])){
  l[l.path?'master':'path']=value;l.focus='cycle'
@@ -2029,17 +2131,22 @@ async function brewCommand(u,auto){
  const l=still(),b=Battle.B
  const key=auto?.key||await Battle.sub('Brews · '+labLine(),formulas(l).map(k=>({value:k,label:recipes[k][0],right:'×'+l.stock[k],disabled:!l.stock[k],info:recipes[k][2]})))
  if(!key||!l.stock[key])return null
- const healing=key==='balm'||key==='mist',area=key==='burst'||key==='mist'
+ const healing=key==='balm'||key==='mist'||key==='tea',area=key==='burst'||key==='mist'
  let target=auto?.target||await Battle.target(area?(healing?'allies':'enemies'):healing?'ally':'enemy')
  if(!target)return null
+ const targets=(Array.isArray(target)?target:[target]).filter(t=>!t.ko)
+ if(!targets.some(t=>!healing||(key==='tea'?(t.st.ward||0)<3:t.hp<t.mhp))){
+  if(!b.fast)UI.toast('No effect · bottle kept')
+  return null
+ }
  l.stock[key]--
  if(!b.fast){AUD.sfx(healing?'heal':'fire');b.cut={id:u.id,text:recipes[key][0],start:b.t}}
  Battle.castFx(u,healing?'holy':'fire')
  await Battle.sleep(300)
- for(const t of Array.isArray(target)?target:[target]){
- if(healing){Battle.hitFx(t,'heal');Battle.heal(t,Math.ceil(t.mhp*(area?.3:.55)))}
- else if(area){Battle.hitFx(t,'fire');Battle.dmg(t,68,'#ff9362')}
- else await Battle.strike(u,t,{mag:24,el:'fire'})
+ for(const t of targets){
+ if(key==='tea'){t.st.ward=Math.max(t.st.ward||0,3);Battle.pop(t,'Ward','#9edaff')}
+ else if(healing){Battle.hitFx(t,'heal');Battle.heal(t,Math.min(t.mhp-t.hp,recipes[key][3]))}
+ else await Battle.strike(u,t,{mag:recipes[key][3],fixedMag:0,el:'fire'})
  }
  await Battle.sleep(280);return 1
 }

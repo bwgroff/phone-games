@@ -13,6 +13,7 @@ const Battle = {
     for (const id of S.party) {
       const c = S.roster[id], st = stats(c);
       const u = { side: 'p', id, c, name: cname(id), hp: Math.max(0, Math.min(c.hp, st.mhp)), mhp: st.mhp, mp: Math.min(c.mp, st.mmp), mmp: st.mmp, str: st.str, mag: st.mag, def: st.def, mdef: st.mdef, spd: st.spd, atk: st.atk, tr: st, st: {}, ko: c.hp <= 0, chi: 0 };
+      if (c.ironTea && !u.ko) { u.st.ward = 3; delete c.ironTea }
       if (st.startHaste) u.st.haste = 4; if (st.startWard) u.st.ward = 4;
       if (id === 'brann') u.chi = (hasPath(c, 'perfectform') ? 3 : 0) + (st.chiStart || 0);
       u.gUses = {}; for (const g in DB.GADGETS) u.gUses[g] = DB.GADGETS[g].uses + (hasPath(c, 'alchemist') && DB.GADGETS[g].uses < 99 ? 1 : 0);
@@ -95,7 +96,7 @@ const Battle = {
     if (o.phys && src.st.blind && Math.random() < .5) { this.pop(tgt, 'Miss', '#ccc'); if (!B.fast) AUD.sfx('miss'); return { dmg: 0 } }
     let el = o.el || null, base;
     if (o.phys) { const def = o.pierce ? 0 : tgt.def * (tgt.st.rend ? .5 : 1); base = src.atk * o.phys * 100 / (100 + (tgt.side === 'p' ? 2 : 2.5) * def) }
-    else { const mag = o.fixedMag != null ? o.fixedMag : src.mag; base = o.mag * (mag + 10) / 10 * 100 / (100 + (tgt.side === 'p' ? 2 : 2.5) * tgt.mdef) }
+    else { const mag = o.fixedMag != null ? o.fixedMag : src.mag; base = o.mag * (mag + 10) / 10 * 100 / (100 + (tgt.side === 'p' ? 2 : 2.5) * (o.pierce ? 0 : tgt.mdef)) }
     let m = rand(.92, 1.08) * coverMult * (src.dmgMul || 1);
     if (src.st && src.st.valor) m *= 1.3;
     if (src.c && hasPath(src.c, 'laststand') && src.hp < src.mhp * .3) m *= 2;

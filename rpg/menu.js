@@ -32,8 +32,10 @@ const Menu = {
   async items() {
     for (;;) {
       const S = Game.s, list = Object.entries(S.inv).map(([k, n]) => { const I = DB.ITEMS[k]; return { label: I.name, right: '×' + n, value: k, disabled: I.kind !== 'use' || !!I.el || !!I.flee, info: (I.desc || (I.kind !== 'use' ? 'Equipment: use Equip.' : '')) + (I.el || I.flee ? ' (battle only)' : '') } });
-      const hpLine = partyChars().map(c => cname(c.id) + ' ' + c.hp + '/' + stats(c).mhp).join(' · ');
+      if(this.fieldBrews)list.unshift(...this.fieldBrews())
+      const hpLine = partyChars().map(c => cname(c.id) + ' ' + c.hp + '/' + stats(c).mhp + (c.ironTea?' ◆ Ward':'')).join(' · ');
       const [f] = this.frame(); const k = await UI.choose('Items', list.length ? list : [{ label: 'Nothing', disabled: true }], { parent: f, desc: hpLine }); f.remove(); if (!k) return;
+      if(this.drink&&k.startsWith('brew-')){await this.drink(k.slice(5));continue}
       const I = DB.ITEMS[k];
       if (I.tent) { if (!this.canSave()) { UI.toast('Tents work on the world map or at save points.'); continue } useUp(k); healAll(); AUD.sfx('heal'); UI.toast('The party rests.'); continue }
       const id = await this.pickChar('Use ' + I.name + ' on…', true); if (!id) continue;
@@ -189,3 +191,4 @@ function diff(c, slot, k) {
 }
 
 function applyTextSize() { const u = document.getElementById('ui'); if (u) u.style.zoom = Game.opts.big ? 1.15 : '' }
+
