@@ -7,7 +7,7 @@ header,nav,form{display:flex;align-items:center;gap:6px}header{justify-content:s
 main{display:grid;grid-template-columns:1fr 300px;gap:22px;margin-top:12px}
 h1,h2{font:normal 29px Georgia;margin:0}h2{font-size:24px;margin:5px 0}
 small{letter-spacing:2px;text-transform:uppercase;color:#ebc788;font-size:11px}
-input,button,a{color:inherit;background:#1c3343;border:1px solid #3a5160;border-radius:6px;padding:9px 11px;font:inherit;cursor:pointer;text-decoration:none;min-height:42px}
+input,button,a,select{color:inherit;background:#1c3343;border:1px solid #3a5160;border-radius:6px;padding:9px 11px;font:inherit;cursor:pointer;text-decoration:none;min-height:42px}
 input{width:106px}nav{overflow:auto;padding:10px 0}
 .active,button:hover{background:#ffdf9e;color:#14212b}
 #pane{overflow:auto;max-height:76vh}section{min-width:0}#map{position:relative}canvas,#map img{display:block;width:100%;border-radius:6px}
@@ -22,9 +22,11 @@ input{width:106px}nav{overflow:auto;padding:10px 0}
 <form id="search"><input id="seed" aria-label="Seed" required type="number" min="0" max="4294967295"><button>Generate</button></form></header>
 <nav id="seeds"></nav>
 <main><section><div id="pane"><div id="map" class="hidden"></div></div><p id="summary">Loading terrain…</p></section>
-<aside><button id="pins">Show markers</button> <button id="zoom">Zoom in</button> <a id="save">Save JSON</a>
+<aside><button id="pins">Show markers</button> <button id="zoom">Zoom in</button> <button id="routes">Plan route</button>
+<div hidden id="travel"><p>From <select aria-label="From" id="from"></select></p><p>To <select aria-label="To" id="to"></select></p>
+<p id="trip"></p><p>Gold shows the shortest route, counting a ferry as one move. Red marks cliff edges. Mint marks passes and ramps.</p></div>
 <div id="facts" aria-live="polite"></div><div id="list"></div>
-<p>Gold numbers mark towns. Blue letters mark possible dungeon sites. Dotted lines trace ferries. Tap any terrain to see its climate and distance to a settlement.</p></aside></main>
+<p>Gold numbers mark towns. Blue letters mark possible dungeon sites. Dotted lines trace ferries. Tap any terrain to see its climate and distance to a settlement.</p><a id="save">Save JSON</a></aside></main>
 <script>
 /*BUNDLE*/
 const el=id=>document.getElementById(id)
@@ -41,6 +43,56 @@ function show(seed){
  const art=previews[seed]?document.createElement('img'):atlas(m,m).cv
  if(previews[seed]){art.src=previews[seed];art.alt='World '+seed;art.style.aspectRatio=m.width+'/'+(m.height+1)}
  map.replaceChildren(art)
+ const [layer,c]=GFX.canvas(m.width*16,(m.height+1)*16)
+ layer.style.cssText='position:absolute;inset:0;pointer-events:none'
+ map.append(layer)
+ const from=el('from'),to=el('to'),places=[...m.towns,...m.sites]
+ for(const input of [from,to]){
+  input.replaceChildren()
+  for(const p of places)input.append(new Option(p.name,p.i))
+ }
+ to.value=m.sites[0].i
+ const point=i=>WorldGen.coords(i).map(x=>x*16+8)
+ function trace(){
+  c.clearRect(0,0,layer.width,layer.height)
+  c.lineJoin=c.lineCap='round'
+  const line=(points,color,w)=>{
+   c.strokeStyle=color;c.lineWidth=w;c.beginPath()
+   for(const xy of points)c.lineTo(...xy)
+   c.stroke()
+  }
+  for(const [a,b] of m.cliffs){
+   const [x,y]=point(a)
+   line(b===a+1?[[x+8,y-8],[x+8,y+8]]:[[x-8,y+8],[x+8,y+8]],'#ff7958',2.5)
+  }
+  for(const p of [...m.ramps,...m.ranges])line(p.map(point),'#73ffe9',5)
+  const trip=WorldGen.route(m,+from.value,+to.value),path=[]
+  let sails=0,steps=0
+  for(const [k,i] of trip.entries()){
+   if(k){
+    const a=trip[k-1],f=m.ferries.find(p=>p.includes(a)&&p.includes(i))
+    if(f){path.push(...(f[0]===a?f:f.slice().reverse()).slice(1,-1));sails++}
+    else steps++
+   }
+   path.push(i)
+  }
+  line(path.map(point),'#152134',9);line(path.map(point),'#fff398',5)
+  for(const i of [+from.value,+to.value]){
+   c.fillStyle='#fff398';c.beginPath();c.arc(...point(i),10,0,Math.PI*2);c.fill();c.strokeStyle='#192633';c.lineWidth=3;c.stroke()
+  }
+  const count=(n,label)=>n+' '+label+(n===1?'':label==='pass'?'es':'s')
+  const stats=[count(steps,'land step'),count(sails,'ferry ride'),count(trip.filter(i=>m.bridges.includes(i)).length,'bridge'),count(m.ranges.filter(p=>p.slice(1,-1).some(i=>trip.includes(i))).length,'pass')]
+  el('trip').textContent=trip.length?stats.join(' · '):'No route'
+ }
+ from.onchange=to.onchange=trace
+ el('routes').onclick=()=>{
+  const open=el('travel').hidden
+  el('travel').hidden=!open;el('routes').textContent=open?'Hide route':'Plan route'
+  if(open)trace()
+  else c.clearRect(0,0,layer.width,layer.height)
+ }
+ if(!el('travel').hidden)trace()
+
  map.style.width='100%';el('zoom').textContent='Zoom in'
  el('zoom').onclick=()=>{
   const big=map.style.width==='100%'

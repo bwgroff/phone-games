@@ -253,12 +253,14 @@ const ValeArt=(()=>{
    const v=(y*2*w*2+2*x)*4
    const wet=soil(i,j,sea),drift=sin(x*.38+y*.22)+cos(y*.52-x*.13)+sin(x*.14-y*.27)
    let rgb=color(v)
-   if(plan&&wet<.44){
+   // Channels get their own curved banks. Only ocean tiles suppress dry ground.
+   const coast=plan&&wet>0?soil(i,j,k=>k==='~'):wet
+   if(plan&&coast<.44){
     const a=i+.09*drift,b=j+.08*cos(x*.42+y*.16),sun=sin(.1*x+.077*y+sin(.17*x)*2)+.58*cos(y*.24-x*.27+cos(.21*y))+.7*sin(.16*y-x*.06)
     const dune=cl(climate(a,b,dry)+drift*.05-.04)
     const grass=cl(climate(a,b,veld)+.04*drift-.03)
     const jungle=climate(a,b,hot)
-    const mask=cl((.43-wet)*7)
+    const mask=cl((.43-coast)*7)
     if(grass>.01)rgb=mix(rgb,mix([147,116,62],[231,211,114],cl(.48+sun*.095+drift*.1+rand()*.13)),grass*mask)
     if(dune>.01){
      const wave=sin(y*.22+x*.069+2.4*sin(.053*x+.049*y)+1.7*cos(y*.074-x*.037)+.32*sin(x*.18-y*.14))

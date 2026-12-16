@@ -1901,7 +1901,7 @@ function atlas(M,plan=null){
  const W=plan?.width||39,H=plan?.height||31,T=32,[cv,c]=GFX.canvas(W*T,(H+1)*T),tile=(x,y)=>M.rows[y]?.[x]||'~'
  let seed=(plan?plan.seed:Game.s.seed)>>>0
  const rand=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296)
- const water=k=>'~r=|'.includes(k),snow=k=>'*AYF'.includes(k)
+ const water=k=>plan?k==='~':'~r=|'.includes(k),snow=k=>'*AYF'.includes(k)
  const mask=(x,y,test)=>{
  const i=Math.floor(x),j=Math.floor(y),a=x-i,b=y-j
  return (1-b)*((1-a)*test(tile(i,j))+a*test(tile(i+1,j)))+b*((1-a)*test(tile(i,j+1))+a*test(tile(i+1,j+1)))
@@ -1928,6 +1928,7 @@ function atlas(M,plan=null){
  }
  // Roads and bridges occupy the ground plane. Project foreground terrain over them.
  const [,pen]=GFX.canvas(cv.width,cv.height)
+ if(plan)WorldGen.courses(pen,plan)
  const pt=(x,y)=>{
   const X=x*T+16,Y=y*T+16
   if(tile(x,y)!=='-')return [X,Y]
