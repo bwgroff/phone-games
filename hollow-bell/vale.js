@@ -199,6 +199,14 @@ const ValeArt=(()=>{
   const mix=(a,b,t)=>a.map((v,i)=>Math.round(v+(b[i]-v)*cl(t)))
   const data=c.getImageData(0,0,w*2,h*2),p=data.data
   const original=p.slice(),color=x=>[original[x],original[x+1],original[x+2]]
+  // Vesper’s orchard spreads into mixed woods. Tint the ground and crowns
+  // from the same field, with small individual differences between trees.
+  const autumn=(x,y)=>{
+   const grove=Math.hypot((x-153)/139,(y-251)/201)
+   const bend=.20*sin(.049*x+.024*y)+.17*cos(.037*y-.025*x)
+   const patch=.16*sin(.133*x-.074*y)+.11*cos(.176*y+.091*x)
+   return cl(1.47-grove+bend+patch)
+  }
   const peaks=[],trees=[]
   for(let y=0;y<31;y++)for(let x=0;x<39;x++){
    const k=tile(x,y),i=16*x+8,j=16*y+8
@@ -226,7 +234,7 @@ const ValeArt=(()=>{
    const wet=soil(i,j,sea),drift=sin(x*.38+y*.22)+cos(y*.52-x*.13)+sin(x*.14-y*.27)
    let rgb=color(v)
    const cover=cl((f-.13+drift*.044)*1.6)
-   if(cover&&!sea(k))rgb=mix(rgb,snow?[102,148,160]:x<235?[100,81,46]:[27,82,67],cover*.84)
+   if(cover&&!sea(k))rgb=mix(rgb,snow?[102,148,160]:mix([27,82,67],[100,81,46],autumn(x,y)),cover*.84)
    if((f>.18||f>.06&&rand()<.025)&&rand()<.078*cover&&!sea(k)&&!ridge(k)&&!'-MFWRJI'.includes(k)){
     trees.push([x,y,4+floor(rand()*6+cover*3),snow])
    }
@@ -267,10 +275,13 @@ const ValeArt=(()=>{
    ['#48322f','#77392a','#ad4c25','#da7826','#ffb53d','#ffdb68'],
    ['#1b383a','#1a5345','#277351','#52904d','#90b552','#c9d96d'],
    ['#23364a','#294e63','#366b81','#659ba4','#c2e0df','#fff5e2'],
-   ['#193442','#254b48','#27615a','#3d8463','#72a667','#b4cb75']]
+   ['#193442','#254b48','#27615a','#3d8463','#72a667','#b4cb75'],
+   ['#36392a','#615020','#927126','#bd9e33','#e7c644','#fff18e'],
+   ['#283a29','#43562a','#697730','#8e9e39','#bbc448','#e2e279']]
   for(const [x,y,size,snow] of trees){
-   const pine=snow||x>280&&y<305||sin(x*.1+y*.09)+rand()>.97
-   const palette=palettes[snow?2:x<240?0:pine?3:1]
+   const warmth=autumn(x,y)+(rand()-.5)*.33
+   const pine=snow||rand()<cl(.27+.27*sin(x*.07+y*.053)+.26*cos(y*.038-x*.026)+.32*(1-warmth))
+   const palette=palettes[snow?2:pine?3:warmth>.7?0:warmth>.49?4:warmth>.27?5:1]
    c.fillStyle='#11233955';c.fillRect(x-2,y-1,6,2)
    c.fillStyle=palette[0];c.fillRect(x,y-3,1,3)
    const bias=rand()*.8
