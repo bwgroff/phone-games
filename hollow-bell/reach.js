@@ -1897,9 +1897,9 @@ Battle.draw=function(ctx,...args){
 
 // Bake only the ground. Tile data remains authoritative for travel and taps.
 let chart
-function atlas(M){
+function atlas(M,plan=null){
  const T=32,[cv,c]=GFX.canvas(39*T,32*T),tile=(x,y)=>M.rows[y]?.[x]||'~'
- let seed=Game.s.seed>>>0
+ let seed=(plan?plan.seed:Game.s.seed)>>>0
  const rand=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296)
  const water=k=>'~r=|'.includes(k),snow=k=>'*AYF'.includes(k)
  const mask=(x,y,test)=>{
@@ -1912,13 +1912,20 @@ function atlas(M){
  const n=.5*sin(x*2+y)+.4*sin(y*4-x*2)+.29*sin(x*8+y*6)+.22*sin(y*13)+rand()*.46
  const d=mask(x,y,water)+.05*n
  let col=d>.97?'#19577b':d>.79?'#226f8b':d>.58?'#299499':d>.49?'#64c1b0':d>.43?'#d0e8bd':d>.36?'#99734f':d>.21?'#dbbd7b':
- mask(x,y,snow)+n*.18>.42||y<9+sin(x*.48)*1.6+n*.6?n>.84?'#f3f4de':n>.1?'#d0e3dd':n>-.5?'#aacbd0':'#88acb6':
+ mask(x,y,snow)+n*.18>.42||!plan&&y<9+sin(x*.48)*1.6+n*.6?n>.84?'#f3f4de':n>.1?'#d0e3dd':n>-.5?'#aacbd0':'#88acb6':
  n>.99?'#b9bc62':n>.59?'#9db157':n>.06?'#84a250':n>-.5?'#69934d':'#508550'
  c.fillStyle=col;c.fillRect(i,j,2,2)
  if(rand()<.085){c.fillStyle=rand()<.5?'#fff4b622':'#052d391c';c.fillRect(i,j,d>.5?7:3,2)}
  }
  c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high'
  const road=k=>'-=|MFWRIJ'.includes(k)
+ const linksByTile=new Map()
+ if(plan)for(const path of plan.roads)for(let j=1;j<path.length;j++){
+  for(const [u,v] of [[path[j-1],path[j]],[path[j],path[j-1]]]){
+   if(!linksByTile.has(u))linksByTile.set(u,new Set())
+   linksByTile.get(u).add(v)
+  }
+ }
  // Roads and bridges occupy the ground plane. Project foreground terrain over them.
  const [,pen]=GFX.canvas(cv.width,cv.height)
  const pt=(x,y)=>{
@@ -1935,6 +1942,7 @@ function atlas(M){
  for(let y=0;y<31;y++)for(let x=0;x<39;x++)if(road(tile(x,y))){
  const [X,Y]=pt(x,y)
  const links=[[1,0],[0,1],[-1,0],[0,-1]].filter(([a,b])=>{
+  if(plan)return linksByTile.get(y*39+x)?.has((y+b)*39+x+a)
   if(!road(tile(x+a,y+b)))return false
   // Keep adjacent stretches of a switchback from forming a ladder.
   return !(b&&road(tile(x-1,y))&&road(tile(x-1,y+b))&&road(tile(x+1,y))&&road(tile(x+1,y+b)))
@@ -1957,7 +1965,11 @@ function atlas(M){
  }
  pen.restore()
  }
- ValeArt.relief(c,tile,rand,pen)
+ ValeArt.relief(c,tile,rand,pen,plan)
+ if(plan){
+  WorldGen.paint(c,plan,land,stamp)
+  return {M,cv}
+ }
  for(let i=1;i<sites.length;i++){
   const [x,y]=sites[i],port=ids[i]==='town',X=x*T+16,Y=y*T+26
   if(port){

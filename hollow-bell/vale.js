@@ -186,7 +186,7 @@ const ValeArt=(()=>{
   frames.set(key,cv);return cv
  }
  // A single elevation field lets adjacent ridges share foothills and shadows.
- function relief(c,tile,rand,pen){
+ function relief(c,tile,rand,pen,plan=null){
   const w=624,h=512,n=w*h,heights=new Float32Array(n),ice=new Float32Array(n)
   const ridge=k=>k==='A'||k==='^'
   const {sin,cos,max,min,abs,floor}=Math
@@ -205,6 +205,12 @@ const ValeArt=(()=>{
    const grove=Math.hypot((x-153)/139,(y-251)/201)
    const bend=.20*sin(.049*x+.024*y)+.17*cos(.037*y-.025*x)
    const patch=.16*sin(.133*x-.074*y)+.11*cos(.176*y+.091*x)
+   if(plan){
+    const ix=x/16-.5,iy=y/16-.5
+    const a=floor(ix),b=floor(iy),u=ix-a,v=iy-b
+    const at=(i,j)=>(plan.autumn[j*39+i]||0)/100
+    return cl((1-v)*((1-u)*at(a,b)+u*at(a+1,b))+v*((1-u)*at(a,b+1)+u*at(a+1,b+1))+patch)
+   }
    return cl(1.47-grove+bend+patch)
   }
   const peaks=[],trees=[]

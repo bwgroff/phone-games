@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Hollow Bell • World atlas</title>
+<style>
+*{box-sizing:border-box}body{background:#101c26;color:#faf2db;font:15px/1.45 system-ui;margin:0 auto;padding:14px;max-width:1280px}
+header,nav,form{display:flex;align-items:center;gap:6px}header{justify-content:space-between;flex-wrap:wrap}
+main{display:grid;grid-template-columns:1fr 300px;gap:22px;margin-top:12px}
+h1,h2{font:normal 29px Georgia;margin:0}h2{font-size:24px;margin:5px 0}
+small{letter-spacing:2px;text-transform:uppercase;color:#ebc788;font-size:11px}
+input,button,a{color:inherit;background:#1c3343;border:1px solid #3a5160;border-radius:6px;padding:9px 11px;font:inherit;cursor:pointer;text-decoration:none;min-height:42px}
+input{width:106px}nav{overflow:auto;padding:10px 0}
+.active,button:hover{background:#ffdf9e;color:#14212b}
+#map{position:relative}canvas{display:block;width:100%;border-radius:6px}
+.pin{position:absolute;transform:translate(-50%,-50%);background:#152434e8;color:#ffda88;border:1px solid;border-radius:50%;padding:0;min-height:0;width:clamp(23px,3vw,32px);aspect-ratio:1;font-weight:bold;font-size:13px}
+.site{color:#a9eae0}.hidden .pin{display:none}p{margin:8px 0 12px;color:#c6d9df}
+#list{display:flex;gap:5px;flex-wrap:wrap;margin:12px 0}#list button{font-size:13px}
+#facts{margin-top:12px;border-top:1px solid #425362;padding-top:12px}
+#summary{color:#ffdf9e}a{display:inline-block}
+@media(max-width:820px){main{display:block;margin:0}body{padding:10px}h1{font-size:23px}aside{padding-top:10px}nav button{padding:8px}}
+</style>
+<header><div><small>Hollow Bell &nbsp; / &nbsp; Field notes</small><h1>World atlas</h1></div>
+<form id="search"><input id="seed" aria-label="Seed" required type="number" min="0" max="4294967295"><button>Generate</button></form></header>
+<nav id="seeds"></nav>
+<main><section><div id="map"></div><p id="summary">Loading terrain…</p></section>
+<aside><button id="pins">Hide markers</button> <a id="save">Save JSON</a>
+<div id="facts" aria-live="polite"></div><div id="list"></div>
+<p>Gold numbers mark towns. Blue letters mark possible dungeon sites. Dotted lines trace ferries. Tap a marker to inspect it.</p></aside></main>
+<script>
+/*BUNDLE*/
+const el=id=>document.getElementById(id)
+const GFX={canvas(w,h){const c=document.createElement('canvas');c.width=w;c.height=h;return [c,c.getContext('2d')]}}
+const land=new Image()
+let lastUrl
+function button(title,click,parent){
+ const b=document.createElement('button')
+ b.textContent=title;b.onclick=click;el(parent).append(b);return b
+}
+function show(seed){
+ const m=WorldGen.generate(seed),map=el('map')
+ el('seed').value=seed
+ map.replaceChildren(atlas(m,m).cv)
+ el('list').replaceChildren()
+ for(const b of el('seeds').children)b.classList.toggle('active',+b.textContent===seed)
+ const n=m.bridges.length
+ el('summary').textContent=[seed,m.towns.length+' towns',m.streams.length+' streams',n+' bridge'+(n===1?'':'s'),m.ferries.length+' ferry route'+(m.ferries.length===1?'':'s')].join('  ·  ')
+ const pairs=[]
+ for(const [k,t] of [...m.towns,...m.sites].entries()){
+  const site=k>=m.towns.length,key=site?String.fromCharCode(65+k-m.towns.length):k+1
+  const [x,y]=WorldGen.coords(t.i)
+  function select(){
+   pairs.forEach((pair,i)=>pair.forEach(b=>b.classList.toggle('active',i===k)))
+   const buyers=m.towns.filter(u=>u.import===t.export).map(u=>u.name)
+   const note=site?'A possible dungeon entrance. Its story and interior are open for the campaign author.':
+    'Exports '+t.export+' and needs '+t.import+'. '+(buyers.length?'Potential buyers include '+buyers.join(', ')+'. ':'')+
+    (m.ferries.some(r=>r.includes(t.i))?'This harbor serves a ferry crossing.':'')
+   el('facts').innerHTML='<small>'+(site?'Candidate site':t.kind)+' · '+x+', '+y+'</small><h2>'+t.name+'</h2><p>'+note+'</p>'
+  }
+  const b=button(key,select,'map')
+  b.className='pin'+(site?' site':'');b.title=t.name
+  b.style.left=(x+.5)*100/m.width+'%';b.style.top=(y+.5)*100/(m.height+1)+'%'
+  const entry=button(key+' · '+t.name,select,'list')
+  if(site)entry.className='site'
+  pairs.push([b,entry])
+ }
+ pairs[0][0].onclick()
+ if(lastUrl)URL.revokeObjectURL(lastUrl)
+ el('save').href=lastUrl=URL.createObjectURL(new Blob([JSON.stringify(m)],{type:'application/json'}))
+ el('save').download=seed+'.json'
+}
+el('pins').onclick=()=>{el('pins').textContent=el('map').classList.toggle('hidden')?'Show markers':'Hide markers'}
+land.onload=()=>{
+ for(let i=firstSeed;i<firstSeed+batchSize;i++)button(i,()=>show(i),'seeds')
+ el('search').onsubmit=e=>{e.preventDefault();show(+el('seed').value)}
+ show(firstSeed)
+}
+land.src=artURI
+</script></html>
