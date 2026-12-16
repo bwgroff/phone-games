@@ -17,6 +17,10 @@ async function run(){
  for(let seed=start;seed<start+count;seed++){
   const m=WorldGen.generate(seed)
   assert.deepEqual(m,WorldGen.generate(seed))
+  for(const [y,row] of m.terrain.entries()){
+   const edge=y<3||y>=m.height-3?row:row.slice(0,3)+row.slice(-3)
+   assert.match(edge,/^~+$/, "Coast crosses ocean margin at seed "+seed+" row "+y)
+  }
   console.log(seed,m.attempt,m.streams.length,m.towns.length,m.bridges.length,m.ferries.length,m.roads.map(r=>r.length-1).join('/'),m.sites.length)
   if(out){
    fs.writeFileSync(path.join(out,seed+'.json'),JSON.stringify(m))
@@ -28,10 +32,10 @@ async function run(){
   const previews={}
   if(count<=12){
    const {loadImage,createCanvas}=require('@napi-rs/canvas')
-   const mini=createCanvas(1560,1240)
+   const mini=createCanvas(1504,1216)
    for(let seed=start;seed<start+count;seed++){
     const img=await loadImage(path.join(out,seed+'.png'))
-    mini.getContext('2d').drawImage(img,0,0,1560,1240)
+    mini.getContext('2d').drawImage(img,0,0,1504,1216)
     previews[seed]='data:image/webp;base64,'+mini.toBuffer('image/webp',87).toString('base64')
    }
   }

@@ -39,7 +39,7 @@ function show(seed){
  const m=WorldGen.generate(seed),map=el('map')
  el('seed').value=seed
  const art=previews[seed]?document.createElement('img'):atlas(m,m).cv
- if(previews[seed]){art.src=previews[seed];art.alt='World '+seed;art.style.aspectRatio='78/62'}
+ if(previews[seed]){art.src=previews[seed];art.alt='World '+seed;art.style.aspectRatio=m.width+'/'+(m.height+1)}
  map.replaceChildren(art)
  map.style.width='100%';el('zoom').textContent='Zoom in'
  el('zoom').onclick=()=>{

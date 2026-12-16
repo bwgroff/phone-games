@@ -1,7 +1,7 @@
 // Geography and settlement planning only. No dialogue, actors or story flags.
 // Indices are row-major. All paths include both endpoints.
 const WorldGen=(()=>{
- const W=78,H=61,N=W*H,all=Array.from({length:N},(_,i)=>i)
+ const W=94,H=75,N=W*H,all=Array.from({length:N},(_,i)=>i)
  const {hypot,min,max,round,floor,sin,cos,abs}=Math
  const X=i=>i%W,Y=i=>floor(i/W),dist=(i,j)=>hypot(X(i)-X(j),Y(i)-Y(j))
  const neighbors=all.map(i=>[i-1,i+1,i-W,i+W].filter(j=>j>=0&&j<N&&dist(i,j)===1))
@@ -43,15 +43,40 @@ const WorldGen=(()=>{
   const large=noise(rand,18),mid=noise(rand,9),small=noise(rand,2),fold=noise(rand,11),weather=noise(rand,19),shelf=noise(rand,14)
   const masses=Array.from({length:5+floor(8*rand())},()=>[7+rand()*64,7+rand()*47,7+rand()*15,6+rand()*13,rand()*Math.PI])
   const scale=.28+rand()*.42
-  const raw=all.map(i=>{
-   const x=X(i),y=Y(i),edge=min(x,y,W-1-x,H-1-y)
-   const base=max(...masses.map(([a,b,r,s,t])=>1-hypot(((x-a)*cos(t)+(y-b)*sin(t))/r,((x-a)*sin(t)-(y-b)*cos(t))/s)))
-   return base+scale*large[i]+.32*mid[i]+.16*small[i]-max(0,4-edge)*.36
-  })
-  const cut=raw.slice().sort((a,b)=>b-a)[floor(N*(.34+rand()*.21))]
-  const land=all.map(i=>raw[i]>cut&&X(i)>0&&X(i)<W-1&&Y(i)>0&&Y(i)<H-1)
+  // Build the whole archipelago before choosing its viewport. The shore
+  // depends on the masses and noise alone, even outside the eventual map.
+  const lobes=masses.map(([a,b,r,s,t])=>[a,b,r,s,cos(t),sin(t)])
+  const cut=-.09+rand()*.18
+  const fieldRandom=rng(seed^Math.imul(attempt+1,0x75f73e29)),field=all.map(()=>2*fieldRandom()-1)
+  function sample(x,y,unit,offset){
+   x/=unit;y/=unit
+   const u=x-floor(x),v=y-floor(y),i=floor(x)+floor(y)*W+offset
+   const f=j=>field[(j+N)%N]
+   const a=u*u*(3-2*u),b=v*v*(3-2*v)
+   return (1-b)*(f(i)*(1-a)+a*f(i+1))+b*(f(i+W)*(1-a)+a*f(i+1+W))
+  }
+  function height(x,y){
+   let base=-Infinity
+   for(const [a,b,r,s,c,d] of lobes){
+    const u=((x-a)*c+(y-b)*d)/r,v=((x-a)*d-(y-b)*c)/s
+    base=max(base,1-Math.sqrt(u*u+v*v))
+   }
+   if(base< -1.4)return base
+   return base+scale*sample(x,y,16,0)+.34*sample(x,y,7,1350)+.19*sample(x,y,2.6,2900)
+  }
+  // The largest lobe radius is 22, peak noise is below 1.3.
+  // Beyond 53 units from every center the field is necessarily ocean.
+  let left=Infinity,right=-Infinity,top=Infinity,bottom=-Infinity
+  for(let y=-48;y<=H+48;y++)for(let x=-48;x<=W+48;x++)if(height(x,y)>cut){
+   left=min(left,x);right=max(right,x);top=min(top,y);bottom=max(bottom,y)
+  }
+  const fit=max((right-left)/(W-9),(bottom-top)/(H-9))
+  if(!isFinite(fit)||fit<=0)return
+  const raw=all.map(i=>height((X(i)-(W-1)/2)*fit+(left+right)/2,(Y(i)-(H-1)/2)*fit+(top+bottom)/2))
+  const land=raw.map(v=>v>cut)
   // Remove speckle without flattening the larger coves.
   for(const i of all)if(land[i]&&neighbors[i].filter(j=>land[j]).length<2)land[i]=false
+  if(all.some(i=>land[i]&&min(X(i),Y(i),W-1-X(i),H-1-Y(i))<3))return
   const sea=flood(0,i=>!land[i])
   const e=all.map(i=>land[i]?round(1000*max(.01,(raw[i]-cut)*.53+.58*(1-abs(fold[i]))+.12*small[i])):0)
   // Latitude, continentality and a prevailing wind across the ridges.
@@ -213,7 +238,7 @@ const WorldGen=(()=>{
   for(const t of sites)rows[t.i]='I'
   const lines=a=>Array.from({length:H},(_,y)=>a.slice(y*W,y*W+W).join(''))
   const climate=all.map(i=>round(100*max(0,min(1, .18+large[i]*.47+mid[i]*.41+rain[i]*.17+rand()*.05))))
-  return {version:2,biome,form,seed,attempt,width:W,height:H,terrain:lines(tiles),rows:lines(rows),elevation:e,autumn:climate,
+  return {version:3,biome,form,seed,attempt,width:W,height:H,terrain:lines(tiles),rows:lines(rows),elevation:e,autumn:climate,
    towns,sites,roads,ferries,streams,bridges:[...bridges.keys()],start:towns[0].i}
  }
  function validate(m){
