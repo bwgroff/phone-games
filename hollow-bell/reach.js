@@ -1214,7 +1214,7 @@ Main.title=function(){
  if(window.book){
  t.querySelector('h1').textContent=book.title
  t.querySelector('.letter').textContent=book.subtitle
- row.querySelector('label').textContent=book.region+' · v1.34'
+ row.querySelector('label').textContent=book.region+' · v1.34.1'
  t.querySelector('.painting').style.filter='hue-rotate(310deg) saturate(.8)'
  }
  const sound=UI.el('button',null,'♫  Test music',row)
@@ -1912,12 +1912,20 @@ function atlas(M){
  }
  c.imageSmoothingEnabled=true;c.imageSmoothingQuality='high'
  const road=k=>'-=|MFWRIJ'.includes(k)
- ValeArt.relief(c,tile,rand)
- c.lineJoin=c.lineCap='round'
+ // Roads and bridges occupy the ground plane. Project foreground terrain over them.
+ const [,pen]=GFX.canvas(cv.width,cv.height)
+ const pt=(x,y)=>{
+  const X=x*T+16,Y=y*T+16
+  if(tile(x,y)!=='-')return [X,Y]
+  // Bend around uphill terrain, keeping the curve within the walkable tile.
+  const peak=(dx,dy)=>Number('^A'.includes(tile(x+dx,y+dy)))
+  const rise=peak(0,1)
+  return [X+4*sin(y*1.46+x*.65)+5*(peak(-1,0)-peak(1,0)),Y+(rise?-10:5*sin(x*1.14+y*.72))]
+ }
+ pen.lineJoin=pen.lineCap='round'
  for(let [color,width] of [['#49362655',14],['#88623c',10],['#cc9755',8],['#f1cc84',4]]){
- c.lineWidth=width;c.strokeStyle=color;c.beginPath()
+ pen.lineWidth=width;pen.strokeStyle=color;pen.beginPath()
  for(let y=0;y<31;y++)for(let x=0;x<39;x++)if(road(tile(x,y))){
- const pt=(x,y)=>tile(x,y)==='-'?[x*T+16+6*sin(y*1.46+x*.65),y*T+16+6*sin(x*1.14+y*.72)]:[x*T+16,y*T+16]
  const [X,Y]=pt(x,y)
  const links=[[1,0],[0,1],[-1,0],[0,-1]].filter(([a,b])=>{
   if(!road(tile(x+a,y+b)))return false
@@ -1926,22 +1934,23 @@ function atlas(M){
  })
  const ends=links.map(([a,b])=>{const [u,v]=pt(x+a,y+b);return [(X+u)/2,(Y+v)/2]})
  if(ends.length===2){
-  c.moveTo(...ends[0]);c.quadraticCurveTo(X,Y,...ends[1])
- }else for(const end of ends){c.moveTo(X,Y);c.lineTo(...end)}
+  pen.moveTo(...ends[0]);pen.quadraticCurveTo(X,Y,...ends[1])
+ }else for(const end of ends){pen.moveTo(X,Y);pen.lineTo(...end)}
  }
- c.stroke()
+ pen.stroke()
  }
  for(let y=0;y<M.rows.length;y++)for(let x=0;x<M.rows[y].length;x++){
  if(!'=|'.includes(tile(x,y)))continue
  const r=tile(x,y)==='|'?Math.PI/2:0
- c.save();c.translate(x*T+16,y*T+16);c.rotate(r)
- c.fillStyle='#503326';c.fillRect(-23,-10,46,20)
- for(let a=-22;a<23;a+=5){c.fillStyle='#cf884b';c.fillRect(a,-8,4,16);c.fillStyle='#ffce75';c.fillRect(a,-8,1,16)}
+ pen.save();pen.translate(x*T+16,y*T+16);pen.rotate(r)
+ pen.fillStyle='#503326';pen.fillRect(-23,-10,46,20)
+ for(let a=-22;a<23;a+=5){pen.fillStyle='#cf884b';pen.fillRect(a,-8,4,16);pen.fillStyle='#ffce75';pen.fillRect(a,-8,1,16)}
  for(const a of [-21,19])for(const b of [-11,7]){
-  c.fillStyle='#4b2f30';c.fillRect(a-2,b,6,6);c.fillStyle='#ffdb8c';c.fillRect(a-1,b,4,3)
+  pen.fillStyle='#4b2f30';pen.fillRect(a-2,b,6,6);pen.fillStyle='#ffdb8c';pen.fillRect(a-1,b,4,3)
  }
- c.restore()
+ pen.restore()
  }
+ ValeArt.relief(c,tile,rand,pen)
  for(let i=1;i<sites.length;i++){const [x,y]=sites[i];stamp(c,land,MAPS[ids[i]]?.icon??(i+7),x*T+16,y*T+26,75)}
  return {M,cv}
 }

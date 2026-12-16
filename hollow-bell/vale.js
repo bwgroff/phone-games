@@ -186,7 +186,7 @@ const ValeArt=(()=>{
   frames.set(key,cv);return cv
  }
  // A single elevation field lets adjacent ridges share foothills and shadows.
- function relief(c,tile,rand){
+ function relief(c,tile,rand,pen){
   const w=624,h=512,n=w*h,heights=new Float32Array(n),ice=new Float32Array(n)
   const ridge=k=>k==='A'||k==='^'
   const {sin,cos,max,min,abs,floor}=Math
@@ -203,8 +203,8 @@ const ValeArt=(()=>{
   for(let y=0;y<31;y++)for(let x=0;x<39;x++){
    const k=tile(x,y),i=16*x+8,j=16*y+8
    if(ridge(k)||k==='h'){
-    const alp=ridge(k),tall=alp?11+rand()*10:3+rand()*3
-    peaks.push([i+rand()*6-3,j+rand()*5-3,tall,alp?17+rand()*8:16,k==='A'])
+    const alp=ridge(k),pass=tile(x,y-1)==='-',tall=alp?(11+rand()*10)*(pass?.91:1):3+rand()*3
+    peaks.push([i+rand()*6-3,j+rand()*5-3+(pass?3:0),tall,alp?17+rand()*8:16,k==='A'])
     if(alp)peaks.push([i-8+rand()*16,j+rand()*12-5,tall*.68,13,k==='A'])
    }
   }
@@ -217,6 +217,8 @@ const ValeArt=(()=>{
    }
   }
   const tops=new Int32Array(w)
+  const roadLayer=pen.getImageData(0,0,w*2,h*2),road=roadLayer.data
+  const depth=new Uint8Array(n)
   for(let y=0;y<h;y++)for(let x=0;x<w;x++){
    const i=x/16-.5,j=y/16-.5,l=y*w+x
    const k=tile(x>>4,y>>4),f=soil(i,j,wooded),snow=k==='Y'||k==='*'
@@ -242,12 +244,24 @@ const ValeArt=(()=>{
     rgb=mix(rgb,drift>0?[244,224,135]:[49,107,73],.44)
    }else if(wet>.88&&drift>1.9&&rand()<.45)rgb=mix(rgb,[128,219,209],.32)
    for(let row=Math.min(py,tops[x]+1);row<=py;row++){
+    depth[row*w+x]=y-row
     const off=(row*w*2+x)*8
     for(const p0 of [off,off+4,off+8*w,off+8*w+4]){p[p0]=rgb[0];p[p0+1]=rgb[1];p[p0+2]=rgb[2]}
    }
    tops[x]=py
   }
   c.putImageData(data,0,0)
+  // Each relief pixel knows how far north its ground point projected.
+  // Keep a soft verge on shallow slopes, then let the ridge hide the road.
+  for(let i=0;i<depth.length;i++){
+   if(depth[i]<2)continue
+   const off=(i+floor(i/w)*w)*8+3
+   const alpha=cl((7-depth[i])/4)
+   road[off]*=alpha;road[off+4]*=alpha
+   road[off+8*w]*=alpha;road[off+8*w+4]*=alpha
+  }
+  pen.putImageData(roadLayer,0,0)
+  c.drawImage(pen.canvas,0,0)
   c.save();c.scale(2,2)
   const palettes=[
    ['#48322f','#77392a','#ad4c25','#da7826','#ffb53d','#ffdb68'],
