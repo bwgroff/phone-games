@@ -10,7 +10,7 @@ small{letter-spacing:2px;text-transform:uppercase;color:#ebc788;font-size:11px}
 input,button,a{color:inherit;background:#1c3343;border:1px solid #3a5160;border-radius:6px;padding:9px 11px;font:inherit;cursor:pointer;text-decoration:none;min-height:42px}
 input{width:106px}nav{overflow:auto;padding:10px 0}
 .active,button:hover{background:#ffdf9e;color:#14212b}
-#map{position:relative}canvas{display:block;width:100%;border-radius:6px}
+#pane{overflow:auto;max-height:76vh}section{min-width:0}#map{position:relative}canvas,#map img{display:block;width:100%;border-radius:6px}
 .pin{position:absolute;transform:translate(-50%,-50%);background:#152434e8;color:#ffda88;border:1px solid;border-radius:50%;padding:0;min-height:0;width:clamp(23px,3vw,32px);aspect-ratio:1;font-weight:bold;font-size:13px}
 .site{color:#a9eae0}.hidden .pin{display:none}p{margin:8px 0 12px;color:#c6d9df}
 #list{display:flex;gap:5px;flex-wrap:wrap;margin:12px 0}#list button{font-size:13px}
@@ -21,10 +21,10 @@ input{width:106px}nav{overflow:auto;padding:10px 0}
 <header><div><small>Hollow Bell &nbsp; / &nbsp; Field notes</small><h1>World atlas</h1></div>
 <form id="search"><input id="seed" aria-label="Seed" required type="number" min="0" max="4294967295"><button>Generate</button></form></header>
 <nav id="seeds"></nav>
-<main><section><div id="map"></div><p id="summary">Loading terrain…</p></section>
-<aside><button id="pins">Hide markers</button> <a id="save">Save JSON</a>
+<main><section><div id="pane"><div id="map" class="hidden"></div></div><p id="summary">Loading terrain…</p></section>
+<aside><button id="pins">Show markers</button> <button id="zoom">Zoom in</button> <a id="save">Save JSON</a>
 <div id="facts" aria-live="polite"></div><div id="list"></div>
-<p>Gold numbers mark towns. Blue letters mark possible dungeon sites. Dotted lines trace ferries. Tap a marker to inspect it.</p></aside></main>
+<p>Gold numbers mark towns. Blue letters mark possible dungeon sites. Dotted lines trace ferries. Tap any terrain to see its climate and distance to a settlement.</p></aside></main>
 <script>
 /*BUNDLE*/
 const el=id=>document.getElementById(id)
@@ -38,22 +38,42 @@ function button(title,click,parent){
 function show(seed){
  const m=WorldGen.generate(seed),map=el('map')
  el('seed').value=seed
- map.replaceChildren(atlas(m,m).cv)
+ const art=previews[seed]?document.createElement('img'):atlas(m,m).cv
+ if(previews[seed]){art.src=previews[seed];art.alt='World '+seed;art.style.aspectRatio='78/62'}
+ map.replaceChildren(art)
+ map.style.width='100%';el('zoom').textContent='Zoom in'
+ el('zoom').onclick=()=>{
+  const big=map.style.width==='100%'
+  map.style.width=big?'max(180%,1100px)':'100%'
+  el('zoom').textContent=big?'Fit map':'Zoom in'
+  if(big){const pane=el('pane');pane.scrollLeft=(pane.scrollWidth-pane.clientWidth)/2;pane.scrollTop=(pane.scrollHeight-pane.clientHeight)/2}
+ }
+ const distance=(i,j)=>Math.hypot(i%m.width-j%m.width,Math.floor(i/m.width)-Math.floor(j/m.width))
+ const nearest=i=>m.towns.filter(t=>t.i!==i).sort((a,b)=>distance(i,a.i)-distance(i,b.i))[0]
+ const context=i=>m.biome[i]+(m.form[i]!=='sea'?' · '+m.form[i]:'')
+ art.onclick=e=>{
+  const r=art.getBoundingClientRect(),x=Math.floor((e.clientX-r.left)*m.width/r.width),y=Math.floor((e.clientY-r.top)*(m.height+1)/r.height)
+  if(y>=m.height||x>=m.width)return
+  const i=y*m.width+x,k=[...m.towns,...m.sites].findIndex(t=>t.i===i)
+  if(k>=0)return pairs[k][0].onclick()
+  const t=nearest(i)
+  el('facts').innerHTML='<small>Terrain · '+x+', '+y+'</small><h2>'+context(i)+'</h2><p>'+t.name+' is the nearest settlement, '+distance(i,t.i).toFixed(1)+' tiles away in a straight line.</p>'
+ }
  el('list').replaceChildren()
  for(const b of el('seeds').children)b.classList.toggle('active',+b.textContent===seed)
  const n=m.bridges.length
- el('summary').textContent=[seed,m.towns.length+' towns',m.streams.length+' streams',n+' bridge'+(n===1?'':'s'),m.ferries.length+' ferry route'+(m.ferries.length===1?'':'s')].join('  ·  ')
+ el('summary').textContent=[seed,m.towns.length+' settlements',m.streams.length+' streams',n+' bridge'+(n===1?'':'s'),m.ferries.length+' ferry route'+(m.ferries.length===1?'':'s')].join('  ·  ')
  const pairs=[]
  for(const [k,t] of [...m.towns,...m.sites].entries()){
   const site=k>=m.towns.length,key=site?String.fromCharCode(65+k-m.towns.length):k+1
   const [x,y]=WorldGen.coords(t.i)
   function select(){
    pairs.forEach((pair,i)=>pair.forEach(b=>b.classList.toggle('active',i===k)))
-   const buyers=m.towns.filter(u=>u.import===t.export).map(u=>u.name)
-   const note=site?'A possible dungeon entrance. Its story and interior are open for the campaign author.':
-    'Exports '+t.export+' and needs '+t.import+'. '+(buyers.length?'Potential buyers include '+buyers.join(', ')+'. ':'')+
+   const other=nearest(t.i)
+   const note=context(t.i)+'. '+(site?'Potential dungeon entrance. ':'')+
+    other.name+' is '+distance(t.i,other.i).toFixed(1)+' tiles away in a straight line. '+
     (m.ferries.some(r=>r.includes(t.i))?'This harbor serves a ferry crossing.':'')
-   el('facts').innerHTML='<small>'+(site?'Candidate site':t.kind)+' · '+x+', '+y+'</small><h2>'+t.name+'</h2><p>'+note+'</p>'
+   el('facts').innerHTML='<small>'+(site?'Candidate site':t.rank)+' · '+x+', '+y+'</small><h2>'+t.name+'</h2><p>'+note+'</p>'
   }
   const b=button(key,select,'map')
   b.className='pin'+(site?' site':'');b.title=t.name
@@ -70,7 +90,7 @@ function show(seed){
 el('pins').onclick=()=>{el('pins').textContent=el('map').classList.toggle('hidden')?'Show markers':'Hide markers'}
 land.onload=()=>{
  for(let i=firstSeed;i<firstSeed+batchSize;i++)button(i,()=>show(i),'seeds')
- el('search').onsubmit=e=>{e.preventDefault();show(+el('seed').value)}
+ el('search').onsubmit=e=>{e.preventDefault();el('summary').textContent='Drawing terrain…';setTimeout(()=>show(+el('seed').value),40)}
  show(firstSeed)
 }
 land.src=artURI

@@ -25,9 +25,20 @@ async function run(){
   }
  }
  if(out){
+  const previews={}
+  if(count<=12){
+   const {loadImage,createCanvas}=require('@napi-rs/canvas')
+   const mini=createCanvas(1560,1240)
+   for(let seed=start;seed<start+count;seed++){
+    const img=await loadImage(path.join(out,seed+'.png'))
+    mini.getContext('2d').drawImage(img,0,0,1560,1240)
+    previews[seed]='data:image/webp;base64,'+mini.toBuffer('image/webp',87).toString('base64')
+   }
+  }
   const art=fs.readFileSync(path.join(dir,'art/land.webp')).toString('base64')
   const code=read('worlds/generate.js')+';\n'+renderer+';\nconst firstSeed='+start+',batchSize='+count+',artURI="data:image/webp;base64,'+art+'";'
-  fs.writeFileSync(path.join(out,'World-Atlas.html'),read('worlds/atlas.html').replace('/*BUNDLE*/',()=>code))
+  const bundle=code+'\nconst previews='+JSON.stringify(previews)+';'
+  fs.writeFileSync(path.join(out,'World-Atlas.html'),read('worlds/atlas.html').replace('/*BUNDLE*/',()=>bundle))
  }
 }
 run().catch(e=>{console.error(e);process.exitCode=1})

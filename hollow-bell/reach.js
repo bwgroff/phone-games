@@ -1898,7 +1898,7 @@ Battle.draw=function(ctx,...args){
 // Bake only the ground. Tile data remains authoritative for travel and taps.
 let chart
 function atlas(M,plan=null){
- const T=32,[cv,c]=GFX.canvas(39*T,32*T),tile=(x,y)=>M.rows[y]?.[x]||'~'
+ const W=plan?.width||39,H=plan?.height||31,T=32,[cv,c]=GFX.canvas(W*T,(H+1)*T),tile=(x,y)=>M.rows[y]?.[x]||'~'
  let seed=(plan?plan.seed:Game.s.seed)>>>0
  const rand=()=>((seed=(Math.imul(1664525,seed)+1013904223)>>>0)/4294967296)
  const water=k=>'~r=|'.includes(k),snow=k=>'*AYF'.includes(k)
@@ -1939,10 +1939,10 @@ function atlas(M,plan=null){
  pen.lineJoin=pen.lineCap='round'
  for(let [color,width] of [['#49362655',14],['#88623c',10],['#cc9755',8],['#f1cc84',4]]){
  pen.lineWidth=width;pen.strokeStyle=color;pen.beginPath()
- for(let y=0;y<31;y++)for(let x=0;x<39;x++)if(road(tile(x,y))){
+ for(let y=0;y<H;y++)for(let x=0;x<W;x++)if(road(tile(x,y))){
  const [X,Y]=pt(x,y)
  const links=[[1,0],[0,1],[-1,0],[0,-1]].filter(([a,b])=>{
-  if(plan)return linksByTile.get(y*39+x)?.has((y+b)*39+x+a)
+  if(plan)return linksByTile.get(y*W+x)?.has((y+b)*W+x+a)
   if(!road(tile(x+a,y+b)))return false
   // Keep adjacent stretches of a switchback from forming a ladder.
   return !(b&&road(tile(x-1,y))&&road(tile(x-1,y+b))&&road(tile(x+1,y))&&road(tile(x+1,y+b)))

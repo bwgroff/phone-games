@@ -187,7 +187,7 @@ const ValeArt=(()=>{
  }
  // A single elevation field lets adjacent ridges share foothills and shadows.
  function relief(c,tile,rand,pen,plan=null){
-  const w=624,h=512,n=w*h,heights=new Float32Array(n),ice=new Float32Array(n)
+  const w=c.canvas.width/2,h=c.canvas.height/2,n=w*h,heights=new Float32Array(n),ice=new Float32Array(n)
   const ridge=k=>k==='A'||k==='^'
   const {sin,cos,max,min,abs,floor}=Math
   const cl=v=>max(0,min(1,v))
@@ -195,7 +195,7 @@ const ValeArt=(()=>{
    const i=floor(x),j=floor(y),u=x-i,v=y-j
    return ((1-u)*fn(tile(i,j))+u*fn(tile(i+1,j)))*(1-v)+((1-u)*fn(tile(i,j+1))+u*fn(tile(i+1,j+1)))*v
   }
-  const wooded=k=>'TY'.includes(k),sea=k=>'~r|='.includes(k)
+  const wooded=k=>'TYj'.includes(k),sea=k=>'~r|='.includes(k)
   const mix=(a,b,t)=>a.map((v,i)=>Math.round(v+(b[i]-v)*cl(t)))
   const data=c.getImageData(0,0,w*2,h*2),p=data.data
   const original=p.slice(),color=x=>[original[x],original[x+1],original[x+2]]
@@ -208,13 +208,13 @@ const ValeArt=(()=>{
    if(plan){
     const ix=x/16-.5,iy=y/16-.5
     const a=floor(ix),b=floor(iy),u=ix-a,v=iy-b
-    const at=(i,j)=>(plan.autumn[j*39+i]||0)/100
+    const at=(i,j)=>(plan.autumn[j*plan.width+i]||0)/100
     return cl((1-v)*((1-u)*at(a,b)+u*at(a+1,b))+v*((1-u)*at(a,b+1)+u*at(a+1,b+1))+patch)
    }
    return cl(1.47-grove+bend+patch)
   }
   const peaks=[],trees=[]
-  for(let y=0;y<31;y++)for(let x=0;x<39;x++){
+  for(let y=0;y<(plan?.height||31);y++)for(let x=0;x<(plan?.width||39);x++){
    const k=tile(x,y),i=16*x+8,j=16*y+8
    if(ridge(k)||k==='h'){
     const alp=ridge(k),pass=tile(x,y-1)==='-',tall=alp?(11+rand()*10)*(pass?.91:1):3+rand()*3
@@ -230,6 +230,20 @@ const ValeArt=(()=>{
     if(v>heights[l]){heights[l]=v;ice[l]=snow?1:0}
    }
   }
+  const climate=plan&&((x,y,test)=>{
+   const a=floor(x),b=floor(y),u=x-a,v=y-b,z=b*plan.width+a
+   const at=l=>test(plan.biome[l],plan.form[l])?1:0
+   return (1-v)*((1-u)*at(z)+u*at(z+1))+v*((1-u)*at(z+plan.width)+u*at(z+plan.width+1))
+  })
+  const mesa=(_,k)=>k==='plateau',dry=k=>k==='desert',veld=k=>k==='steppe',hot=k=>k==='tropics'
+  const fields=new Set()
+  if(plan)for(const t of plan.towns){
+   const r=t.rank==='city'?3:t.rank==='outpost'?0:2
+   for(let dy=-r;dy<=r;dy++)for(let dx=-r;dx<=r;dx++){
+    const u=t.i+dy*plan.width+dx,tx=u%plan.width,ty=floor(u/plan.width)
+    if(dx*dx+dy*dy<=r*r&&'.sSL'.includes(tile(tx,ty))&&sin(u*91)>.04)fields.add(u)
+   }
+  }
   const tops=new Int32Array(w)
   const roadLayer=pen.getImageData(0,0,w*2,h*2),road=roadLayer.data
   const depth=new Uint8Array(n)
@@ -239,10 +253,49 @@ const ValeArt=(()=>{
    const v=(y*2*w*2+2*x)*4
    const wet=soil(i,j,sea),drift=sin(x*.38+y*.22)+cos(y*.52-x*.13)+sin(x*.14-y*.27)
    let rgb=color(v)
+   if(plan&&wet<.44){
+    const a=i+.09*drift,b=j+.08*cos(x*.42+y*.16),sun=sin(.1*x+.077*y+sin(.17*x)*2)+.58*cos(y*.24-x*.27+cos(.21*y))+.7*sin(.16*y-x*.06)
+    const dune=cl(climate(a,b,dry)+drift*.05-.04)
+    const grass=cl(climate(a,b,veld)+.04*drift-.03)
+    const jungle=climate(a,b,hot)
+    const mask=cl((.43-wet)*7)
+    if(grass>.01)rgb=mix(rgb,mix([147,116,62],[231,211,114],cl(.48+sun*.095+drift*.1+rand()*.13)),grass*mask)
+    if(dune>.01){
+     const wave=sin(y*.22+x*.069+2.4*sin(.053*x+.049*y)+1.7*cos(y*.074-x*.037)+.32*sin(x*.18-y*.14))
+     const v=cl(.59+.085*sun+.18*wave-(wave<-.74&&sun<.7?.105:0)+rand()*.11)
+     rgb=mix(rgb,mix([184,92,48],[255,228,148],v),dune*mask)
+    }
+    if(jungle>.01)rgb=mix(rgb,mix([20,118,89],[146,210,90],cl(.56+sun*.13+drift*.12)),jungle*mask)
+    const cell=(y>>4)*plan.width+(x>>4)
+    if(fields.has(cell)&&wet<.14){
+     const u=x%16,v=y%16
+     if(u>0&&v>0&&u<15&&v<15){
+      const crop=cell%3===1?[175,183,67]:[225,177,77]
+      rgb=mix(rgb,(cell%2?u:v)%3===0?[121,109,52]:crop,.73)
+     }
+    }
+    const edge=climate(a,b,mesa)
+    if(edge>.32){
+     const north=climate(a,b-.7,mesa),south=climate(a,b+.35,mesa)
+     const rim=cl((edge-.32)*7)
+     const cliff=north>edge&&south<.85
+     const band=floor((north-edge)*13+drift*.3)
+     const value=cl(.55+.10*sun+.06*drift+(rand()-.5)*.13)
+     const face=mix([53,32,52],[197,106,63],cl(value+.17*sin(band*2)+.15*cos(x*.7)))
+     const top=mix([152,71,45],[255,180,94],value)
+     rgb=mix(rgb,cliff?face:edge<.64?[255,205,130]:top,rim*mask)
+    }
+    const gorge=climate(a,b,(_,k)=>k==='canyon')
+    if(gorge>.025&&gorge<.43&&edge>.24){
+     const ledge=floor(gorge*21+drift*.21)
+     rgb=mix(rgb,ledge<2?[248,186,103]:ledge%3?[103,53,53]:[172,86,53],cl((edge-.24)*4)*mask)
+    }
+   }
    const cover=cl((f-.13+drift*.044)*1.6)
    if(cover&&!sea(k))rgb=mix(rgb,snow?[102,148,160]:mix([27,82,67],[100,81,46],autumn(x,y)),cover*.84)
    if((f>.18||f>.06&&rand()<.025)&&rand()<.078*cover&&!sea(k)&&!ridge(k)&&!'-MFWRJI'.includes(k)){
-    trees.push([x,y,4+floor(rand()*6+cover*3),snow])
+    const palm=plan&&plan.biome[(y>>4)*plan.width+(x>>4)]==='tropics'
+    trees.push([x,y,4+floor(rand()*6+cover*3),snow,palm])
    }
    const z=heights[l]*(1-cl(wet*2.3)),height=z*(1.04+.30*cl((z-4)/5))
    const py=Math.max(0,Math.round(y-height))
@@ -284,7 +337,23 @@ const ValeArt=(()=>{
    ['#193442','#254b48','#27615a','#3d8463','#72a667','#b4cb75'],
    ['#36392a','#615020','#927126','#bd9e33','#e7c644','#fff18e'],
    ['#283a29','#43562a','#697730','#8e9e39','#bbc448','#e2e279']]
-  for(const [x,y,size,snow] of trees){
+  for(const [x,y,size,snow,palm] of trees){
+   if(palm){
+    const h=size+3
+    for(let j=0;j<h;j++){
+     c.fillStyle=j%3?'#5d4730':'#ad8444';c.fillRect(x+floor(j*j/(h*h)*3),y-j,2,1)
+    }
+    for(let a=-3;a<=3;a++){
+     const len=4+rand()*4
+     for(let j=0;j<len;j++){
+      const u=x+2+floor(a*j*.43),v=y-h+floor(j*(j/len-.9)+abs(a)*.7)
+      c.fillStyle='#0b513f';c.fillRect(u,v+1,3,3)
+      c.fillStyle=a<0?'#82ce57':'#27a870';c.fillRect(u,v,2,2)
+      if(j<3){c.fillStyle='#cce974';c.fillRect(u,v,1,1)}
+     }
+    }
+    continue
+   }
    const warmth=autumn(x,y)+(rand()-.5)*.33
    const pine=snow||rand()<cl(.27+.27*sin(x*.07+y*.053)+.26*cos(y*.038-x*.026)+.32*(1-warmth))
    const palette=palettes[snow?2:pine?3:warmth>.7?0:warmth>.49?4:warmth>.27?5:1]

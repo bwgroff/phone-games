@@ -1,11 +1,11 @@
 // Geography and settlement planning only. No dialogue, actors or story flags.
 // Indices are row-major. All paths include both endpoints.
 const WorldGen=(()=>{
- const W=39,H=31,N=W*H,all=Array.from({length:N},(_,i)=>i)
+ const W=78,H=61,N=W*H,all=Array.from({length:N},(_,i)=>i)
  const {hypot,min,max,round,floor,sin,cos,abs}=Math
  const X=i=>i%W,Y=i=>floor(i/W),dist=(i,j)=>hypot(X(i)-X(j),Y(i)-Y(j))
  const neighbors=all.map(i=>[i-1,i+1,i-W,i+W].filter(j=>j>=0&&j<N&&dist(i,j)===1))
- const close=all.map(i=>all.filter(j=>dist(i,j)<=3.25))
+ const close=all.map(i=>all.slice(max(0,i-3*W-3),i+3*W+4).filter(j=>dist(i,j)<=3.25))
  const coords=i=>[X(i),Y(i)]
  const rng=seed=>()=>{seed=(Math.imul(1664525,seed)+1013904223)>>>0;seed^=seed>>>15;return (seed>>>0)/4294967296}
  function noise(rand,size){
@@ -40,26 +40,34 @@ const WorldGen=(()=>{
  }
  function make(seed,attempt){
   const rand=rng(seed^Math.imul(attempt+1,0x9e3779b1))
-  const large=noise(rand,10),mid=noise(rand,5),small=noise(rand,2),fold=noise(rand,7),rain=noise(rand,6)
-  const masses=Array.from({length:3+floor(6*rand())},()=>[5+rand()*29,5+rand()*21,4+rand()*7,3+rand()*7,rand()*Math.PI])
+  const large=noise(rand,18),mid=noise(rand,9),small=noise(rand,2),fold=noise(rand,11),weather=noise(rand,19),shelf=noise(rand,14)
+  const masses=Array.from({length:5+floor(8*rand())},()=>[7+rand()*64,7+rand()*47,7+rand()*15,6+rand()*13,rand()*Math.PI])
   const scale=.28+rand()*.42
   const raw=all.map(i=>{
    const x=X(i),y=Y(i),edge=min(x,y,W-1-x,H-1-y)
    const base=max(...masses.map(([a,b,r,s,t])=>1-hypot(((x-a)*cos(t)+(y-b)*sin(t))/r,((x-a)*sin(t)-(y-b)*cos(t))/s)))
    return base+scale*large[i]+.32*mid[i]+.16*small[i]-max(0,4-edge)*.36
   })
-  const cut=raw.slice().sort((a,b)=>b-a)[floor(415+rand()*218)]
+  const cut=raw.slice().sort((a,b)=>b-a)[floor(N*(.34+rand()*.21))]
   const land=all.map(i=>raw[i]>cut&&X(i)>0&&X(i)<W-1&&Y(i)>0&&Y(i)<H-1)
   // Remove speckle without flattening the larger coves.
   for(const i of all)if(land[i]&&neighbors[i].filter(j=>land[j]).length<2)land[i]=false
   const sea=flood(0,i=>!land[i])
   const e=all.map(i=>land[i]?round(1000*max(.01,(raw[i]-cut)*.53+.58*(1-abs(fold[i]))+.12*small[i])):0)
+  // Latitude, continentality and a prevailing wind across the ridges.
+  const wind=rand()<.5?-1:1,tilt=rand()*.48-.24,heat=rand()*.46-.21,humidity=rand()*.76-.38
+  const temp=all.map(i=>Y(i)/H*1.38-.10+heat+tilt*(X(i)/W-.5)-e[i]*.00036+.1*mid[i])
+  const rain=all.map(i=>{
+   let barrier=0,inland=0
+   for(let j=i-wind;land[j]&&inland<15;j-=wind){barrier=max(barrier,e[j]);inland++}
+   return weather[i]*.82+humidity+.23*mid[i]+.4-inland*.025-max(0,barrier-e[i])*.00051
+  })
   const drain=search([...sea],(i,push,h)=>{for(const j of neighbors[i])if(!sea.has(j))push(j,max(0,e[j]-h)+1)})
-  const flow=rain.map(v=>1+.48*v)
+  const flow=rain.map(v=>max(.09,1+.72*v))
   for(const i of drain.order.slice().reverse())if(drain.prev[i]!=null)flow[drain.prev[i]]+=flow[i]
   const streams=[],river=new Set()
   const runoff=rain.reduce((n,v,i)=>n+(land[i]?1+.7*v:0),0)
-  const budget=max(2,min(6,round(runoff/(112+rand()*70))))
+  const budget=max(6,min(19,round(runoff/(144+rand()*80))))
   for(const i of all.filter(i=>land[i]).sort((i,j)=>(drain.d[j]+flow[j]*7)-(drain.d[i]+flow[i]*7))){
    if(streams.length>=budget||river.has(i)||streams.some(r=>dist(i,r[0])<6))continue
    const p=path(drain.prev,i).reverse(),k=p.findIndex(j=>river.has(j)||!land[j])
@@ -69,14 +77,24 @@ const WorldGen=(()=>{
   }
   if(!streams.length)return
   const q=all.filter(i=>land[i]&&!river.has(i)).sort((i,j)=>e[j]-e[i])
-  const snowLine=.87+rand()*.53,cold=rand()*6.28
-  const frost=all.map(i=>(X(i)-19)/27*cos(cold)+(Y(i)-15)/21*sin(cold)+.56*e[i]/1000+.16*mid[i]>snowLine)
-  const rock=e[q[floor(q.length*(.095+rand()*.11))]],green=.03+rand()*.33
+  const rock=e[q[floor(q.length*(.085+rand()*.08))]]
+  const frost=temp.map(v=>v<.08)
+  const biome=all.map(i=>!land[i]?'sea':frost[i]?'tundra':
+   rain[i]<-.27&&temp[i]>.36?'desert':rain[i]<.045?'steppe':
+   temp[i]>.69?'tropics':'temperate')
+  // A raised sedimentary shelf survives as mesas where rivers cut through it.
+  const shelfTop=all.map(i=>land[i]&&!frost[i]&&shelf[i]+.13*mid[i]>.41&&e[i]>rock*.55&&rain[i]<.45)
+  const form=all.map(i=>!land[i]?'sea':river.has(i)?(close[i].filter(j=>shelfTop[j]).length>=9?'canyon':'river'):
+   shelfTop[i]?'plateau':e[i]>=rock?'mountains':'lowland')
   const tiles=all.map(i=>{
    if(!land[i])return '~'
    if(river.has(i))return 'r'
-   if(e[i]>=rock)return frost[i]?'A':'^'
-   if(rain[i]+small[i]*.33+min(.4,flow[i]*.05)>green)return frost[i]?'Y':'T'
+   if(form[i]==='plateau')return 'P'
+   if(form[i]==='mountains')return frost[i]?'A':'^'
+   if(biome[i]==='desert')return 'D'
+   if(biome[i]==='steppe')return 'S'
+   if(biome[i]==='tropics')return rain[i]+small[i]*.4>.25?'j':'L'
+   if(rain[i]+small[i]*.38>.31)return frost[i]?'Y':'T'
    if(frost[i])return '*'
    if(e[i]>.84*rock)return 'h'
    return neighbors[i].some(j=>sea.has(j))?'s':'.'
@@ -88,7 +106,7 @@ const WorldGen=(()=>{
   for(const i of q)if(walk(i)&&!visited.has(i)){
    const set=new Set([i])
    for(const j of set){visited.add(j);for(const k of moves(j))set.add(k)}
-   if(set.size>=47)regions.push([...set])
+   if(set.size>=90)regions.push([...set])
   }
   regions.sort((a,b)=>b.length-a.length)
   if(!regions.length||regions[0].length<120)return
@@ -97,7 +115,14 @@ const WorldGen=(()=>{
   if(!zones.length||zones.flat().length<250)return
   const resources=all.map(i=>{
    const near=close[i],count=k=>near.filter(j=>k.includes(tiles[j])).length
-   return {timber:count('TY'),ore:count('^Ah'),grain:count('.s')+(count('r')?4:0),fish:near.filter(j=>sea.has(j)).length}
+   return {timber:count('TYj'),ore:count('^AhP'),grain:count('.sL')+(count('r')?6:0),fish:near.filter(j=>sea.has(j)).length}
+  })
+  // Arable valleys and sheltered river mouths support city clusters.
+  const habit=all.map(i=>{
+   const r=resources[i],fresh=close[i].some(j=>river.has(j)),plain=r.grain
+   return plain*.34+min(5,r.timber)*.46+(fresh?6:0)+(neighbors[i].some(j=>river.has(j))?3:0)
+    -r.ore*.17-({desert:10,tundra:9,steppe:3,tropics:1}[biome[i]]||0)
+    -(form[i]==='plateau'?6:0)-('TYj'.includes(tiles[i])?2:0)
   })
   const towns=[],sites=[],chosen=[]
   const separation=i=>min(40,...chosen.map(j=>dist(i,j)))
@@ -107,24 +132,30 @@ const WorldGen=(()=>{
   const goods=['timber','ore','grain']
   for(const [zone,z] of zones.entries()){
    const i=best(z,i=>!waterSide(i).length||separation(i)<5||!neighbors[i].some(walk)?-Infinity:
-    min(3,neighbors[i].filter(walk).length)*2+min(11,resources[i].fish)*.3+rand()*3+(close[i].some(j=>river.has(j))?2:0))
+    habit[i]+min(3,neighbors[i].filter(walk).length)*2+min(11,resources[i].fish)*.3+rand()*3+(close[i].some(j=>river.has(j))?2:0))
    if(i==null)return
    chosen.push(i)
-   towns.push({i,zone,name:name()+' Harbor',kind:'Harbor',export:'fish',berth:waterSide(i)[0]})
+   towns.push({i,zone,name:name()+' Harbor',rank:'port',kind:'Harbor',berth:waterSide(i)[0]})
   }
-  const num=min(6,max(4,round(zones.flat().length/90)+1))
-  while(towns.length<num){
-   const i=best(zones.flat(),i=>{
-    if(separation(i)<6||neighbors[i].filter(walk).length<2||neighbors[i].some(j=>sea.has(j)))return -Infinity
+  const cities=2+floor(rand()*3),villages=4+floor(rand()*5),frontier=1+floor(rand()*3)
+  const places=zones.flat().filter(i=>neighbors[i].filter(walk).length>=2&&!neighbors[i].some(j=>sea.has(j)))
+  for(const rank of [...Array(cities).fill('city'),...Array(villages).fill('village'),...Array(frontier).fill('outpost')]){
+   const i=best(places,i=>{
+    const d=separation(i)
+    if(d<(rank==='city'?14:rank==='outpost'?12:4))return -Infinity
+    const core=min(...towns.filter(t=>t.rank==='city'||t.berth!=null).map(t=>dist(t.i,i)))
+    if(rank==='village'&&(core>9||habit[i]<4))return -Infinity
+    if(rank==='outpost'&&(!close[i].some(j=>river.has(j))&&resources[i].grain<7))return -Infinity
     const r=resources[i]
-    return min(16,separation(i))*.74+max(...goods.map(g=>r[g]*(towns.some(t=>t.export===g)?.25:.68)))+rand()*3+(neighbors[i].some(j=>river.has(j))?4:0)
+    return rand()*4+(rank==='outpost'?min(d,20)*.36+max(r.timber,r.ore)*.65+habit[i]*.27:
+     habit[i]+(rank==='city'?min(22,d)*.25:-core*.6))
    })
-   if(i==null)break
-   const g=goods.slice().sort((a,b)=>resources[i][b]*(towns.some(t=>t.export===b)?.4:1)-resources[i][a]*(towns.some(t=>t.export===a)?.4:1))[0]
+   if(i==null)continue
+   const g=goods.slice().sort((a,b)=>resources[i][b]-resources[i][a])[0]
    chosen.push(i)
-   towns.push({i,zone:zones.findIndex(z=>z.includes(i)),name:name()+({timber:'wood',ore:'fell',grain:'field'})[g],kind:{timber:'Sawmill',ore:'Foundry',grain:'Market'}[g],export:g})
+   towns.push({i,rank,zone:zones.findIndex(z=>z.includes(i)),name:name()+({timber:'wood',ore:'fell',grain:'field'})[g],kind:{timber:'Sawmill',ore:'Foundry',grain:'Market'}[g]})
   }
-  if(towns.length<4)return
+  if(towns.length<8||!towns.some(t=>t.rank==="city"))return
   const ferries=[],roads=[],network=new Set(),bridges=new Map()
   for(const [zone,z] of zones.entries()){
    const group=towns.filter(t=>t.zone===zone),port=group.shift()
@@ -141,7 +172,7 @@ const WorldGen=(()=>{
      for(const j of moves(i)){
       const span=dist(i,j)>1
       if(span&&bridges.has((i+j)/2))continue
-      push(j,(span?7:1)+abs(e[i]-e[j])*.003+('TYh'.includes(tiles[j])?1:0)+close[j].filter(k=>local.has(k)).length*.04)
+      push(j,(span?7:1)+abs(e[i]-e[j])*.003+('P'.includes(tiles[j])?4:'TYhDj'.includes(tiles[j])?1:0)+close[j].filter(k=>local.has(k)).length*.04)
      }
     },i=>group.some(t=>t.i===i))
     if(s.end==null)return
@@ -161,7 +192,7 @@ const WorldGen=(()=>{
   const pass=(i,j)=>(walk(j)||bridges.has(j))&&aligned(i,j)&&aligned(j,i)
   for(const i of accessible)for(const j of neighbors[i])if(pass(i,j))accessible.add(j)
   const candidates=[...accessible].filter(i=>walk(i)&&!network.has(i))
-  for(const kind of ['Mine','Grove','Sanctuary','Vault'].slice(0,3+floor(rand()*2))){
+  for(const kind of ['Mine','Grove','Sanctuary','Vault','Ruins','Cavern'].slice(0,5+floor(rand()*2))){
    const i=best(candidates,i=>{
     if(separation(i)<5||!neighbors[i].some(walk))return -Infinity
     const r=resources[i]
@@ -174,8 +205,6 @@ const WorldGen=(()=>{
   if(sites.length<3)return
   for(const t of towns){
    t.resources=resources[t.i]
-   t.import=towns.filter(u=>u.export!==t.export).map(u=>u.export).sort((a,b)=>t.resources[a]-t.resources[b])[0]
-   if(!t.import)return
   }
   const rows=tiles.slice()
   for(const i of network)rows[i]='-'
@@ -183,8 +212,8 @@ const WorldGen=(()=>{
   for(const t of towns)rows[t.i]=t.berth!=null?'W':frost[t.i]?'F':'M'
   for(const t of sites)rows[t.i]='I'
   const lines=a=>Array.from({length:H},(_,y)=>a.slice(y*W,y*W+W).join(''))
-  const climate=all.map(i=>round(100*max(0,min(1,.42+large[i]*.42+mid[i]*.41+rain[i]*.17+rand()*.05))))
-  return {version:1,seed,attempt,width:W,height:H,terrain:lines(tiles),rows:lines(rows),elevation:e,autumn:climate,
+  const climate=all.map(i=>round(100*max(0,min(1, .18+large[i]*.47+mid[i]*.41+rain[i]*.17+rand()*.05))))
+  return {version:2,biome,form,seed,attempt,width:W,height:H,terrain:lines(tiles),rows:lines(rows),elevation:e,autumn:climate,
    towns,sites,roads,ferries,streams,bridges:[...bridges.keys()],start:towns[0].i}
  }
  function validate(m){
@@ -248,8 +277,8 @@ const WorldGen=(()=>{
     c.restore()
    }
    const icon=t.berth!=null?10:m.rows[Y(t.i)][X(t.i)]==='F'?9:8
-   stamp(c,land,icon,x,y+13,68)
-   if(t.kind==='Market')stamp(c,land,13,x-22,y+12,31)
+   stamp(c,land,icon,x,y+13,t.rank==="city"?94:t.rank==="port"?76:t.rank==="village"?48:40)
+   if(t.rank==='city')stamp(c,land,13,x-22,y+12,31)
   }
   for(const t of m.sites){
    const [x,y]=pos(t.i)
