@@ -1,5 +1,7 @@
 # The Hollow Bell · Campaign authoring
 
+Before drafting a new plot, read [Campaign lessons](CAMPAIGN-LESSONS.md). It includes a drafting checklist, the revision history of *The Gods of Summer*, open questions and a handoff template. Update the notes when story decisions change.
+
 Open games/9.html?campaign=years to play Borrowed Years. The title link switches between this authored adventure and the original randomized one. Each origin has a separate localStorage slot for each campaign version. The original uses hollow2-save.
 
 ## Rebuild from the repository root
