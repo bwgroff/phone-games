@@ -189,7 +189,8 @@ const Campaign = window.book && (() => {
   UI.el('h3',null,esc(m.name),panel)
   const cv=UI.el('canvas',null,null,panel)
   const w=m.rows[0].length,h=m.rows.length,r=12
-  const scale=m.quarter?32/r:1
+  const paintedWorld=m.id==='world'&&land?.naturalWidth
+  const scale=m.quarter||paintedWorld?32/r:1
   cv.width=w*r*scale;cv.height=h*r*scale
   cv.style.cssText='display:block;width:100%;max-height:41vh;object-fit:contain;margin:8px auto'
   const c=cv.getContext('2d'),world=m.id==='world'
@@ -206,7 +207,11 @@ const Campaign = window.book && (() => {
    if(letter==='☆'){c.fillStyle=color;c.beginPath();for(let i=0;i<10;i++){const a=i*Math.PI/5-Math.PI/2,d=i%2?4:9;c.lineTo((x+.5)*r+d*Math.cos(a),(y+.5)*r+d*Math.sin(a))}c.closePath();c.fill();return}
    c.textAlign='center';c.font='bold 17px Georgia';c.fillStyle=color;c.fillText(letter,(x+.5)*r,(y+.5)*r+6)
   }
-  if(!m.quarter)for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+  if(paintedWorld){
+   if(chart?.M!==m)chart=atlas(m)
+   c.drawImage(chart.cv,0,0);c.scale(scale,scale)
+  }
+  if(!m.quarter&&!paintedWorld)for(let y=0;y<h;y++)for(let x=0;x<w;x++){
    const cell=Field.cell(x,y)
    c.fillStyle=!cell.walk?(/sea|water|murk/.test(cell.tile)?'#18466a':'#182444'):world?(/road|bridge|planks/.test(cell.tile)?'#e5b767':y<10?'#a6c6cf':'#689272'):'#648485'
    c.fillRect(x*r,y*r,r,r)

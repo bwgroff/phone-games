@@ -9,7 +9,7 @@ const saves=new Map()
 global.localStorage={getItem:k=>saves.get(k),setItem:(k,v)=>saves.set(k,v)}
 global.location={search:'?campaign='+id}
 const files=['gfx','sprite3d','people','pixels','data','mini','battle','menu'].map(k=>'rpg/'+k)
-files.push('hollow-bell/scenes','hollow-bell/quarters','hollow-bell/campaigns/'+id,'hollow-bell/reach','hollow-bell/campaign')
+files.push('hollow-bell/scenes','hollow-bell/quarters','hollow-bell/vale','hollow-bell/campaigns/'+id,'hollow-bell/reach','hollow-bell/campaign')
 const src=files.map(read).join('\n;\n')
 new Function('require',src+'\n;('+check.toString()+')()')(require)
 async function check(){
@@ -51,6 +51,39 @@ async function check(){
  const hit=await Battle.strike(linn,foe,trialAttack('prism',6,linn))
  assert.equal(hit.dmg,Math.round(77*(linn.mag+10)/10))
  await fight();assert(!Battle.B.party.find(p=>p.id==='sera').st.ward)
+ // Check the actual level gate and the level-up message for every skill.
+ joinChar('mira')
+ for(const id of Game.s.party){
+  const c=Game.s.roster[id]
+  for(const [name,,,key,req] of lessons[id]){
+   while(c.lv<req-1)levelUp(c,true)
+   assert(!learnedArts(id).some(a=>a[3]===key))
+   const messages=gainXP(c,DB.xpNext(c.lv)-c.xp)
+   assert(messages.some(m=>m.endsWith('learned '+name+'!')))
+   assert(learnedArts(id).some(a=>a[3]===key))
+  }
+ }
+ assert(saveGame());assert(loadGame())
+ assert.deepEqual(skillList('kael').map(r=>r[3]),['signature','duel','guard','point','cross','feint'])
+ assert(formulas(still()).includes('storm'))
+ healAll();await fight()
+ const b=Battle.B,enemy=b.foes[0],get=id=>b.party.find(p=>p.id===id)
+ b.notes=0
+ enemy.hp=5000
+ for(let mode=1;mode<4;mode++)await resolveTrial(get('kael'),enemy,'duel',{hits:2,mode})
+ assert(enemy.st.rend&&get('kael').st.riposte&&b.notes===1)
+ assert.equal(await perform(get('sera'),'halo',true),1)
+ assert(b.party.every(p=>p.st.ward))
+ assert.equal(await perform(get('sera'),'sun',true),1)
+ get('kael').mp=0
+ assert.equal(await perform(get('mira'),'windup',get('kael')),1)
+ assert.equal(get('kael').mp,6)
+ assert.equal(await perform(get('mira'),'hour',true),1)
+ still().stock.moon=1;still().stock.storm=1
+ await brewCommand(get('brann'),{key:'moon',target:get('kael')})
+ assert.equal(get('kael').mp,18)
+ await brewCommand(get('brann'),{key:'storm',target:enemy})
+ assert.equal(still().stock.storm,0)
  // Deterministic clock, hit targets and input controls for timed techniques.
  let now=0,tick,arena
  global.performance={now:()=>now}
@@ -71,8 +104,8 @@ async function check(){
  tap(0);assert.equal(await p,8)
  p=trial(linn,foe,'prism');tap(1);tap(4);now+=5000;tick(now);assert.equal(await p,1)
  p=trial(linn,foe,'prism');tap(2);assert.equal(await p,null)
- for(let mode=0;mode<4;mode++){
-  p=trial(team.find(p=>p.id==='kael'),foe,'duel');tap(mode)
+ Game.s.roster.kael.lv=7;for(let mode=0;mode<4;mode++){
+  p=trial(team.find(p=>p.id==='kael'),foe,'duel',mode);tap(0)
   for(let round=0;round<3;round++){
    const pads=arena.children[1].children
    for(const pad of pads)if(!pad.children[0].disabled)pad.children[pad.cls==='linePad'?1:4].onclick()

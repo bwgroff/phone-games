@@ -688,7 +688,7 @@ const Battle = {
         if (u.E.aegis) this.badge(ctx, x - 50, y + 52, 'Aegis: only ' + DB.EL[B.aegisEl].name, DB.EL[B.aegisEl].col);
       } else {
         const pose = u.ko ? 'idle' : B.victory ? ((B.t * 2 + B.party.indexOf(u) * .6) % 2 < 1 ? 'cast' : 'idle') : (B.poses && B.poses[u.id]) || (u.hp < u.mhp * .25 ? 'hurt' : 'idle');
-        const PS = B.S + 1, spec = DB.CHARS[u.id].spr, img = GFX.battler(spec, pose, pose === 'idle' && B.actor === u ? (B.t * 3 | 0) % 2 : 0), sw = img.width * PS, sh = img.height * PS;
+        const PS = B.S + 1, spec = DB.CHARS[u.id].spr, img = GFX.battler(spec, pose, pose === 'idle' && B.actor === u ? (B.t * 3 | 0) % 2 : 0), sw = (img.width===48?32:img.width) * PS, sh = (img.width===48?26:img.height) * PS;
         ctx.save(); ctx.translate(Math.round(x), Math.round(y - (B.victory && !u.ko ? Math.abs(Math.sin(B.t * 5 + B.party.indexOf(u))) * 5 * B.S : 0)));
         if (u.ko) { ctx.rotate(-Math.PI / 2); ctx.globalAlpha = .75; ctx.drawImage(img, -sh + 4 * PS, -sw / 2, sw, sh) }
         else { const fl = u.flash > 0 && (u.flash * 20 | 0) % 2; if (pose === 'cast') { ctx.fillStyle = '#ffffff22'; ctx.beginPath(); ctx.arc(0, -12 * PS, 16 * PS, 0, 7); ctx.fill() } ctx.drawImage(fl ? GFX.tinted(img, '#ffffff') : img, -16 * PS, -25 * PS, sw, sh) }

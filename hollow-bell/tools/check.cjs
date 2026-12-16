@@ -9,7 +9,7 @@ const saves=new Map()
 global.localStorage={getItem:k=>saves.get(k),setItem:(k,v)=>saves.set(k,v)}
 global.location={search:'?campaign='+id}
 const files=['gfx','sprite3d','people','pixels','data','mini','battle','menu'].map(k=>'rpg/'+k)
-files.push('hollow-bell/scenes','hollow-bell/quarters','hollow-bell/campaigns/'+id,'hollow-bell/reach','hollow-bell/campaign')
+files.push('hollow-bell/scenes','hollow-bell/quarters','hollow-bell/vale','hollow-bell/campaigns/'+id,'hollow-bell/reach','hollow-bell/campaign')
 const src=files.map(read).join('\n;\n')
 new Function('require',src+'\n;('+check.toString()+')()')(require)
 

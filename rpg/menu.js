@@ -26,7 +26,7 @@ const Menu = {
       '<div class="small"><span class="hpc">' + c.hp + '/' + s.mhp + '</span> HP · <span class="mpc">' + c.mp + '/' + s.mmp + '</span> MP · ' + (c.shard ? '<span style="color:' + DB.SHARDS[c.shard].col + '">' + DB.SHARDS[c.shard].name + '</span>' : '<span class="dim">no shard</span>') + '</div>' +
       '<div class="bar mp"><i style="width:' + (c.xp / DB.xpNext(c.lv) * 100) + '%;background:#ffd86b"></i></div></div></div>';
   },
-  paint(root) { root.querySelectorAll('canvas[data-spr]').forEach(cv => { const x = cv.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(GFX.person(DB.CHARS[cv.dataset.spr].spr, 0, 0), 0, 0) }) },
+  paint(root) { root.querySelectorAll('canvas[data-spr]').forEach(cv => { const x = cv.getContext('2d'); if(typeof ValeArt!=='undefined'){cv.width=24;cv.height=36} x.imageSmoothingEnabled = false; x.drawImage(GFX.person(DB.CHARS[cv.dataset.spr].spr, 0, 0), 0, 0,cv.width,cv.height) }) },
   pickChar(title, all) { const ids = all ? Object.keys(Game.s.roster) : Game.s.party; return UI.choose(title, ids.map(id => { const c = Game.s.roster[id], s = stats(c); return { label: cname(id), right: 'Lv ' + c.lv, value: id, info: c.hp + ' / ' + s.mhp + ' HP · ' + c.mp + ' / ' + s.mmp + ' MP' + (c.hp <= 0 ? ' · KO' : '') } }), { style: { position: 'absolute', left: '8px', right: '8px', top: '12%' } }) },
 
   async items() {
@@ -85,7 +85,7 @@ const Menu = {
         '<h3>Equipment</h3>' + eq + '<h3 style="margin-top:8px">Starshard</h3><div class="small">' + (sh ? '<span style="color:' + sh.col + '">' + esc(sh.name) + '</span> · ' + Object.keys(sh.spells).map(k => esc(DB.SPELLS[k].name) + ' <span class="prog"><i style="width:' + Math.min(100, c.spells[k] || 0) + '%"></i></span>').join(' ') : '<span class="dim">none equipped</span>') + '</div>' +
         '<h3 style="margin-top:8px">Spells</h3><div class="small">' + (sp.length ? esc(sp.join(', ')) : '<span class="dim">none yet</span>') + '</div>' +
         '<h3 style="margin-top:8px">Paths</h3><div>' + paths + '</div>';
-      w.querySelectorAll('canvas[data-big]').forEach(cv => { const x = cv.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(GFX.person(D.spr, 0, 0), 0, 0) });
+      w.querySelectorAll('canvas[data-big]').forEach(cv => { const x = cv.getContext('2d'); if(typeof ValeArt!=='undefined'){cv.width=24;cv.height=36} x.imageSmoothingEnabled = false; x.drawImage(GFX.person(D.spr, 0, 0), 0, 0,cv.width,cv.height) });
       const v = await UI.choose(null, [{ label: '◀ Prev', value: 'p', disabled: ids.length < 2 }, { label: 'Next ▶', value: 'n', disabled: ids.length < 2 }], { parent: f, grid: true }); f.remove();
       if (v === 'p') i = (i + ids.length - 1) % ids.length; else if (v === 'n') i = (i + 1) % ids.length; else return;
     }
