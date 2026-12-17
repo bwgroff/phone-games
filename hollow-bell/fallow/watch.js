@@ -10,7 +10,7 @@ const Watch=(()=>{
  const sprite=spec=>Object.keys(roles).find(k=>DB.CHARS[k].spr===spec)
  const original=GFX.person
  GFX.person=(s,d,f)=>sprite(s)?ValeArt.hero(roles[sprite(s)][2],d,f,null,Field.t):original(s,d,f)
- GFX.battler=(s,p,f)=>ValeArt.hero(roles[sprite(s)][2],2,f,p,Battle.B?.t)
+ GFX.battler=(s,p,f)=>ValeArt.hero(roles[sprite(s)]?.[2]||"brann",2,f,p,Battle.B?.t)
  for(const [id,[name,role]] of Object.entries(roles))Object.assign(DB.CHARS[id],{name,role})
  schools.mira=['Orders','Rain · Holdfast · Haste']
  schools.sera=['Fieldcraft','Flame · Mend · Prism']
@@ -52,9 +52,10 @@ const Watch=(()=>{
  }
  DB.ESKILL.breaker={name:'Undertow',charge:2,mag:22,el:'water',all:true,tell:'draws back for a surge…'}
  DB.ESKILL.pincer={name:'Crushing claw',charge:2,phys:2.1,tell:'raises a claw…'}
- Object.assign(DB.ENEMIES.crab,{hp:104,def:18,str:24,resist:[],absorb:[],skills:[['attack',4],['pincer',3]],xp:18,gold:4})
- Object.assign(DB.ENEMIES.eel,{name:'Carrion eel',hp:136,str:26,mag:17,absorb:[],skills:[['attack',3],['breaker',4]],xp:25,gold:6})
- const forms=[['crab','crab'],['eel','crab'],['eel','eel']]
+ Object.assign(DB.ENEMIES.crab,{hp:72,def:18,str:24,resist:[],absorb:[],skills:[['attack',4],['pincer',3]],xp:18,gold:4})
+ Object.assign(DB.ENEMIES.eel,{name:'Carrion eel',hp:86,str:26,mag:17,absorb:[],skills:[['attack',3],['breaker',4]],xp:25,gold:6})
+ DB.ENEMIES.breakshell={...DB.ENEMIES.crab,name:'The Breakshell',tpl:'shell',hp:670,boss:true,scale:1.4,def:23,str:40,mag:25,spd:17,skills:[['pincer',3],['attack',3],['breaker',2]],xp:50}
+ const forms=[['crab','crab'],['eel','crab'],['eel','eel'],['breakshell']]
  function start(state,act){
   prepare(4103);joinChar('mira')
   if(state.partyData)Game.s=state.partyData
@@ -65,6 +66,7 @@ const Watch=(()=>{
    for(const p of partyChars()){p.shard=null;p.pendingPath=[]}
    Game.s.gold=0;healAll()
   }
+  Detail.veteran(state)
   state.partyData=Game.s
   try{
    const opts=JSON.parse(localStorage.getItem(prefs))
@@ -141,8 +143,8 @@ const Watch=(()=>{
   this.teardown();Game.s=JSON.parse(snap)
   return 'lose'
  }
- async function fight(index,sim=false){
-  return Battle.start(forms[index],{sim,noflee:true,backdrop:index?'ruins':'lake'})
+ async function fight(index,sim=false,inside=false){
+  return Battle.start(forms[index],{sim,boss:index===3,noflee:true,backdrop:index===3?'monastery':inside||index?'ruins':'lake'})
  }
  async function menu(text,config){
   Game.mode='menu';Field.path=[];Field.pending=null
@@ -157,17 +159,19 @@ const Watch=(()=>{
    if(k==='Save')break
    if(k==='Combat guide'){
     const [panel]=Menu.frame()
-    await UI.choose('Watch detail',[{label:'Close'}],{parent:panel,back:false,desc:'Strike restores 3 MP and adds a note. Flame and Frost double the second hit. Use Rain before Frost to freeze. Tallis can interrupt a charge with three Duel matches. Holdfast wards the party. Spend two Chime notes on Hush to stop all charges, or three for Refrain or Finale.'})
+    await UI.choose('Watch detail',[{label:'Close'}],{parent:panel,back:false,desc:'Strike restores 3 MP and adds a note. Breakwater sweeps the pack. Bind cancels a charge. Riposte counters a physical hit. Jory treats wounds and revives fallen allies. Tallis can interrupt a charge with three Duel matches. Holdfast wards the party. Spend two Chime notes on Hush to stop all charges, or three for Refrain or Finale.'})
     panel.remove()
    }else await Menu[k.toLowerCase()]()
   }
   try{localStorage.setItem(prefs,JSON.stringify({vol:AUD.vol}))}catch{}
  }
+ const watchFaces={}
  function portraitSheet(img){
   const styles=[]
   Object.keys(roles).forEach((id,i)=>{
    const [cv,c]=GFX.canvas(128,160)
    c.imageSmoothingEnabled=true;c.drawImage(img,img.width*i/3,0,img.width/3,img.height*.625,0,0,128,160)
+   watchFaces[id]=cv.toDataURL()
    styles.push('img[src$="face'+faces[id]+'.webp"]{content:url('+cv.toDataURL()+')!important;object-fit:cover}')
   })
   const el=document.createElement('style');el.textContent=styles.join('');document.head.append(el)
@@ -176,7 +180,7 @@ const Watch=(()=>{
   AUD.unlock()
   Main.size()
   Main.ctx.drawImage(canvas,0,0,Main.W,Main.H)
-  scenery[2]=images.cut;scenery[3]=images.gut
+  scenery[0]=images.street;scenery[2]=images.cut;scenery[3]=images.gut
   document.getElementById('harbor').hidden=true
  }
  function hide(state){
@@ -184,6 +188,6 @@ const Watch=(()=>{
   Battle.B=null;Game.mode='field';UI.clear();AUD.stop();AUD.ambient(null)
   document.getElementById('harbor').hidden=false
  }
- return {start,town,tap,target,menu,show,hide,fight,portraitSheet}
+ return {faces:watchFaces,start,town,tap,target,menu,show,hide,fight,portraitSheet}
 })()
 
