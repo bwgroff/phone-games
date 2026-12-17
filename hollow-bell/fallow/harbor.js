@@ -1,14 +1,17 @@
 (()=>{
-const $=k=>document.querySelector(k),canvas=$('canvas'),c=canvas.getContext('2d'),foot=$('footer'),modal=$('dialog')
+const host=document.getElementById('harbor'),root=host.attachShadow({mode:'open'})
+root.append(document.getElementById('port').content.cloneNode(true))
+const $=k=>root.querySelector(k),canvas=$('canvas'),c=canvas.getContext('2d'),foot=$('footer'),modal=$('dialog')
 const images={},names=['town','eye','fin','cut','gut','city'],places=['The ferry quay','East beach','The long strand','The wound','Inside Leviathan','The far side of the stair']
-let S,clock=0,X=0,Y=0,W=480,H=320,path=[],trail=[],face=0,running=false,locked=true,drag=null,zoom=1,turn=null,bolt=-10,opening=true,last=0,elapsed=0,action=null,dialogue=false,signal=0
+let S,clock=0,X=0,Y=0,W=480,H=320,path=[],trail=[],face=0,running=false,locked=true,drag=null,zoom=1,bolt=-10,opening=true,last=0,elapsed=0,action=null,dialogue=false,signal=0
 const saveKey='fallow-2',sleep=n=>new Promise(r=>setTimeout(r,n))
-const init=()=>({m:0,x:205,y:204,step:0,heard:false,crabs:false,line:false,bottle:2,health:120,see:false,body:false,door:false})
-function save(){try{localStorage.setItem(saveKey,JSON.stringify(S))}catch{}}
+const init=()=>({m:0,x:205,y:204,step:0,heard:false,crabs:false,line:false,bottle:2,see:false,body:false,door:false})
+function save(){try{localStorage.setItem(saveKey,JSON.stringify(S))}catch{foot.insertAdjacentHTML('beforeend','<small>Storage unavailable. Keep this tab open.</small>')}}
 function read(){try{return JSON.parse(localStorage.getItem(saveKey))}catch{}}
 let ac,main,air,mute=false,beat=0
 function tone(f,d,v=.06,type='sine',delay=0,to=f){
  if(!ac)return
+ v*=d<.2||type==="triangle"&&to!==f?AUD.vol.sfx:AUD.vol.music;if(!v)return
  let o=ac.createOscillator(),g=ac.createGain(),n=ac.currentTime+delay
  o.type=type;o.frequency.setValueAtTime(f,n);o.frequency.exponentialRampToValueAtTime(to,n+d)
  g.gain.setValueAtTime(.0001,n);g.gain.exponentialRampToValueAtTime(v,n+Math.min(.06,d*.2));g.gain.exponentialRampToValueAtTime(.0001,n+d)
@@ -22,9 +25,9 @@ function audio(){
  let n=ac.createBufferSource(),filter=ac.createBiquadFilter();air=ac.createGain()
  n.buffer=buf;n.loop=true;filter.frequency.value=1450;n.connect(filter);filter.connect(air);air.connect(main);air.gain.value=.08;n.start()
  setInterval(()=>{
- if(document.hidden||opening)return
+ if(document.hidden||opening||host.hidden)return
  let m=S.m,a=beat++%16
- air.gain.setTargetAtTime(m>=4?.008:m===0?.042:.11+.045*Math.sin(beat*.4),ac.currentTime,.5)
+ air.gain.setTargetAtTime(AUD.vol.sfx*(m>=4?.008:m===0?.042:.11+.045*Math.sin(beat*.4)),ac.currentTime,.5)
  if(m===0||m===5){
  let r=(m?[38,34,41,36]:[38,43,45,38])[a>>2]
  const hz=i=>440*2**((i-69)/12)
@@ -34,13 +37,19 @@ function audio(){
  }else if(!S.see&&m===1){if(!a)tone(44,6,.09)}
  else{if(!(a%4)){tone(79,.43,.15,'sine',0,41);tone(68,.3,.1,'sine',.25,40)}
  if(!(a%8))tone(m===4?49:55,4,.067,'triangle')
- if(turn)tone([110,147,165,130][a%4],.24,.07,'triangle')
+ 
  }
  },380)
  }catch{}
 }
 function thunder(){bolt=clock;for(let i=0;i<16;i++)tone(45+Math.random()*100,1.5+Math.random(),.067,'triangle',.35+i*.05,24)}
-$('#audio').onclick=()=>{audio();mute=!mute;if(main)main.gain.value=+!mute;$('#audio').textContent=mute?'Muted':'Sound'}
+async function panel(config){
+ if(locked||opening)return
+ locked=true;path=[];drag=action=null
+ Watch.show(canvas,images)
+ try{await Watch.menu(journal(),config)}finally{Watch.hide(S);resize();hud()}
+}
+$('#audio').onclick=()=>panel(true)
 document.addEventListener('visibilitychange',()=>document.hidden?ac?.suspend():ac?.resume())
 const roads=[
  [[64,118,145,66,193,89,230,94,355,112,460,91,479,97,479,112,399,128,363,154,230,186,176,197,105,220,36,223,27,212,69,190,95,166,87,146,60,145],[183,185,219,177,239,231,200,245],[163,236,223,223,181,297,152,289],[380,134,403,124,426,189,394,204],[102,104,103,61,132,60,147,105],[402,109,431,57,450,54,441,111]],
@@ -57,7 +66,7 @@ function inside(x,y,P){
 }
 const dist=(x,y,a=S.x,b=S.y)=>Math.hypot(x-a,y-b)
 function ok(x,y){
- if(S.m===0&&((x>96&&x<143&&y>152&&y<180)||(x<100&&y<165)))return false
+ 
  return roads[S.m].some(p=>inside(x,y,p))
 }
 function route(x,y){
@@ -84,7 +93,13 @@ function talk(who,line){
  a.style.cssText='float:left;width:clamp(57px,19vw,87px);aspect-ratio:3/4;margin:0 14px 6px 0;border:1px solid #b69761;border-radius:5px;background:url('+images.faces.src+') '+(col*50)+'% 4% / 300% auto'
  foot.prepend(a)
  }
- return new Promise(resolve=>foot.onclick=()=>{foot.onclick=null;dialogue=false;tone(670,.1,.025);resolve()})
+ let timer=null
+ const p=foot.querySelector('p')
+ if(Game.opts.textSpeed!==2){
+  let end=0;p.textContent=''
+  timer=setInterval(()=>{p.textContent=line.slice(0,++end);if(end>=line.length){clearInterval(timer);timer=null}},16)
+ }
+ return new Promise(resolve=>foot.onclick=()=>{if(timer){clearInterval(timer);timer=null;p.textContent=line;return}foot.onclick=null;dialogue=false;tone(670,.1,.025);resolve()})
 }
 async function say(...lines){for(let v of lines){let [a,b]=v.split('|');await talk(({C:'Commander',T:'Lt. Tallis',J:'Jory',E:'Edda',M:'Mara',P:'Pilot'})[a]||a,b)}}
 function choice(who,txt,opts){
@@ -92,33 +107,26 @@ function choice(who,txt,opts){
  return new Promise(r=>opts.forEach((v,i)=>btn($('nav'),v,()=>{foot.innerHTML='';r(i)})))
 }
 function journal(){
+ if(!S.m&&S.step===3)return 'The crews need help. Take the east path by the beacon, beyond the bazaar.'
+ if(S.m===4&&!S.door)return !S.first?'Clear the scavengers away from the fallen man.':!S.checked&&!S.woman?'Check the people lying in the passage.':'Look for survivors beyond the bone bridge.'
+
  return [
  'We’re escorting the garrison payroll to Rookfield. Ask the pilot on the jetty when we can sail.',
- 'The ferry is staying in port. Edda’s red awning is west of the square. Supper for three.',
+ 'The ferry is staying in port. Edda’s serving outside the inn to the west. Supper for three.',
  'Mara saw the water pull two boats over the breakwater. Take the east road past the fish market.',
  'Walk east along the water. Look for the missing crews.',
  'Follow Leviathan east. Find out what happened to him.',
  'Get past the scavengers and examine the wound.',
  'Search inside for survivors.',
  'Follow the stairs. Find out who built them.',
- 'A whole city inside Leviathan. Someone down there is signaling for help.'
+ 'A whole town inside Leviathan. Someone down there is signaling for help.'
  ][S.step]
 }
-$('#book').onclick=()=>{
- if(locked)return
- drag=null;path=[];action=null
- modal.innerHTML='<b>Field log</b><p>'+journal()+'</p><p>'+S.health+' / 120 strength　·　'+S.bottle+' tonics</p><p>Tap the ground to walk or hold to steer. Tap a person or glint to investigate. Gold chevrons mark passage between areas.</p>'
- if(S.bottle&&S.health<120)btn(modal,'Use tonic · +45',()=>{S.health=Math.min(120,S.health+45);S.bottle--;save();modal.close()})
- btn(modal,'Return',()=>modal.close());modal.showModal()
-}
-modal.onclick=e=>{if(e.target===modal)modal.close()}
+$('#book').onclick=()=>panel(false)
 function points(){
  let a=[]
  const put=(id,x,y,label,idle)=>a.push({id,x,y,label,idle})
- if(S.m===0){
- put('pilot',174,275,'Pilot','brann');put('soup',92,149,'Edda','mira');put('fish',251,112,'Fishmonger','sera');put('bell',121,75,'Shrine')
- if(S.step>=3){put('mara',152,137,'Mara','sera');put('east',467,105,'East beach')}
- }else if(S.m===1){
+ if(S.m===1){
  put('boat',49,244,'Overturned skiff')
  if(S.see){put('eye',243,201,'Leviathan');put('east',468,230,'Follow the shore')}
  }else if(S.m===2){
@@ -128,6 +136,8 @@ function points(){
  else if(!S.body)put('body',227,165,'A hand')
  else put('east',238,146,'Climb inside')
  }else if(S.m===4){
+ if(!S.first)put('first',249,234,'Reef scavengers')
+ if(!S.second)put('second',306,114,'Carrion eels')
  put('dead',244,212,'Check for a pulse');put('cloth',128,114,'A fallen woman')
  if(S.door)put('east',434,65,'Climb the stairs')
  else put('rail',383,89,'A brass handrail')
@@ -135,9 +145,9 @@ function points(){
  return a
 }
 function hud(){
- locked=false;foot.onclick=null
- $('h2').textContent=places[S.m]
- foot.innerHTML='<b>'+(S.done?'End of the prologue preview':'On foot')+'</b><p>'+journal()+'</p><small>'+(S.done?'Your journey will continue on Lamp Street.':'Tap to walk　·　Hold to steer　·　Log for help')+'</small>'
+ locked=false;foot.onclick=null;foot.style.fontSize=Game.opts.big?'21px':'';Field.busy=false
+ $('h2').textContent=S.m?places[S.m]:places[0]+' · '+compass(Watch.target(S.step))
+ foot.innerHTML='<b>'+(S.done?'End of the prologue preview':'On foot')+'</b><p>'+journal()+'</p><small>'+(S.done?'Your journey will continue on Lamp Street.':'Tap to walk　·　Hold to steer　·　Menu for supplies')+'</small>'
  if(S.done)btn(foot,'Title screen',()=>location.reload())
  save()
 }
@@ -150,6 +160,12 @@ function wait(ms){foot.innerHTML='';return sleep(ms)}
 async function encounter(id){
  locked=true;path=[];drag=null;action=null;running=false
  switch(id){
+ case 'south':await say('T|That’s the road back to the fort. Our ferry’s down at the jetty.');break
+ case 'first':case 'second':
+ await battle(id==='first'?1:2);break
+ case 'porter':await say('Dockhand|The pay wagon? Under the tarpaulin. Your men have been standing in the rain for an hour.');break
+ case 'keeper':await say('Innkeeper|We can put the men up in the loft. Bring the wet things down to the kitchen.');break
+ case 'vendor':await say('Net maker|The pilot sent his boy for another anchor this afternoon. Never a good sign.');break
  case 'pilot':
  if(S.step){await say('P|I’ll send a boy round the inn if the wind changes.');break}
  await say('P|You can tell the paymaster yourself. I’m not taking a flat-bottomed ferry round that point tonight.','C|What about first light?','P|If the wind comes round. You can leave the wagon on the pier. I’ll have a man sit with it.','T|I’ll change the guard at midnight. That gives us three hours.','J|Edda’s still serving. I can smell it from here.')
@@ -157,7 +173,7 @@ async function encounter(id){
  case 'bell':
  await say('At the little shrine|Dozens of little boats carved from driftwood. Each bears a name and a date.','T|You leave one for Leviathan the first time you come home safe. My father carved mine.');break
  case 'fish':
- if(!S.fish){await say('Fishmonger|Taking the morning boat? You’ll want some ginger. The crossing’s rough in a south wind.','J|I’ll take his too. He says he doesn’t get sick.','In the satchel|Ginger tonic. Restores 45 strength.');S.fish=true;S.bottle++}
+ if(!S.fish){await say('Fishmonger|Taking the morning boat? You’ll want some ginger. The crossing’s rough in a south wind.','J|I’ll take his too. He says he doesn’t get sick.','In the satchel|Ginger potion. Restores 150 HP.');S.fish=true;addItem('potion')}
  else await say('Fishmonger|Little sips, mind.');break
  case 'soup':
  if(S.step!==1){await say(S.step?'E|I’ve got blankets. Bring them here if you find them.':'E|Find out if you’re sailing first. Last time I sent my bowls on that ferry I didn’t see them again for a month.');break}
@@ -169,7 +185,7 @@ async function encounter(id){
  break
  case 'mara':await say('M|His boat’s the Grebe. Green stripe on the bow. His name’s Hal.');break
  case 'east':
- if(!S.m){S.step=3;moveTo(1,18,217);await say('J|Watch your step. The whole bank’s come down.','T|Where’s the point light? We ought to see it from here.')}
+ if(!S.m){if(S.step<3){await say('T|That way leads to the beach. '+journal());break}S.step=3;moveTo(1,18,217);await say('J|Watch your step. The whole bank’s come down.','T|Where’s the point light? We ought to see it from here.')}
  else if(S.m===1){moveTo(2,19,211);await say('T|That’s the last of the harbor lights behind us. We’ve walked the length of Fallow twice.','J|There’s someone under there! I can hear him.')}
  else if(S.m===2){
  if(!S.line){await say('T|Wait. I can still hear those men back under the fin.');break}
@@ -187,7 +203,7 @@ async function encounter(id){
  S.step=4;break
  case 'eye':await say('T|My father used to take me out to see him sound. For a minute you’d have the whole boat in his shadow.');break
  case 'wreck':
- if(!S.wreck){S.wreck=true;S.bottle++;await say('J|Green paint on the bow. The Grebe.','T|The locker’s still shut. There’s a dry medical kit in here.','Recovered|One tonic.')}
+ if(!S.wreck){S.wreck=true;addItem('potion');await say('J|Green paint on the bow. The Grebe.','T|The locker’s still shut. There’s a dry medical kit in here.','Recovered|One potion.')}
  else await say('J|This boat’s broken clear in two.');break
  case 'fin':
  if(S.line){await say('Hal|We’re all here. Go on, we’ve got the rope.');break}
@@ -202,17 +218,19 @@ async function encounter(id){
  break
  case 'fight':
  if(!S.heard){locked=false;return encounter('horror')}
- await battle();break
+ await battle(0);break
  case 'body':
  await say('T|I’ve got his wrist. Jory, help me turn him. Easy.','J|Is he breathing?')
  await wait(1100)
  await say('T|No.','C|One of the fishermen?','T|They’re all accounted for. Look at his clothes. Those are house slippers.','J|Commander. There’s another one, farther in.','C|Are there people inside him?','T|Give me the lantern. I’m going in.')
  S.body=true;break
  case 'dead':
+ if(!S.first){await battle(1);break}
  S.checked=true;await say('T|He’s gone too. Look at his hand.','J|Keys?','T|Six of them. All different.');break
  case 'cloth':
  S.woman=true;await say('C|Can you hear me?','T|She’s cold. Help me get her up out of the water.','J|That light up ahead. That isn’t one of ours, is it?');break
  case 'rail':
+ if(!S.second){await battle(2);break}
  if(!S.checked&&!S.woman){await say('T|We need to check those people behind us first. One of them might still be alive.');break}
  await say('J|Steps.','T|There’s a handrail. It’s worn smooth.','C|How long have people been coming in here?','T|That lamp’s still burning.')
  S.door=true;S.step=7;break
@@ -221,7 +239,7 @@ async function encounter(id){
  await wait(4900)
  await say('J|Oh…')
  await wait(1800)
- await say('T|All my life. We sailed right alongside him.','T|There were people in there. All that time.','C|How far does it go?','J|I can’t see the other side. I can’t even see the bottom.','T|Those are houses. There must be tens of thousands of people down there.','C|Jory, back to the harbor. Wake the whole garrison. Send every surgeon they have.','J|Sir, look. Across the bridge. Someone’s flashing a lamp.')
+ await say('T|All my life. We sailed right alongside him.','T|There were people in there. All that time.','J|I thought those were steps. They’re rooftops.','C|How many people live here?','T|Hundreds, at least. Look at the far bank. The water’s up to the second floor.','J|It’s coming through the gap under the bridge. The whole lower town’s under water.','C|Jory, back to the harbor. Wake the whole garrison. Send every surgeon they have.','J|Sir, look. Across the bridge. Someone’s flashing a lamp.')
  S.lamp=true;await wait(2400)
  await say('C|Answer them, Tallis. Let them know we’re coming.')
  S.done=true;S.step=8;break
@@ -239,33 +257,19 @@ async function rescue(){
  }
  S.pulling=0
 }
-async function brace(){
- return new Promise(resolve=>{
- foot.innerHTML='<b>Holdfast · Commander</b><p>Brace when the marker hits gold.</p><div style="height:13px;background:linear-gradient(90deg,#07121e 37%,#eda949 37% 63%,#07121e 63%)"><div id=pin style="height:100%;width:4px;background:white"></div></div><nav></nav>'
- let start=performance.now(),done=false,p=0
- function finish(v){if(done)return;done=true;foot.innerHTML='';resolve(v)}
- btn($('nav'),'Brace',()=>finish(Math.abs(p-.5)<.13))
- function run(){if(done)return;let f=(performance.now()-start)/1000;p=.5-.48*Math.cos(f*2.8);$('#pin').style.marginLeft=98*p+'%';if(f>=2.25)finish(false);else requestAnimationFrame(run)}
- run()
- })
-}
-async function battle(){
- let b=turn={hp:200,round:0,msg:'Tallis and Jory hold the bank.',at:-9},mark=false
- while(b.hp>0){
- let rush=++b.round%2===0,dmg=rush?45:18
- let i=await choice('Reef crabs　'+b.hp+' HP　·　Party '+S.health,'<small>'+b.msg+'</small>'+(rush?'The swarm gathers to rush.':'A straggler lunges.')+'　−'+dmg,
- ['Strike<small>'+(mark?'80 · flanked':'36 damage')+'</small>','Holdfast<small>Block + counter</small>',S.bottle?'Tonic × '+S.bottle+'<small>Heal 45</small>':'Flank<small>Boost strike</small>'])
- let hit=0
- if(i===0){hit=mark?80:36;mark=false;b.msg='The swarm takes '+hit+'.'}
- if(i===1){if(await brace()){dmg=0;hit=31;mark=true;b.msg='Blocked. Tallis flanks the pack!'}else{hit=8;b.msg='Late guard. The line buckles.'}}
- if(i===2){if(S.bottle){S.health=Math.min(120,S.health+45);S.bottle--;b.msg='Jory passes you a tonic.'}else{mark=true;b.msg='Tallis circles behind.'}}
- b.hp-=hit;b.at=clock;tone(180,.35,.18,'triangle',0,45);await wait(430)
- if(b.hp>0){S.health-=dmg;if(dmg){tone(96,.3,.18);b.msg+=' Lost '+dmg+'.'}}
- if(S.health<=0){await say('T|Fall back! Let them come to us one at a time.');b.hp=200;b.round=0;S.health=120}
+async function battle(index){
+ save()
+ if(main)main.gain.value=0
+ Watch.show(canvas,images)
+ let result
+ try{result=await Watch.fight(index)}
+ finally{Watch.hide(S);resize();if(main)main.gain.value=1}
+ if(result!=='win'){
+  await say('T|Back! Give us room to regroup. We can try again when you’re ready.');return
  }
- turn=null;S.crabs=true;await say('J|They’re scattering!','T|Quick, help me get him out.')
+ S[['crabs','first','second'][index]]=true
+ if(index===0)await say('J|They’re scattering!','T|Quick, help me get him out.')
 }
-
 function walk(x,y,p=null){
  action=p;path=route(x,y)
  if(p&&dist(x,y)<23)encounter(p.id)
@@ -275,17 +279,19 @@ function target(e){
  return [X+(e.clientX-r.left)*W/r.width,Y+(e.clientY-r.top)*H/r.height]
 }
 canvas.onpointerdown=e=>{
- if(locked)return
+ if(locked||opening)return
+ if(!S.m){drag={e,start:clock};canvas.setPointerCapture(e.pointerId);Watch.tap(e.offsetX,e.offsetY,false);return}
  let [a,b]=target(e),d=points().map(o=>[dist(o.x,o.y-(o.idle?12:3),a,b),o]).sort((u,v)=>u[0]-v[0])[0]
  if(d&&d[0]<24){walk(d[1].x,d[1].y,d[1]);return}
  drag={e,start:clock};canvas.setPointerCapture(e.pointerId);walk(a,b)
 }
-canvas.onpointermove=e=>{if(drag)drag.e=e}
+canvas.onpointermove=e=>{if(drag){drag.e=e;if(!S.m&&clock-drag.start>.14&&!locked)Watch.tap(e.offsetX,e.offsetY,true)}}
 canvas.onpointerup=canvas.onpointercancel=()=>{if(drag&&clock-drag.start>.31)path=[];drag=null}
 let keys=new Set()
 addEventListener('keyup',e=>keys.delete(e.key))
 addEventListener('blur',()=>{keys.clear();drag=null})
 addEventListener('keydown',e=>{
+ if(host.hidden||!S.m)return
  if(e.key.startsWith('Arrow')){e.preventDefault();keys.add(e.key)}
  if(e.key==='Enter'||e.key===' '){
  if(dialogue){e.preventDefault();foot.click();return}
@@ -311,6 +317,8 @@ function tick(dt){
  S.x+=(x-S.x)*f;S.y+=(y-S.y)*f
  running=true
  if(f===1)path.shift()
+ if(S.m===4&&!S.first&&S.y<251)return encounter('first')
+ if(S.m===4&&!S.second&&S.y<145&&S.x>284)return encounter('second')
  if(S.m===1&&!S.see&&S.x>=193)return encounter('reveal')
  if(S.m===3&&!S.heard&&S.x>=103)return encounter('horror')
  if(!path.length||action&&dist(action.x,action.y)<19){
@@ -351,14 +359,14 @@ function draw(){
  let base=m===0?232:m===4?244:285
  if(opening)base=320
  if(m===5)base=172+view*148
- if(turn)base=160
+ 
  H=Math.min(base,480/R);W=H*R
  let center=opening?215:S.x,cy=opening?140:S.y-(m>=1&&m<=3?63:16)
  if(m===1&&!S.see)center=S.x-25
- if(m===0&&S.step===3&&locked)center=145
+ 
  if(m===1&&S.see&&locked&&S.step===3){center=238;cy=137}
  if(m===3&&locked&&S.heard&&!S.crabs){center=180;cy=149}
- if(turn){center=192;cy=188}
+ 
  if(m===5)cy=267-view*115
  X=clamp(center-W/2,0,480-W);Y=clamp(cy-H/2,0,320-H)
  c.setTransform(canvas.width/W,0,0,canvas.height/H,-X*canvas.width/W,-Y*canvas.height/H)
@@ -387,10 +395,23 @@ function draw(){
  for(let j=0;j<28;j++){c.fillStyle='#ff675773';c.fillRect(174+j%5*3,144+(j*7+t*28)%32,.6,3)}
  if(!S.body)drawPerson('sera',232,170,1,false,true)
  if(!S.crabs)for(let j=0;j<10;j++){
- let a=t*(j%2?1:-1)+j*12.4,r=turn?25:10+j*4,u=204+Math.sin(a)*r,v=193+Math.cos(a)*r*.4,b=turn?30:j%3?13:21
- if(turn&&t-turn.at<.3)u+=9
+ let a=t*(j%2?1:-1)+j*12.4,r=10+j*4,u=204+Math.sin(a)*r,v=193+Math.cos(a)*r*.4,b=j%3?13:21
+ 
  c.drawImage(images.foes,0,256,128,128,u-b*.5,v-b*.76,b,b)
  }
+ }
+ if(m===4){
+ for(const [x,y,gone] of [[249,234,S.first],[306,114,S.second]])if(!gone){
+  for(let i=0;i<2;i++)c.drawImage(images.foes,i||y===114?128:0,256,128,128,x-22+i*17+Math.sin(t*2+i)*4,y-13+i*6,23,23)
+ }
+ }
+ if(m===5&&S.view){
+  const water=c.createLinearGradient(0,186,0,258)
+  water.addColorStop(0,'#10365400');water.addColorStop(.6,'#194667cb');water.addColorStop(1,'#153553f0')
+  c.beginPath();c.moveTo(72,178);c.lineTo(235,206);c.lineTo(383,172);c.lineTo(374,218);c.lineTo(304,268);c.lineTo(238,263);c.lineTo(147,213);c.closePath()
+  c.save();c.clip();c.fillStyle=water;c.fillRect(0,172,480,110)
+  for(let k=0;k<145;k++){c.fillStyle=k%5?'#8bb3be40':'#c5e0ee75';c.fillRect(70+(k*47+t*6)%340,205+(k*13.7)%66,3+k%12,.7)}
+  c.restore()
  }
  if(m===4){drawPerson('brann',244,212,0,false,true);drawPerson('sera',128,114,0,false,true);glow(384,49,27,'#ff9f3977')}
  if(m===5&&view<1){let f=c.createLinearGradient(0,110,0,281);f.addColorStop(0,'#020a16');f.addColorStop(.82,'#031022df');f.addColorStop(1,'#04102400');c.globalAlpha=1-view;c.fillStyle=f;c.fillRect(0,0,480,286);c.globalAlpha=1}
@@ -410,13 +431,13 @@ function draw(){
  let p=j&&trail[j*6-1],x=p?p[0]:S.x-j*14,y=p?p[1]:S.y+j*3,d=p?p[2]:face
  if(j&&!p&&!ok(x,y)){x=S.x+j*12;y=S.y}
  if(m===5&&S.view){x=S.x-j*17;y=S.y-3*j;d=1}
- if(turn){x=164-j*14;y=213+j*4;d=3}
+ 
  actors.push([['captain','tallis','jory'][j],x,y,d,running])
  }
  }
  actors.sort((a,b)=>a[2]-b[2]);for(let a of actors)drawPerson(...a)
  if(!locked){
- let goal=[['pilot','soup','soup','east'][S.step],S.see?'east':null,S.line?'east':'fin',S.crabs?S.body?'east':'body':'fight',S.door?'east':S.checked||S.woman?'rail':'dead',S.done?null:'look'][m]
+ let goal=[null,S.see?'east':null,S.line?'east':'fin',S.crabs?S.body?'east':'body':'fight',S.door?'east':S.checked||S.woman?'rail':'dead',S.done?null:'look'][m]
  let p=points().find(o=>o.id===goal)
  if(p&&(p.x<X+5||p.x>X+W-5||p.y<Y+5||p.y>Y+H-5)){
  let a=clamp(p.x,X+11,X+W-11),b=clamp(p.y,Y+12,Y+H-12)
@@ -435,7 +456,13 @@ function draw(){
 }
 function frame(ms){
  let dt=Math.min(.06,(ms-last)/1000);last=ms;clock=ms/1000
- tick(dt);draw();requestAnimationFrame(frame)
+ if(!host.hidden){
+ if(!opening&&!S.m){
+  Watch.town(c,canvas,dt,S,locked)
+  if(!locked){let v=places[0]+' · '+compass(Watch.target(S.step));if($('h2').textContent!==v)$('h2').textContent=v}
+ }else{tick(dt);draw()}
+ }
+ requestAnimationFrame(frame)
 }
 function resize(){
  let r=canvas.getBoundingClientRect(),d=Math.min(2,devicePixelRatio||1)
@@ -443,7 +470,7 @@ function resize(){
 }
 function begin(state){
  audio();opening=false;$('aside').hidden=true;$('header').hidden=foot.hidden=false;S=state||init();resize()
- if(S.done)signal=-10
+ Watch.start(S,encounter);if(S.done)signal=-10
  hud()
 }
 async function boot(){
@@ -451,11 +478,11 @@ async function boot(){
  await Promise.all([...names,'faces','foes'].map(async k=>{
  let a=images[k]=new Image();a.src='../hollow-bell/'+(k==='foes'?'art/':'fallow/')+k+'.webp';await a.decode()
  }))
- let root=$('#buttons'),state=read();root.innerHTML=''
+ Watch.portraitSheet(images.faces);let root=$('#buttons'),state=read();root.innerHTML=''
  if(state)btn(root,'Continue',()=>begin(state))
  btn(root,'Begin',()=>{if(state&&!confirm('Start again from the ferry quay?'))return;begin()})
  resize();new ResizeObserver(resize).observe(canvas);requestAnimationFrame(frame)
 }
-boot().catch(e=>{$('#buttons').textContent='The harbor artwork could not load. Reload to retry.';console.error(e)})
+addEventListener('load',()=>boot().catch(e=>{$('#buttons').textContent='The harbor artwork could not load. Reload to retry.';console.error(e)}))
 })()
 

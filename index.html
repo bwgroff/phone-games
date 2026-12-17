@@ -6,7 +6,7 @@
 <title>Tilt Arcade</title>
 <meta name="description" content="Phone games you play by tilting and shaking.">
 <!-- Bump arcade:version by hand on each release. Netlify fills in the build time and commit (see netlify.toml). -->
-<meta name="arcade:version" content="1.28.0">
+<meta name="arcade:version" content="1.29.0">
 <meta name="arcade:built" content="__BUILD_TIME__">
 <meta name="arcade:commit" content="__COMMIT__">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -16,7 +16,7 @@
 <body>
 <main class="app menu">
   <h1>Tilt<span> Arcade</span></h1>
-  <p class="lede">Games you play by moving the phone. Hold it the way you'll play, then tap Start — that position becomes level.</p>
+  <p class="lede">Pick an adventure or a motion game. For motion games, hold your phone level when you tap Start.</p>
   <div class="cards" id="cards"></div>
   <p class="note" id="note">Finding games…</p>
   <p class="build" id="build"></p>
@@ -36,7 +36,7 @@ const parser=new DOMParser();
 }
 async function probe(n){
   try{const r=await fetch('games/'+n+'.html',{cache:'no-cache'});if(!r.ok)return null;
-    const t=await r.text();if(!/Arcade\.run|name="arcade:game"/.test(t))return null;return parser.parseFromString(t,'text/html')}catch(e){return null}
+    const t=await r.text();if(typeof n==='number'&&!/Arcade\.run|name="arcade:game"/.test(t))return null;return parser.parseFromString(t,'text/html')}catch(e){return null}
 }
 function card(n,doc){
   const a=document.createElement('a');a.className='card';a.href='games/'+n+'.html';
@@ -51,13 +51,23 @@ function card(n,doc){
 }
 (async()=>{
   let n=1,found=0;
+  // Named releases sit alongside the numbered collection.
+  for (const slug of ['fallow','summer']) {
+    const doc=await probe(slug);
+    if(!doc)continue;
+    const entry=card(slug,doc),image=entry.querySelector('.art');
+    if(slug==='summer')entry.querySelector('small').textContent='Earlier prototype · through Hollow Wood';
+    image.textContent='';
+    image.style.background="center / cover url('hollow-bell/fallow/"+(slug==='fallow'?'town':'city')+".webp')";
+    cards.appendChild(entry);found++;
+  }
   for(;;){
     const batch=await Promise.all([0,1,2,3,4,5].map(i=>probe(n+i)));
     let stop=false;
     for(const doc of batch){if(!doc){stop=true;break}cards.appendChild(card(n,doc));n++;found++}
     if(stop)break;
   }
-  note.textContent=found?'iPhone asks for motion access when you tap Start. No sensors? Drag on the board to tilt, or tap to shake.':'No games found in games/. Add games/1.html to get started.';
+  note.textContent=found?'For tilt games, iPhone asks for motion access when you tap Start. No sensors? Drag on the board to tilt, or tap to shake.':'No games found in games/. Add games/1.html to get started.';
 })();
 }
 </script>

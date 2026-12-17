@@ -1,9 +1,149 @@
 <!doctype html>
 <html lang="en"><meta charset=utf-8><title>Fallow Harbor · The Gods of Summer</title>
 <meta name=viewport content="width=device-width, initial-scale=1, viewport-fit=cover">
-<style>
+<meta name="arcade:game" content="fallow"><meta name="description" content="The Gods of Summer · A midnight rescue on the coast.">
+<link rel="stylesheet" href="../rpg/style.css"><style>
+:root{--win1:#243a71;--win2:#0d1435;--gold:#ffda86}
+.win{border-color:#e4d3ae;border-radius:4px;box-shadow:inset 0 0 0 2px #0c1332,0 2px 0 #070b22}
+#bcmd h3{font-size:14px}
+#bcmd .grid2 .opt{padding-left:14px}
+#title{justify-content:center;padding:25vh 0 0;background:linear-gradient(transparent,#180c2c22)}
+#title h1{position:static;color:#ffe7ad;font: bold clamp(25px,7vw,44px) Georgia;letter-spacing:2px}
+#title .win{width:min(84%,360px)}#title .opt{text-align:center}
+#title input{font:inherit;color:#ffda85;background:#0a1237;border:1px solid #647aba;width:8em;text-align:center;padding:6px}
+#guide{left:8px;font-size:14px;max-width:calc(100% - 106px);text-align:left;padding:4px 9px}
+#guide:active{color:#ffda85}
+@media(max-height:590px){#title{padding-top:0;overflow:auto;justify-content:flex-start}#title .win{padding:4px}}
+:root{--win1:#18313f;--win2:#101528;--gold:#ffd594;--dim:#adc7ce;--ink:#fff4db}
+body{background:radial-gradient(#203340,#070b14);font-family:Georgia,serif}
+#stage{max-width:min(100%,max(430px,70vh));background:#0c1220;box-shadow:0 0 60px #000}
+.win{background:linear-gradient(120deg,#142a36f9,#10162bfa 75%);border:1px solid #e0b574;border-radius:3px;box-shadow:inset 0 0 0 3px #101524, inset 0 0 0 4px #b99b6240,0 4px 12px #05081380}
+#title{overflow:hidden;background:#090d1a;justify-content:flex-end;gap:1.3vh;padding:0 0 max(5vh,env(safe-area-inset-bottom));isolation:isolate}
+.painting,.embers{position:absolute;inset:0;z-index:-2;pointer-events:none}
+.painting{background:linear-gradient(transparent 33%,#090d1a70 46%,#090d1a 70%),url(../hollow-bell/art/face3.webp) center top / auto 67% no-repeat}
+.embers{z-index:-1;background-image:radial-gradient(1.8px 1.8px at 40% 35%,#ffdd7a,transparent),radial-gradient(1.5px 1.5px at 75% 86%,#ffbc6c,transparent);background-size:129px 169px,173px 154px;animation:ash 11s linear infinite;mask-image:linear-gradient(black 30%,transparent 76%)}
+@keyframes ash{to{background-position:129px -169px,0 -154px}}
+#title h1{font:normal clamp(32px,10.2vw,61px)/1.1 Georgia;letter-spacing:-1.5px;color:#fff3c2;text-shadow:0 2px 5px black,0 0 26px #e9954a66;position:static;font-variant:small-caps}
+#title .letter{font:600 10px system-ui;letter-spacing:4px;color:#fff0bb;text-shadow:1px 1px 4px black}
+.orn{display:flex;align-items:center;gap:10px;color:#f8c47a;font-size:11px}
+.orn:before,.orn:after{content:"";width:21vw;max-width:124px;height:1px;background:linear-gradient(90deg,transparent,#dbb276)}
+.orn:after{transform:scaleX(-1)}
+.opening{width:min(83%,340px);display:grid;gap:9px;margin-top:1vh}
+.start{display:block;min-height:50px;text-align:center;border:1px solid #be975f;background:#142433;color:#ffe9be;font:19px Georgia;letter-spacing:.6px;box-shadow:inset 0 0 0 3px #111625,inset 0 0 0 4px #90744b}
+.start:first-child{background:linear-gradient(#ffe3a6,#dca962);color:#271e24;box-shadow:inset 0 0 0 3px #edc182,inset 0 0 0 4px #9d663c}
+.start:active,.skills button:active{filter:brightness(1.45)}
+.titleRow{display:flex;align-items:center;justify-content:space-between;color:#dbc39d;font:14px system-ui}
+#title .titleRow input{width:6em;background:transparent;border:none;border-bottom:1px solid #806342;font-size:16px;border-radius:0}
+.titleRow button{min-height:44px}
+.back{position:absolute;top:calc(14px + env(safe-area-inset-top));left:14px;text-decoration:none;color:#ffebb9;padding:9px 14px;background:#080c1abf;font:14px system-ui;border:1px solid #ecd9b14d}
+#dlg{left:10px;right:10px;padding:16px 16px 22px;min-height:125px;line-height:1.4;font-size:18px}
+#dlg.pt{padding-left:112px}
+#dlg .pf{width:88px;height:97px;left:11px;top:13px;object-fit:cover;image-rendering:auto;border:1px solid #d7ad73}
+#dlg .nm{font:600 12px system-ui;text-transform:uppercase;letter-spacing:2px}
+#guide,#menuBtn{font:15px Georgia;min-height:42px;padding:8px 13px}
+#bparty{display:flex;gap:4px;padding:7px}
+.ally{position:relative;flex:1;overflow:hidden;background:#0a111e;isolation:isolate;min-height:70px;padding:6px;border:1px solid #3f4e58}
+.ally img{position:absolute;top:0;right:0;width:66%;height:100%;object-fit:cover;z-index:-1;mask-image:linear-gradient(90deg,transparent,#000 85%)}
+.ally.acting{border-color:#ffdb8e;background:#22454b}
+.ally.fallen{filter:grayscale(1);opacity:.62}
+.ally small{display:block;font:600 12px system-ui;margin:4px 0;text-shadow:0 1px 3px black}
+.ally i{font:9px system-ui;color:#d9edf3}
+.ally em{font:10px system-ui;position:absolute;bottom:0;color:#ffd594}
+.life{height:4px;background:#08111e;margin-bottom:8px}.life div{height:100%;background:#78e6c4}
+#bpanel{gap:3px;bottom:calc(5px + env(safe-area-inset-bottom))}
+#bcmd{height:clamp(177px,26vh,214px);padding:9px}
+.commandTop,.skills{display:flex;justify-content:space-between;align-items:center}
+.commandTop{padding:0 4px 6px;color:#ffda92}
+.commandTop span{font:600 12px system-ui;letter-spacing:2px}
+.commandTop i{font-style:normal;color:#9e8e74}
+.skills{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.skills button{text-align:center;background:linear-gradient(#26414c,#182635);border:1px solid #586069;padding:5px 1px;font:17px Georgia;min-height:clamp(49px,7.3vh,66px)}
+.skills button.ready{background:#583934;border-color:#ffd18f;color:#ffe19e}
+.skills small{display:block;font:11px system-ui;color:#c2dada;letter-spacing:-.2px;margin-top:3px}
+.alarm{color:#ffb778;font:12px system-ui;margin:0 0 4px}
+#tl{right:79px;gap:5px;background:#080e1ea8;padding:5px;border-radius:3px}
+.turn{flex:1;position:relative;height:33px;border-bottom:2px solid #6bcbbd;background:#162b36;text-align:center}
+.turn.enemy{background:#4b2a31;border-color:#e38563}
+.turn img{height:100%;width:100%;object-fit:cover}
+.turn.enemy img{object-fit:contain;image-rendering:pixelated}
+.turn:first-child{outline:2px solid #ffcf75}
+.turn b{position:absolute;right:1px;color:#faa}
+#autoBtn{top:calc(7px + env(safe-area-inset-top));min-height:42px}
+@media(max-height:640px){#title{padding-bottom:2vh;gap:4px}.opening{gap:5px}.start{min-height:42px}.ally{min-height:54px;padding:3px}#bparty{padding:5px}#dlg{font-size:16px}}
+.full{padding:14px;justify-content:center}
+.skills,.targets{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:5px}
+.skills button:last-child:nth-child(3){grid-column:span 2}
+.skills button,.targets button{min-height:48px;padding:4px;background:linear-gradient(#26414c,#182635);border:1px solid #586069;text-align:center;font:16px Georgia}
+.targets button small{display:block;font:12px system-ui;color:#ffdb99}
+.targets button:disabled{opacity:1}
+#bcmd .tactic,#bcmd .alarm{font:12px/1.25 system-ui;margin:4px 0}
+#bcmd .commandTop{font-size:15px}
+#bcmd{padding:6px}
+#bcmd .skills button{padding:2px 1px;min-height:46px}
+#bcmd .skills small{font:11px system-ui;letter-spacing:-.3px}
+#bcmd .codex button{font-size:15px;min-height:58px;padding:3px}
+#bcmd .codex small{font-size:11.5px;line-height:1.15}
+#bcmd .codex button:disabled{opacity:.68}
+#bcmd .codex{gap:4px}
+.trialCover{position:absolute;inset:0;z-index:250;display:grid;place-items:center;background:#070e1bc9;backdrop-filter:blur(3px)}
+.trial{width:min(94%,360px);text-align:center;padding:16px;max-height:94%;overflow:auto;touch-action:manipulation}
+.trial h2{font:26px Georgia;color:#ffdf92;margin:10px}
+.trial p,.trial small{font:14px/1.4 system-ui;color:#dce9f2;margin:8px 0}
+.trial small{display:block;font-size:12px;color:#91cacc}
+.matchup{display:flex;align-items:center;justify-content:space-between;gap:4px;color:#ffdeb4}
+.matchup img{width:52px;height:52px;object-fit:cover;border-radius:6px}
+.matchup img:last-child{object-fit:contain}
+.trial button{background:#233644;border:1px solid #7d908d;min-height:46px;text-align:center;font:16px Georgia;border-radius:5px}
+.trial .ready{background:#663e2c;color:#ffdea2;border-color:#e1af71}
+.sand{height:4px;background:#12141e}
+.sand i{display:block;height:100%;background:#ffcf68}
+.marks{margin:10px 0 2px;font:15px/1.4 Georgia;color:#ffe5a3}
+.arena25{display:grid;gap:7px;margin:14px auto}
+.gems,.parry{grid-template-columns:repeat(3,1fr)}
+.gems{max-width:245px}
+.gems button{aspect-ratio:1;background:linear-gradient(140deg,hsl(var(--gem) 82% 72%),hsl(var(--gem) 76% 39%));box-shadow:inset 0 0 0 4px #10132755;border-color:#e8d9b58a;color:white;font-size:27px}
+.tell{grid-column:span 3;color:#ffde92;font:32px Georgia;padding:14px}
+.parry button{height:74px}
+.dial25{width:156px;height:156px;border-radius:50%;background:conic-gradient(#ffcf68 7%,#345264 7% 93%,#ffcf68 93%);margin:6px auto 12px;border:2px solid #bc9457;position:relative}
+.dial25:before{content:"";position:absolute;inset:14px;border-radius:50%;background:#111e31}
+.dial25 i{position:absolute;left:calc(50% - 2px);top:0;width:4px;height:50%;background:#fff;transform-origin:bottom;box-shadow:0 0 7px #101018}
+#bparty:has(.ally:nth-child(4)){padding:4px;gap:2px}
+#bparty:has(.ally:nth-child(4)) .ally{padding:4px 2px;font-size:14px}
+#bparty:has(.ally:nth-child(4)) small{white-space:nowrap;font-size:10px;letter-spacing:-.5px}
+#bparty:has(.ally:nth-child(4)) i{font-size:8px}
+#ui>.win.scroll{position:absolute;top:16%;left:5%;width:90%;max-height:75%;overflow:auto}
+.trial.playing .matchup{display:none}
+.trial.playing h2{margin:0;font-size:21px}
+.trial.playing .arena25{margin:8px auto}
+.trial.playing .gems{width:min(100%,43vh,245px)}
+.bladeGrid,.cellPad,.linePad{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.bladeGrid{margin:auto;width:min(100%,32vh,216px);aspect-ratio:1}
+.bladeGrid div{position:relative;background:#0c1928;border:1px solid #485065;border-radius:5px}
+.bladeGrid i{position:absolute;top:50%;left:12%;width:76%;height:3px;margin-top:-1.5px;background:#475564;border-radius:4px}
+.bladeGrid i:first-child{transform:rotate(-45deg)}
+.bladeGrid i:last-child{transform:rotate(45deg)}
+.bladeGrid .lit{background:#322433;border-color:#e7aa65}
+.bladeGrid .flare{height:5px;margin-top:-2.5px;background:#fffadb;box-shadow:0 0 8px 2px #ff9b30;z-index:1}
+.guards{display:flex;align-items:center;justify-content:center;gap:8px}
+.guards>div{flex:1;min-width:0}
+.guards .cellPad{max-width:162px}
+.guards .linePad button{font:22px system-ui;padding:0;min-height:64px}
+.guards .cellPad button{font:15px system-ui;padding:0;min-height:42px}
+.guards .rest{opacity:.32}
+.guards .caught{background:#2fbaa5;opacity:1}
+.trial .arena25 button small{margin:2px 0}
+@media(max-height:540px){.trial.playing{padding:6px}.trial.playing .bladeGrid{width:125px}.trial.playing h2,.trial.playing .marks{display:none}.trial.playing .gems button{min-height:30px}}
+#toast{max-width:94%;white-space:normal;pointer-events:none;text-align:center;font-size:14px} .trial button{touch-action:manipulation}#bcmd .codex:has(button:nth-child(5)){grid-template-columns:repeat(3,minmax(0,1fr))}#bcmd .codex:has(button:nth-child(5)) button{min-height:48px;font-size:13px}#bcmd .codex:has(button:nth-child(7)) button:last-child{grid-column:1/-1;min-height:32px}</style><body><template id="card"><svg viewBox="0 0 160 110" xmlns="http://www.w3.org/2000/svg"><circle cx="80" cy="53" r="43" fill="#35477a"/><path fill="#ffce69" d="M76 22h8v7h8v6h6v10h4v21h6v6h6v6H46v-6h6v-6h6V45h4V35h6v-6h8zM73 81h14v6h-4v4h-6v-4h-4z"/><path fill="#fff4ac" d="M69 39h7v6h-5v18h-6V45h4zM20 32h4v-5h3v5h5v3h-5v5h-3v-5h-4zM123 64h6v-6h3v6h6v3h-6v6h-3v-6h-6z"/></svg></template><div id="stage"><canvas id="cv"></canvas><div id="ui"></div></div><script src="../rpg/gfx.js"></script>
+<script src="../rpg/sprite3d.js"></script>
+<script src="../rpg/people.js"></script>
+<script src="../rpg/pixels.js"></script>
+<script src="../rpg/data.js"></script>
+<script src="../rpg/mini.js"></script>
+<script src="../hollow-bell/summer/battle.js?v=1343"></script>
+<script src="../hollow-bell/summer/menu.js?v=1343"></script>
+<style>#harbor{position:fixed;inset:0;z-index:30}#harbor[hidden]{display:none}</style><div id="harbor"></div><template id="port"><style>
 *{box-sizing:border-box;user-select:none;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
-body{margin:0;background:#060d19;color:#fff0d3;font:16px Georgia,serif;display:grid;place-items:center;min-height:100dvh}
+:host{margin:0;background:#060d19;color:#fff0d3;font:16px Georgia,serif;display:grid;place-items:center;min-height:100dvh}
 main{width:min(100%,980px);position:relative;height:min(100dvh,960px);display:flex;flex-direction:column;background:linear-gradient(#14293b,#081423);overflow:hidden}
 header{display:flex;align-items:center;padding:max(env(safe-area-inset-top),10px) 15px 10px;gap:6px;border-bottom:1px solid #987443}
 header div{flex:1}small,b{display:block;font:600 11px/1.55 system-ui;letter-spacing:1.6px;text-transform:uppercase;color:#eeba77}
@@ -15,14 +155,18 @@ aside{position:absolute;inset:0;display:flex;flex-flow:column;align-items:center
 aside[hidden],header[hidden],footer[hidden]{display:none}h1{font:normal clamp(42px,8vmin,70px)/1.04 Georgia;text-shadow:0 3px 6px black;margin:13px auto}aside button{display:block;min-width:230px;margin:10px auto}
 dialog{background:#102238;color:inherit;width:min(90%,390px);border:1px solid #cc9b60;line-height:1.5;border-radius:7px}dialog button{width:100%;margin-top:7px}dialog::backdrop{background:#0309169c}
 @media(max-height:530px) and (orientation:landscape){main{display:grid;grid-template-columns:1fr 31%;grid-template-rows:auto 1fr}canvas{grid-row:1/3;grid-column:1;height:100%}header,footer{grid-column:2;padding:8px;font-size:15px}footer{overflow:auto}header button{padding:5px}h2{font-size:16px}canvas:only-of-type{min-width:0}main:has(aside:not([hidden])){display:flex}}
-</style>
-<main>
-<header hidden><div><b>Fallow Harbor</b><h2></h2></div><button id="audio">Sound</button><button id="book">Log</button></header>
+</style><main>
+<header hidden><div><b>Fallow Harbor</b><h2></h2></div><button id="audio">Config</button><button id="book">Menu</button></header>
 <canvas aria-label="Tap the ground to walk or touch and hold to steer"></canvas>
 <footer hidden></footer>
-<aside><div><b>The Gods of Summer</b><h1>Fallow Harbor</h1><small>Prologue</small></div><div id=buttons>Lighting the quay…</div></aside>
+<aside><div><b>The Gods of Summer</b><h1>Fallow Harbor</h1><small>Prologue</small></div><div id=buttons>Lighting the quay…</div><a style="color:#ffe2a5" href="../index.html">‹ Arcade</a></aside>
 <dialog></dialog>
-</main>
-<script>const GFX={canvas(w,h){let a=document.createElement('canvas');a.width=w;a.height=h;return [a,a.getContext('2d')]}}</script>
-<script src="../hollow-bell/fallow/crew.js"></script>
-<script src="../hollow-bell/fallow/harbor.js"></script></html>
+</main></template>
+<script src="../hollow-bell/scenes.js?v=2"></script>
+<script src="../hollow-bell/quarters.js?v=2"></script>
+<script src="../hollow-bell/town.js?v=2"></script>
+<script src="../hollow-bell/fallow/crew.js?v=2"></script>
+<script src="../hollow-bell/summer/reach.js?v=2"></script>
+<script src="../hollow-bell/fallow/watch.js?v=2"></script>
+<script src="../hollow-bell/fallow/harbor.js?v=2"></script>
+</body></html>
