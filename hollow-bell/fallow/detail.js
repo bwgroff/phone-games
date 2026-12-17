@@ -34,11 +34,21 @@ const Detail=(()=>{
   images.soldiers=uniform(images.soldiers,false)
   if(images.faces)images.faces=uniform(images.faces,true)
   imgs=images
+  const district=paintPlace
+  paintPlace=function(c,o,x,y,t,time){
+   if(o.cell!==11)return district(c,o,x,y,t,time)
+   const w=6*t,b=y+t*.78+Math.sin(time*1.8)*2
+   c.save();c.imageSmoothingEnabled=true
+   c.translate(x+t*.5,b);c.fillStyle='#09163280';c.beginPath();c.ellipse(0,0,w*.43,t*.3,0,0,7);c.fill()
+   c.drawImage(images.relics,0,0,1254,716,-w/2,-w*.57,w,w*.57)
+   c.scale(1,-.25);c.globalAlpha=.19;c.drawImage(images.relics,0,0,1254,716,-w/2,-w*.57,w,w*.57);c.restore()
+  }
   ValeArt.hero=function(id,d,f,pose,t){
-   const row=crew.indexOf(id)
+   const n=['linn','rook','tailor','dancer','florist','flute'].indexOf(id)
+   const row=n<0?crew.indexOf(id):12+n
    if(row<0)return oldHero(id,d,f,pose,t)
-   const side=d>=2,col=row>=4?(row-4)%4:side?(f||pose==='attack'?1:2):d?3:0
-   const flip=row<4&&(d===3||!side&&f===2)
+   const side=d>=2,col=n>=2?n-2:n<0&&row>=4?(row-4)%4:side?(f||pose==='attack'?1:2):d?3:0
+   const flip=(row<4||n===0||n===1)&&(d===3||!side&&f===2)
    const key=[row,col,flip,!!f,pose].join()
    if(frames.has(key))return frames.get(key)
    const [a,g]=GFX.canvas(48,pose?39:72)
@@ -47,7 +57,8 @@ const Detail=(()=>{
    g.translate((pose?24:12)+((pose==='attack')?-3:0),(pose?39:36)-1-(f?1:0))
    if(flip)g.scale(-1,1)
    if(pose==='hurt')g.rotate(.16)
-   g.drawImage(row>=3?imgs.folk:imgs.soldiers,384*col,[4,344,686][row>=3?Math.floor(row/4):row],384,330,-18,-34,36,34)
+   if(n>=0)g.drawImage(imgs.siblings,384*col,[0,335,677][Math.min(2,n)],384,335,-18,-34,36,34)
+   else g.drawImage(row>=3?imgs.folk:imgs.soldiers,384*col,[4,344,686][row>=3?Math.floor(row/4):row],384,330,-18,-34,36,34)
    frames.set(key,a);return a
   }
  }
@@ -59,6 +70,7 @@ const Detail=(()=>{
  }
  const cache=new Map(),fallback=GFX.monster
  GFX.monster=(tpl,pal,size)=>{
+  if(tpl==='dancer'||tpl==='florist')return ValeArt.hero(tpl,0,0)
   if(!imgs)return fallback(tpl,pal,size)
   let i=tpl==='shell'?3:tpl==='eel'?2:0
   const key=i+'-'+size

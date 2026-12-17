@@ -28,12 +28,21 @@ function audio(){
  if(document.hidden||opening||host.hidden)return
  let m=S.m,a=beat++%16
  air.gain.setTargetAtTime(S.quiet&&m>=4?.001:AUD.vol.sfx*(m>=4?.008:m===0?.042:.11+.045*Math.sin(beat*.4)),ac.currentTime,.5)
+ if(S.pine){
+ air.gain.value=.001
+ if(plate==='dark')return
+ if(plate==='flowering'){if(a%4===0)for(let f of [110,165,247,330])tone(f,4,.05);return}
+ if(a%4===0)tone([147,196,110,165][a>>2],2.3,.06)
+ if(!(a%2))tone([440,587,659,740,659,440,494,392][a>>1],1.25,.032,'triangle')
+ return
+ }
  if(S.final){
  if(a%4===0)for(let n of [146.83,220,293.66,349.23])tone(n,4,.052)
  if(a%2===0)tone([440,523,587,659,698,659,587,523][a/2],1.9,.055,'triangle')
  return
  }
  if(S.quiet)return
+ if(m===5&&S.across){if(a%4===0){tone(79,.43,.15,'sine',0,41);tone(68,.3,.1,'sine',.25,40)}return}
  if(m===0||m===5){
  let r=(m?[38,34,41,36]:[38,43,45,38])[a>>2]
  const hz=i=>440*2**((i-69)/12)
@@ -88,15 +97,25 @@ floor(6,8,
  [246,88,270,92,302,80,314,64,290,53,302,36,315,26],
  [314,63,336,72,365,66],[62,129,94,137,131,128],[199,172,228,185,262,186,294,180,310,184])
 floor(6,12,[217,263,222,265],[121,135,142,137],[241,85,258,90],[318,142,345,132],[403,245,424,244])
-floor(7,8,[19,108,49,126,99,126,135,124,135,180,202,183,240,182,276,184,309,165,346,166,390,168,426,166],
- [133,126,134,92,175,60,211,60,239,69,243,102,267,131,298,140,307,149,307,166],
- [202,183,201,210,201,249,174,248,145,246,110,260,78,261,69,287],
- [201,244,234,250,274,257,356,259,377,248,389,222,389,163,389,91,417,80],
- [200,250,202,286],[132,100,133,77,151,55,159,37])
-floor(7,12,[305,166,358,164],[415,79,440,80],[185,277,217,283],[123,123,145,127])
+// Tile coordinates refer to the walking sprite's feet, not its head.
+// Rows are spans on the stonework, including the narrow ascending approaches.
+const lampRows=[
+ [],[],[21,21],[10,14,21,21],[10,10,14,15,21,21],
+ [7,10,15,15,21,28],[7,9,24,24],
+ [1,9,16,18,24,24],[7,9,18,19,23,24],
+ [8,8,18,23],[8,12,18,23],[12,24],
+ [12,12,23,26],[12,12,23,23],[11,13,22,23],
+ [6,18,21,22],[4,6,11,22],[4,4,11,11,14,14],[11,15],[12,13]
+].map(spans=>Array.from({length:30},(_,x)=>{
+ for(let j=0;j<spans.length;j+=2)if(x>=spans[j]&&x<=spans[j+1])return '.'
+ return '#'
+}).join(''))
+
 floor(8,20,[157,110,313,110,314,246,151,246,151,111],[177,108,178,241],[211,109,211,252],[244,105,244,293],[274,102,274,241],[300,112,299,241],[305,105,381,100],[128,250,103,259])
 const beds=[[110,120],[112,170],[109,218],[370,120],[374,169],[375,218]]
 function objectiveId(){
+ if(S.pine)return pineGoal()||'finished'
+ if(S.farewell&&!S.ashore)return S.returning?'breach':'leave'
  switch(S.m){
  case 6:return 'tunnel'
  case 7:return S.evacuating?'cross':S.brewed?'gate':S.asked&&!S.water?'pump':'ward'
@@ -106,12 +125,14 @@ function objectiveId(){
  }
 }
 function direction(){
+ if(S.pine)return pineHint()
+ if(S.farewell&&!S.ashore)return S.returning?'Descend the bone bridge and return to the beach.':'Stay a moment, then take the stairs on the left with Orin.'
  if(S.final)return 'Six patients brought ashore.'
  if(S.ashore)return 'Help Orin down from the wound.'
  if(S.m===6)return 'Find a passage through the ribs. The heartbeat is stronger to the northeast.'
  if(S.m===4)return S.door?'Climb the stairs.':!S.checked&&!S.woman?'Check the people lying in the passage.':'Cross the bone bridge toward the light.'
  if(S.m===5&&S.view)return 'Take the steps down to Lamp Street.'
- if(S.evacuating)return S.m===8?S.case?'Return to the bridge.':'Recover Orin’s instruments by the west wall, then return to the street.':'Lead the stretchers west across the bridge.'+(S.case?'':' Orin’s instruments are still in the ward.')
+ if(S.evacuating)return S.m===8?S.case?'Return to the bridge.':'Recover Orin’s instruments by the west wall, then return to the street.':'Reach the western landing and signal the bearers.'+(S.case?'':' Orin’s instruments are still in the ward.')
  if(S.m===7)return S.brewed?'Clear the west bridge for the stretcher crews.':!S.asked?'Follow the lamp to the infirmary in the northeast.':!S.water?'Find the covered well on the south quay.':'Bring clean water to the infirmary.'
  if(S.m===8)return !S.asked?'Find the doctor.':!S.water?'Leave by the south steps and find the well.':!S.brewed?'Take the water to Orin.':S.treated<6?'Give the medicine to the six patients.  '+S.treated+' of 6 ready.':'Take the stretcher crews back to Lamp Street.'
 }
@@ -125,8 +146,8 @@ function locations(put){
   put('ward',419,81,'Infirmary')
   if(S.asked&&!S.water)put('pump',203,282,'Covered well')
   if(!S.laundry)put('laundry',68,283,'Balcony')
-  if(!S.bread)put('bread',156,47,'Bakery')
-  if(S.brewed)put(S.evacuating?'cross':'gate',S.evacuating?20:217,S.evacuating?108:182,'Bridge')
+  if(!S.bread)put('bread',168,56,'Bakery')
+  if(S.brewed)put(S.evacuating?'cross':'gate',S.evacuating?26:248,S.evacuating?120:184,'Bridge')
  }else if(S.m===8){
   if(!S.brewed)put('orin',288,119,'Orin',true)
   if(S.evacuating&&!S.case)put('case',113,255,'Instrument case')
@@ -139,6 +160,7 @@ function countdown(){
 }
 function wander(d){
  if(S.m!==6&&S.m!==4)return false
+ if(S.returning)return false
  if(S.m===4&&S.y<156)return false
  if(S.door)return false
  S.until=(S.until??countdown())-d
@@ -160,9 +182,9 @@ function dungeonArt(m,t){
   }
   if(!S.asked&&Math.sin(t*5)>.1)glow(423,63,25,'#ffebb8dd')
   if(S.brewed&&!S.boss)Detail.monster(c,3,225,182,48,true)
-  if(S.evacuating){
-   drawPerson('captain',220,183,2)
-   glow(220,165,35,'#ffcb4f9c')
+  if(S.evacuating&&!S.across){
+   drawPerson('captain',224,190,2)
+   glow(229,178,18,'#ffcb4f55')
   }
  }
  if(m===8){
@@ -195,11 +217,9 @@ async function braceBridge(){
 function coda(){
  if(S.shard){
   c.fillStyle='#070d20d9';c.fillRect(X,Y,W,H)
-  c.save();c.translate(X+W/2,Y+H/2);c.rotate(.42)
-  glow(0,0,67,'#ffbe4799')
-  c.fillStyle='#f7dec2';c.beginPath();c.moveTo(-8,34);c.lineTo(-4,-27);c.lineTo(6,-41);c.lineTo(3,-22);c.lineTo(12,31);c.lineTo(4,24);c.fill()
-  c.strokeStyle='#c18524';c.lineWidth=1.7;c.beginPath();c.moveTo(4,27);c.lineTo(0,9);c.lineTo(3,-6);c.lineTo(0,-22);c.moveTo(0,9);c.lineTo(-6,1);c.stroke()
-  c.restore()
+  const w=Math.min(W*.88,H*1.4)
+  glow(X+W/2,Y+H/2,w*.48,'#9b642966')
+  c.imageSmoothingEnabled=true;c.drawImage(images.relics,0,720,1254,534,X+(W-w)/2,Y+H/2-w*.21,w,w*.426)
  }
  if(S.final){
   c.fillStyle='#040c1af3';c.fillRect(X,Y,W,H)
@@ -211,27 +231,20 @@ function coda(){
   c.fillStyle='#a9c2d4';c.font='9px Georgia';c.fillText('F A L L O W   H A R B O R',u,v+53)
  }
 }
-function convoy(){
- if(S.m!==7||!S.evacuating)return
- for(let i=5;i>=0;i--){
-  let a=trail[14+11*i]
-  if(!a)continue
-  let [x,y,d]=a
-  for(let off of [-3,3]){
-   const p=trail[14+11*i+off]
-   if(!p)continue
-   const guard=ValeArt.hero('jory',p[2],Field.from?Math.floor(clock*5+i)%2:0,null,clock)
-   c.drawImage(guard,p[0]-8,p[1]-24,16,24)
-  }
-  c.save();c.translate(x,y)
-  if(d<2)c.rotate(Math.PI/2)
-  c.fillStyle='#2e2026';c.fillRect(-10,-7,20,8)
-  c.fillStyle='#efd1a9';c.fillRect(-7,-8,15,6)
-  c.fillStyle='#a35e42';c.fillRect(-7,-8,4,4)
-  c.fillStyle='#74b4b8';c.fillRect(-1,-8,2,6);c.restore()
+function crossing(){
+ if(!S.span)return
+ const t=clock-(S.lastPair||S.span)
+ for(let j=0;j<2;j++){
+  const x=298-(t-j*1.25)*58
+  if(x>298||x<169)continue
+  c.save();c.globalAlpha=Math.min(1,(298-x)/16,(x-169)/14)
+  drawPerson('jory',x-14,187,2,true);drawPerson('jory',x+14,187,2,true)
+  c.fillStyle='#41232a';c.fillRect(x-16,178,32,2)
+  c.drawImage(ValeArt.hero(j?'pilot':'keeper',0,0,null,clock),0,0,48,32,x-13,170,9,8)
+  let g=c.createLinearGradient(x,170,x,179);g.addColorStop(0,'#efdebc');g.addColorStop(1,'#597578')
+  c.fillStyle=g;c.beginPath();c.roundRect(x-6,171,17,7,3);c.fill();c.restore()
  }
 }
-
 function inside(x,y,P){
  let b=false
  for(let i=0,j=P.length-2;i<P.length;j=i,i+=2)if((P[i+1]>y)!=(P[j+1]>y)&&x<(P[j]-P[i])*(y-P[i+1])/(P[j+1]-P[i+1])+P[i])b=!b
@@ -247,10 +260,10 @@ function btn(root,txt,f){let b=document.createElement('button');b.innerHTML=txt;
 function talk(who,line){
  dialogue=true;foot.innerHTML='<b>'+who+'</b><p>'+line+'</p><small style="text-align:right">Continue　 ▾</small>'
  const col=['Commander','Lt. Tallis','Jory'].indexOf(who)
- if(col>=0||who==='Orin'){
+ if(col>=0||['Orin','Linn','Rook'].includes(who)){
  let a=document.createElement('div')
  a.style.cssText='float:left;width:clamp(57px,19vw,87px);aspect-ratio:3/4;margin:0 14px 6px 0;border:1px solid #b69761;border-radius:5px;background:url('+images.faces.src+') '+(col*50)+'% 4% / 300% auto'
- if(col<0)a.style.background='url('+portrait('brann')+') center top / cover'
+ if(col<0)a.style.background='url('+portrait(who==='Linn'?'sera':who==='Rook'?'kael':'brann')+') center top / cover'
  foot.prepend(a)
  }
  let timer=null
@@ -289,6 +302,7 @@ function points(){
  const put=(id,x,y,label,idle)=>a.push({id,x,y,label,idle})
  if(S.final)return a
  if(S.ashore){put('splinter',230,158,'A splinter');return a}
+ if(S.farewell){if(S.returning)put('breach',224,298,'To the shore');else put('leave',66,286,'Leave the city');return a}
  if(S.m>=6){locations(put);return a}
  if(S.m===1){
  put('boat',49,244,'Overturned skiff')
@@ -306,21 +320,155 @@ function points(){
  }else if(!S.done){if(S.view)put('descend',307,300,'Descend');else put('look',245,297,'Look down')}
  return a
 }
+// Chapter I uses the existing mill district, original party and field services.
+let plate=null,plateAt=0
+function stillFrame(key){plate=key;plateAt=clock}
+function illustration(){
+ const w=canvas.width,h=canvas.height,t=clock-plateAt
+ c.setTransform(1,0,0,1,0,0);c.fillStyle='#070914';c.fillRect(0,0,w,h)
+ if(plate==='dark'){
+  c.fillStyle='#dcae72';c.textAlign='center';c.font='italic '+Math.floor(w/21)+'px Georgia'
+  c.fillText(S.met?'That night':'Pinefield',w/2,h*.49);return
+ }
+ const im=images[plate==='memory'?'breakfast':plate],k=plate==='memory'?2:1
+ const z=Math.max(w/im.width,h/im.height)*k
+ const x=(w-im.width*z)/2,y=clamp(h*.45-im.height*z*(plate==='memory'?.205:.46),h-im.height*z,0)
+ c.save();c.globalAlpha=clamp(t/(plate==='memory'?3:.85),0,1)
+ c.imageSmoothingEnabled=true;c.drawImage(im,x,y,im.width*z,im.height*z)
+ if(plate==='memory'){
+  const g=c.createRadialGradient(w*.5,h*.47,0,w*.5,h*.47,h*.52)
+  g.addColorStop(0,'#130b1600');g.addColorStop(1,'#070914');c.fillStyle=g;c.fillRect(0,0,w,h)
+ }
+ c.restore()
+}
+const festival=[
+ ['tailor',7,24,'tailor'],['dance',20,15,'dancer'],['flowers',12,25,'florist'],
+ ['pipe',27,14,'flute'],['baker',4,14,'soup'],['aunt',30,27,'keeper'],
+ ['peddler',16,9,'vendor'],['guard',20,31,'porter'],['masks',24,21,'dancer'],['singer',6,15,'dancer'],['ribbon',14,16,'dancer'],['market',18,21,'florist'],['mill',13,14,'flute']
+]
+function pineGoal(){return S.finished?null:S.night?'road':S.met?'home':!S.mask?'tailor':'stand'}
+function pineHint(){
+ if(S.finished)return 'The first pilgrims have set out for Glenfell. End of Chapter I.'
+ if(S.night)return 'Meet the pilgrims at the south gate.'
+ if(S.met)return 'Walk home with Rook. The house is east of the millrace, by the laundry.'
+ if(!S.mask)return 'Pick up the festival masks from Aunt Vi outside the inn, across the lower bridge.'
+ return 'Watch the procession from the mill bridge. Try the flower stall or the masked fencer before you go.'
+}
+function pinePoints(){
+ const m=Field.map
+ m.dusk=!!S.met&&!S.night
+ m.npcs=festival.filter(([id])=>!S.met||['aunt','guard','tailor','pipe'].includes(id)).map(([id,x,y,folk])=>({id,x,y,spr:{folk},dir:0,still:true}))
+ m.objs=S.finished?[]:S.night?[{id:'road',x:11,y:34}]:S.met?[{id:'home',x:28,y:27}]:S.mask?[{id:'stand',x:10,y:15}]:[]
+}
+function pineMap(){
+ const m=MAPS.monastery
+ m.name='Pinefield';m.dusk=false;m.chests={};m.links={}
+ Object.assign(Field,{map:m,px:S.px??27,py:S.py??27,dir:2,from:null,trail:[],pending:null,path:[],badTap:null})
+ Field.trail=[[Field.px+1,Field.py,2]]
+ $('header b').textContent='The Gods of Summer'
+ pinePoints()
+}
+async function chapter(){
+ stop();locked=true;opening=false;audio();resize()
+ $('aside').hidden=true;$('header').hidden=foot.hidden=false
+ const rescue={instruments:!!S.case,shard:true}
+ S={...init(),pine:true,rescue};Watch.start(S,id=>queued=id);controls()
+ newGame();joinChar('kael');Game.s.map='monastery';Game.s.gold=8;S.partyData=Game.s
+ pineMap();$('h2').textContent='Pinefield · Several days later'
+ stillFrame('memory');await wait(2900)
+ await say('A boy|I got her to look at me! Mum, come see!','A boy|Here. Follow my finger. Where’s Rook?')
+ stillFrame('dark');await wait(920);stillFrame('breakfast');await wait(1150)
+ await say('Rook|Linn. Hey. Eyes over here.','Linn|I’m trying to work out how you sewed your sleeve to the pocket.','Rook|I was up quite late.')
+ await say('Linn|How much of your entry money did you spend on this?','Rook|I can still enter.','Linn|And eat?','Rook|That’s why I’m having two breakfasts.')
+ const trim=await choice('The tournament coat','There’s just enough braid left for the cuff.',['Stitch a little sun','Hide a tiny sword'])
+ S.trim=trim?'sword':'sun'
+ await say(trim?'Linn|A sword. So you remember what you went there for.':'Linn|A sun. For luck.','Rook|You’re coming to Rookfield to watch me, aren’t you?','Linn|And leave Aunt Vi with the whole shop? Ask me again when you’ve won a round.','Rook|Come on. She’s keeping our masks under the counter.')
+ stillFrame(null);hud()
+}
+async function fair(id){
+ switch(id){
+ case 'tailor':
+  if(S.met)return say('Aunt Vi|I’ve been making these masks for fifty years. I don’t know how to make one like that.')
+  if(S.mask)return say('Aunt Vi|From the mill bridge you’re just about level with his nose. Hold tight to the rail.')
+  await say('Aunt Vi|Rook, bend down. You’ve grown since I cut this cord.','Linn|You’ve put the antlers on backwards.','Rook|That’s the way he’s wearing them on the sign.','Aunt Vi|The sign’s looking at you, dear.')
+  S.mask=true;pinePoints()
+  await say('Aunt Vi|There. A perfect pair on each of you. Go enjoy yourselves. I’ve saved your place on the mill bridge.');break
+ case 'dance':case 'flowers':{
+  const sword=id==='dance',key=sword?'duel':'prism',p=sword?'kael':'sera'
+  if(S[key])return say('Festival judge|One prize per stall. I know it’s you under there.')
+  const ok=await choice(sword?'The masked fencer':'Glass blossoms',sword?'Match two of three cuts to win an ether.':'Linn, pick the odd shade before the glass cools. Three correct wins a potion.',['Play','Later'])
+  if(ok)return
+  Watch.show(canvas,images)
+  let result
+  try{result=await trial({id:p,name:cname(p)},{name:sword?'Masked fencer':'Glass blossoms',E:{tpl:sword?'dancer':'florist'}},key)}finally{Watch.hide(S);resize()}
+  if(result==null)return
+  if((result.hits??result)>=(sword?2:3)){
+   S[key]=true;addItem(sword?'ether':'potion')
+   await say(sword?'Masked fencer|I nearly had you on the backhand. Take this ether for the road.':'Flower seller|There’s a girl who knows her colors. Take a potion, love.')
+  }else await say(sword?'Masked fencer|Watch the blade, not my feet. Try again whenever you like.':'Flower seller|It’s easier if you let your eyes go soft. Have another go if you like.')
+  break}
+ case 'pipe':return say(S.met?'Piper|I was halfway through the second verse when I realized I was playing alone.':'Piper|When you hear the low note, duck. Last year he took the roof off the clock shop.')
+ case 'baker':return say('Baker|I saw you take that second roll, Rook.','Rook|I left a copper.','Baker|I saw that too. They’re two.')
+ case 'aunt':return say(S.met?'Laundress|All that blossom on the sheets. I was going to shake it off. I think I’ll leave it.':'Laundress|Your brother borrowed my good shears. I’d like to see them again before winter.')
+ case 'peddler':return say('Peddler|Glenfell tomorrow. I follow the King as far as the capital every year. Best business I do.')
+ case 'guard':return say('Porter|If you’re walking with us, be at the south gate at first light.')
+ case 'singer':return say('Singer|I sing the high part. My dad used to lift me up on his shoulders so the King could hear me.')
+ case 'ribbon':return say('Dancer|I’ve tied my mask so tight I can hear my own pulse.')
+ case 'market':return say('Garland seller|The little white ones are for the oxen. If they eat the pink ones they get the runs.')
+ case 'mill':return say('Miller|We stop the wheel for the procession. First quiet afternoon I’ve had since the thaw.')
+ case 'masks':return say('Dancer|You can tell who’s new. They keep looking down the road. You’ll see him over the hills first.')
+ case 'stand':
+  if(await choice('The mill bridge','The piper raises his flute. Stay for the procession?',['Stay','Explore']))return
+  Field.dir=1;await wait(950)
+  await say('Rook|Can you see over my shoulder?','Linn|I could if you’d take those things off.')
+  tone(86,3,.18,'sine',0,38);await wait(1750)
+  stillFrame('flowering');await wait(2900)
+  await say('Linn|Rook. His antler.','Rook|It’s broken clean off.')
+  await wait(1200)
+  await say('Rook|Linn?','Linn|He’s looking at me.')
+  await wait(2100);await transition(()=>{stillFrame(null);S.met=true;pinePoints()});await wait(1300)
+  await say('Rook|You’ve bent the rail.','Linn|I didn’t know I was holding it.','Rook|Give me your hand. Let’s go home.');break
+ case 'home':
+  stillFrame('dark');await wait(1600)
+  await say('A voice in the dark|Go with him.')
+  await wait(1200)
+  await say('Linn|Rook?','Rook|Mm?','Linn|Did you just tell me to go with somebody?','Rook|I was asleep.')
+  await wait(1100)
+  await say('Linn|I can still see the road. Even with my eyes shut. I know where he is.','Rook|The King?','Linn|I have to follow him. I don’t know why. It scares me.')
+  const answer=await choice('Linn','Rook sits up.',['Will you come with me?','I’ll leave before dawn.'])
+  await say(answer?'Rook|Then we’d better pack now.':'Rook|Of course I will.','Linn|What about your lesson?','Rook|The pilgrimage goes straight through Rookfield. Besides, who’s going to fix my sleeve?')
+  await transition(()=>{S.night=true;stillFrame(null);pinePoints()});break
+ case 'road':
+  await say(S.trim==='sword'?'Linn|You’re wearing the coat already?':'Linn|Your little sun’s coming loose.','Rook|You can fix it on the road.','Aunt Vi|I can mind my own shop, Linn. Write to me when you get to Glenfell.','Rook|You told her?','Linn|Somebody had to return the shears.')
+  S.finished=true;pinePoints();break
+ }
+}
+
+
 function hud(){
  refresh();locked=false;foot.onclick=null;foot.style.fontSize=Game.opts.big?'21px':'';Field.busy=false
- $('h2').textContent=S.m?places[S.m]:places[0]+' · '+compass(Watch.target(S.step))
+ $('h2').textContent=S.pine?'Pinefield':S.m?places[S.m]:places[0]+' · '+compass(Watch.target(S.step))
  foot.innerHTML='<b>'+(S.done?'Prologue complete':'On foot')+'</b><p>'+journal()+'</p><small>'+(S.done?'The Gods of Summer · Fallow Harbor':'Tap to walk　·　Hold to steer　·　Menu for supplies')+'</small>'
- if(S.done)btn(foot,'Back to arcade',()=>location.href='../index.html')
+ if(S.done)btn(foot,'Chapter I · The Flowering',chapter)
+ if(S.done||S.finished)btn(foot,'Back to arcade',()=>location.href='../index.html')
  save()
 }
 function moveTo(m,x,y){
  S.m=m;S.x=x;S.y=y;trail=[];S.dir=m===4?1:3;locate()
  $('h2').textContent=places[m]
 }
+async function transition(change){
+ canvas.style.transition='opacity .52s ease'
+ canvas.style.opacity='0'
+ await wait(550);change();await wait(90)
+ canvas.style.opacity='1';await wait(550)
+ canvas.style.transition=''
+}
 function wait(ms){foot.innerHTML='';return sleep(ms)}
 
 async function encounter(id){
  locked=true;stop()
+ if(S.pine){await fair(id);hud();return}
  if(id.startsWith('bed')){
  const i=Number(id[3])
  if(!S.doses[i]){
@@ -341,7 +489,7 @@ async function encounter(id){
  case 'tunnel':
  moveTo(4,244,299);await say('J|I can see light through there.','T|Shade our lantern a minute.');break
  case 'descend':
- S.step=9;moveTo(7,23,111);await say('T|The bridge is still above water. There’s the lamp again, on the far side.');break
+ S.step=9;moveTo(7,40,120);await say('T|The bridge is still above water. There’s the lamp again, on the far side.');break
  case 'laundry':S.laundry=true;await say('T|The washing’s still out. That’s where the water came up to.','C|It’s above my head.');break
  case 'bread':S.bread=true;addItem('potion');await say('T|The oven’s still warm.','Bakery|A first-aid box was bolted to the wall. Found a potion.');break
  case 'ward':
@@ -384,31 +532,58 @@ async function encounter(id){
  await say('J|The bridge is coming apart!','C|Get the men in line. I can hold the span if they cross together. Tallis, take them through.','T|And you?','C|I’ll be right behind you.')
  while(!await braceBridge())await say('T|Back a step! Wait for his signal.')
  S.evacuating=true;Game.s.party=['kael','brann'];trail=[]
- await say('Tallis takes command|Lead the stretchers west. The commander is holding the bridge.','Orin|My instruments. I left them by the west wall in the ward.','T|Can you work without them?','Orin|I can keep these six alive. After that… I don’t know.')
+ await say('Tallis takes command|Scout the west stairs. Signal Jory when the way is clear.','Orin|My instruments. I left them by the west wall in the ward.','T|Can you work without them?','Orin|I can keep these six alive. After that… I don’t know.')
  break
  case 'case':
  S.case=true;await say('Orin|My mother made these. Every handle has her name on it.','T|Put the strap over your head. You’ll need both hands on the way back.');break
  case 'cross':
- if(!S.case&&await choice('The western landing','Leave Orin’s instruments behind?',['Get everyone out','Go back']))break
- await say('T|First pair up the steps. Keep the blankets tucked in.','J|Four through… five…','Orin|Careful with his shoulder!','J|Six! That’s everyone!','T|Commander! Now!')
+ if(!S.case&&await choice('The western landing','Leave Orin’s instruments behind?',['Give the signal','Go back']))break
+ await say('T|Jory! The stairs are clear. Send them across in pairs.','J|First two away!')
+ S.span=clock
+ await wait(3500)
+ await say('J|Four across. One more pair to go.','Orin|The man in the blue shirt has a broken shoulder. Keep him level.')
+ S.lastPair=clock
+ await wait(3800)
+ S.span=S.lastPair=null;S.across=true
+ await say('J|Six. All six are on the stairs!','T|Commander! Now!')
+ await wait(900)
+ Game.s.party=['kael','brann','mira']
+ await transition(()=>{moveTo(5,246,298);Field.dir=1})
+ await say('C|Keep climbing. I’ll bring up the rear.','Orin|Wait. From here I can see my house.')
+ await wait(1800)
+ await say('Orin|The one with the blue door. Just past the bakery. Mum used to send me down for a loaf before the bell rang.')
  S.quiet=true;air?.gain.setTargetAtTime(.001,ac.currentTime,.3)
- await wait(2200)
- await say('Orin|Stop. Just for a moment.','T|What is it?','Orin|When I was little I used to sleep with my head against the wall. It was louder there.')
- await wait(1600)
- await say('Orin|I’ve never heard it stop.')
- S.ashore=true;S.step=10;moveTo(3,220,201);Game.s.party=['kael','brann']
+ tone(76,.57,.20,'sine',0,35);tone(62,.4,.15,'sine',.36,32)
+ await wait(2150)
+ tone(63,.7,.11,'sine',0,31);tone(53,.44,.055,'sine',.53,29)
+ await wait(3300)
+ await say('Orin|Did you feel that?','T|The shaking stopped.','Orin|That was his heartbeat. Put your hand here, against the wall.')
+ await wait(2300)
+ await say('Orin|When I was little I’d press my ear to it at night. I could hear it through the pillow.','Orin|I’ve never heard it stop.')
+ await wait(1700)
+ await say('T|I’ll wait with you.')
+ S.farewell=true;break
+ case 'leave':
+ await say('Orin|All right. Help me up.')
+ await transition(()=>{moveTo(4,424,72);Field.dir=2;S.returning=true})
+ await say('J|The ropes are still good. Follow the lamps down to the breach.')
+ S.returning=true;break
+ case 'breach':
+ await say('T|I can smell the sea again.','Orin|Is that what that is?')
+ await transition(()=>{S.ashore=true;S.step=10;moveTo(3,220,201);Game.s.party=['kael','brann']})
  break
+
  case 'splinter':
  await say('Orin|There’s something stuck in the edge of the cut. Hold the light here.')
- S.shard=true;await wait(1500)
+ S.shard=true;await wait(2100)
  await say('T|It looks like bone. Look at those little threads of gold.','Orin|This piece came away in my hand.','T|Keep it. I’ll need help with the rest.')
- S.shard=false;moveTo(1,198,226);S.see=true;S.outside=true;Game.s.party=['mira','kael','brann']
+ await transition(()=>{S.shard=false;moveTo(1,198,226);S.see=true;S.outside=true;Game.s.party=['mira','kael','brann']})
  await wait(1350)
  await say('Orin|What’s that above us?','J|The sky.','Orin|Where does it end?')
  await wait(1300)
  await say('J|Here. Sit down with me. You don’t have to look up.','T|Sir. We pulled this out of the wound. I wrapped it in sailcloth.','C|How deep was it?','T|It went clean through to the street.','C|Take it to my quarters. I’ll be along in a minute.')
  S.seaward=true;Game.s.party=['mira'];Field.dir=0;await wait(2600)
- S.final=S.done=true;S.step=11;Game.s.party=['mira','kael','sera'];await wait(2500);break
+ S.final=S.done=true;S.step=11;Game.s.party=['mira','kael','sera'];save();await wait(2500);break
 
  case 'porter':await say('Dockhand|The pay wagon? Under the tarpaulin. Your men have been standing in the rain for an hour.');break
  case 'keeper':await say('Innkeeper|We can put the men up in the loft. Bring the wet things down to the kitchen.');break
@@ -530,7 +705,7 @@ async function battle(index){
 const maps={}
 function mapFor(m){
  if(maps[m])return maps[m]
- const rows=Array.from({length:20},(_,y)=>Array.from({length:30},(_,x)=>{
+ const rows=m===7?lampRows:Array.from({length:20},(_,y)=>Array.from({length:30},(_,x)=>{
   for(let i=2;i<16;i+=4)for(let j=2;j<16;j+=4)if(ok(x*16+i,y*16+j))return '.'
   return '#'
  }).join(''))
@@ -572,10 +747,6 @@ function locate(){
 }
 function arrive(){
  S.x=Field.px*16+8;S.y=Field.py*16+8;S.dir=Field.dir
- if(S.evacuating&&S.m===7){
-  for(let i=1;i<=4;i++)trail.unshift([S.x+(Field.trail[0][0]-Field.px)*(4-i)*4,S.y+(Field.trail[0][1]-Field.py)*(4-i)*4,S.dir])
-  trail.length=Math.min(trail.length,80)
- }
  if(S.m===1&&!S.see&&S.x>=193)return 'reveal'
  if(S.m===3&&!S.ashore&&!S.heard&&S.x>=103)return 'horror'
  if(wander(16))return 'wild'
@@ -589,6 +760,7 @@ function controls(){
  const townArrival=Field.arrive
  Field.interact=p=>{queued=p.npc?.id||p.obj?.id}
  Field.arrive=function(){
+  if(S.pine){S.px=this.px;S.py=this.py;if(!this.path.length)save();return}
   if(!S.m)return townArrival.call(this)
   queued=arrive()
  }
@@ -654,6 +826,7 @@ Field.cam=function(){
  if(!this.map.fallow)return cam
  const s=this.S,w=this.vw/s,h=this.vh/s
  let x=cam.x/s,y=cam.y/s
+ if(S.span){x=232-w/2;y=174-h/2}
  if(shot()){
   if(S.m===1){x=238-w/2;y=137-h/2}
   if(S.m===3){x=180-w/2;y=149-h/2}
@@ -674,6 +847,7 @@ function transform(){
 function draw(dt){
  const w=canvas.clientWidth,h=canvas.clientHeight
  if(!w||!h)return
+ if(plate){illustration();return}
  if(opening){
   H=Math.min(320,480*h/w);W=H*w/h;X=(480-W)/2;Y=(320-H)/2
   transform();paint(0,clock,0);return
@@ -690,7 +864,7 @@ function draw(dt){
  if(S.m){
   c.save();transform();overlay(S.m,clock);c.restore()
  }else if(!locked){
-  const title=places[0]+' · '+compass(Watch.target(S.step))
+  const title=S.pine?(S.finished?'The road to Glenfell':S.night?'Pinefield · Dawn':S.met?'Pinefield · Dusk':'Pinefield · The Flowering'):places[0]+' · '+compass(Watch.target(S.step))
   if($('h2').textContent!==title)$('h2').textContent=title
   const cam=Field.cam()
   X=cam.x/Field.S;Y=cam.y/Field.S;W=w/Field.S;H=h/Field.S
@@ -700,7 +874,11 @@ function draw(dt){
 }
 function paint(m,t,view){
 
- c.imageSmoothingEnabled=true;c.drawImage(images[names[m]],0,0,480,320)
+ c.imageSmoothingEnabled=true
+ if(m===7){
+  c.drawImage(images.street,0,0,images.street.width,12,0,0,480,6)
+  c.drawImage(images.street,0,6,480,320)
+ }else c.drawImage(images[names[m]],0,0,480,320)
  if(m===1&&!S.see){
  let g=c.createLinearGradient(0,90,0,254);g.addColorStop(0,'#030917fc');g.addColorStop(.5,'#050c19ed');g.addColorStop(1,'#08112a40');c.fillStyle=g;c.fillRect(0,0,480,320)
  }
@@ -735,7 +913,7 @@ function paint(m,t,view){
   for(let k=0;k<145;k++){c.fillStyle=k%5?'#8bb3be40':'#c5e0ee75';c.fillRect(70+(k*47+t*6)%340,205+(k*13.7)%66,3+k%12,.7)}
   c.restore()
  }
- if(m===4){drawPerson('vendor',244,212,0,false,true);drawPerson('keeper',128,114,0,false,true);glow(384,49,27,'#ff9f3977')}
+ if(m===4&&!S.returning){drawPerson('vendor',244,212,0,false,true);drawPerson('keeper',128,114,0,false,true);glow(384,49,27,'#ff9f3977')}
  if(m===5&&view<1){let f=c.createLinearGradient(0,110,0,281);f.addColorStop(0,'#020a16');f.addColorStop(.82,'#031022df');f.addColorStop(1,'#04102400');c.globalAlpha=1-view;c.fillStyle=f;c.fillRect(0,0,480,286);c.globalAlpha=1}
  if(m===5&&S.lamp&&Math.sin(t*5)>.15){glow(270,177,17,'#ffc14ef0');c.fillStyle='#fff';c.fillRect(269,176,2,2)}
  if(S.line&&m===2||m===2&&S.pulling){
@@ -743,7 +921,7 @@ function paint(m,t,view){
  if(S.pulling){let u=92-S.pulling*17,v=166+S.pulling*14;drawPerson('fish',u,v,0,false,true)}
  }
  if(m===2&&!S.line&&!S.pulling){drawPerson('fish',90,165);drawPerson('porter',70,171)}
- if(!opening)convoy()
+ if(m===7)crossing()
 }
 function markers(m){
  const goal=objectiveId()||[S.step===0?'pilot':S.step===1?'soup':'east',S.see?'east':null,S.line?'east':'fin',S.crabs?S.body?'east':'body':'fight',S.door?'east':S.checked||S.woman?'rail':'dead'][m]
@@ -780,17 +958,20 @@ function begin(state){
  audio();opening=false;$('aside').hidden=true;$('header').hidden=foot.hidden=false;S=state||init();resize()
  Watch.start(S,id=>{queued=id});controls()
  if(S.done&&!S.final){S.heard=S.body=S.crabs=S.see=true;S.done=false;S.view=true;S.step=8;Game.s.party=['mira','kael'];moveTo(5,244,295)}
+ if(S.pine){Game.s.map='monastery';pineMap()}
  if(S.view)signal=-10
  hud()
 }
 async function boot(){
  S=init()
- await Promise.all([...names,'faces','foes','soldiers','reef','folk'].map(async k=>{
+ await Promise.all([...names,'faces','foes','soldiers','reef','folk','siblings','relics','flowering','breakfast'].map(async k=>{
  let a=images[k]=new Image();a.src='../hollow-bell/'+(k==='foes'?'art/':'fallow/')+k+'.webp';await a.decode()
  }))
  Detail.install(images);Watch.portraitSheet(images.faces);let root=$('#buttons'),state=read();root.innerHTML=''
- if(state&&!state.final)btn(root,state.done?'Continue · Lamp Street':'Continue',()=>begin(state))
- btn(root,'Begin',()=>{if(state&&!state.final&&!confirm('Start again from the ferry quay?'))return;begin()})
+ if(state?.final)btn(root,'Chapter I · The Flowering',()=>{S=state;chapter()})
+ if(state&&!state.final)btn(root,state.pine?'Continue · Pinefield':state.done?'Continue · Lamp Street':'Continue',()=>begin(state))
+ if(!state?.final&&!state?.pine)btn(root,'Start at Chapter I',()=>{if(!state||confirm('Skip the rescue and start a new save in Pinefield?'))chapter()})
+ btn(root,'Begin prologue',()=>{if(state&&!state.final&&!confirm('Start again from the ferry quay?'))return;begin()})
  resize();new ResizeObserver(resize).observe(canvas);requestAnimationFrame(frame)
 }
 addEventListener('load',()=>boot().catch(e=>{$('#buttons').textContent='The harbor artwork could not load. Reload to retry.';console.error(e)}))

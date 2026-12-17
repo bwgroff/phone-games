@@ -1,5 +1,15 @@
 // Prologue adapter for the same Field, Battle, Menu and party model as Borrowed Years.
 const Watch=(()=>{
+ const originalParty=JSON.parse(JSON.stringify({arts,schools,lessons}))
+ let pine=false,portraits
+ function siblings(){
+  pine=true
+  if(portraits)portraits.disabled=true
+  for(const [id,name,role] of [['sera','Linn','Lightweaver'],['kael','Rook','Duelist']]){
+   Object.assign(DB.CHARS[id],{name,role})
+   arts[id]=originalParty.arts[id];schools[id]=originalParty.schools[id];lessons[id]=originalParty.lessons[id]
+  }
+ }
  const roles={mira:['Commander','Vanguard','captain'],kael:['Tallis','Lieutenant','tallis'],sera:['Jory','Field medic','jory']}
  const prefs='fallow-config-1'
  Main.title=()=>{}
@@ -9,7 +19,7 @@ const Watch=(()=>{
  guide=()=>{}
  const sprite=spec=>Object.keys(roles).find(k=>DB.CHARS[k].spr===spec)
  const original=GFX.person
- GFX.person=(s,d,f)=>s?.folk?ValeArt.hero(s.folk,d,f,null,Field.t):s===DB.CHARS.brann.spr?ValeArt.hero("brann",d,f,null,Field.t):sprite(s)?ValeArt.hero(roles[sprite(s)][2],d,f,null,Field.t):original(s,d,f)
+ GFX.person=(s,d,f)=>pine&&sprite(s)?ValeArt.hero(sprite(s)==='sera'?'linn':'rook',d,f,null,Field.t):s?.folk?ValeArt.hero(s.folk,d,f,null,Field.t):s===DB.CHARS.brann.spr?ValeArt.hero("brann",d,f,null,Field.t):sprite(s)?ValeArt.hero(roles[sprite(s)][2],d,f,null,Field.t):original(s,d,f)
  GFX.battler=(s,p,f)=>ValeArt.hero(roles[sprite(s)]?.[2]||"brann",2,f,p,Battle.B?.t)
  for(const [id,[name,role]] of Object.entries(roles))Object.assign(DB.CHARS[id],{name,role})
  schools.mira=['Orders','Rain · Holdfast · Haste']
@@ -66,7 +76,7 @@ const Watch=(()=>{
    for(const p of partyChars()){p.shard=null;p.pendingPath=[]}
    Game.s.gold=0;healAll()
   }
-  Detail.veteran(state)
+  if(state.pine)siblings();else Detail.veteran(state)
   state.partyData=Game.s
   try{
    const opts=JSON.parse(localStorage.getItem(prefs))
@@ -101,6 +111,15 @@ const Watch=(()=>{
   c.setTransform(canvas.width/w,0,0,canvas.height/h,0,0);c.imageSmoothingEnabled=false
   drawField.call(Field,c,w,h,dt)
   if(s.m)return
+  if(s.pine){
+   const T=Field.S*16,cam=Field.cam()
+   if(s.met){c.fillStyle=s.night?'#edab5836':'#47133760';c.fillRect(0,0,w,h)}
+   for(let i=0;i<80;i++){
+    let x=(i*97+Field.t*12+Math.cos(i+Field.t)*14)%w,y=(i*67+Field.t*23)%h
+    c.fillStyle=i%2?'#ffb6b7ed':'#fff2c4ef';c.fillRect(x,y,3+Math.sin(i+Field.t)*2,2)
+   }
+   return
+  }
   c.fillStyle='rgba(5,14,50,.28)';c.fillRect(0,0,w,h)
   const night=c.createLinearGradient(0,0,0,h)
   night.addColorStop(0,'#07132888');night.addColorStop(.45,'#13274510');night.addColorStop(1,'#04113036')
@@ -148,7 +167,7 @@ const Watch=(()=>{
   if(config)await Menu.config()
   else for(;;){
    const [f,w]=Menu.frame(null)
-   w.innerHTML='<div class="gold">Fallow Harbor · '+Game.s.gold+' crowns</div><p class="small">'+esc(text)+'</p>'+partyChars().map(a=>Menu.charRow(a)).join('')
+   w.innerHTML='<div class="gold">'+(pine?'Pinefield':'Fallow Harbor')+' · '+Game.s.gold+' crowns</div><p class="small">'+esc(text)+'</p>'+partyChars().map(a=>Menu.charRow(a)).join('')
    Menu.paint(w)
    const k=await UI.choose(null,['Items','Equip','Combat guide','Config','Save','Close'].map(label=>({label,value:label})),{parent:f,grid:true,back:false})
    f.remove()
@@ -156,7 +175,7 @@ const Watch=(()=>{
    if(k==='Save')break
    if(k==='Combat guide'){
     const [panel]=Menu.frame()
-    await UI.choose('Watch detail',[{label:'Close'}],{parent:panel,back:false,desc:'Strike restores 3 MP and adds a note. Breakwater sweeps the pack. Bind cancels a charge. Riposte counters a physical hit. Jory treats wounds and revives fallen allies. Tallis can interrupt a charge with three Duel matches. Holdfast wards the party. Spend two Chime notes on Hush to stop all charges, or three for Refrain or Finale.'})
+    await UI.choose(pine?'Festival games':'Watch detail',[{label:'Close'}],{parent:panel,back:false,desc:pine?'Try the festival games. Linn picks out the odd color. Rook matches the angle of each blade.':'Strike restores 3 MP and adds a note. Breakwater sweeps the pack. Bind cancels a charge. Riposte counters a physical hit. Jory treats wounds and revives fallen allies. Tallis can interrupt a charge with three Duel matches. Holdfast wards the party. Spend two Chime notes on Hush to stop all charges, or three for Refrain or Finale.'})
     panel.remove()
    }else await Menu[k.toLowerCase()]()
   }
@@ -171,7 +190,7 @@ const Watch=(()=>{
    watchFaces[id]=cv.toDataURL()
    styles.push('img[src$="face'+faces[id]+'.webp"]{content:url('+cv.toDataURL()+')!important;object-fit:cover}')
   })
-  const el=document.createElement('style');el.textContent=styles.join('');document.head.append(el)
+  const el=document.createElement('style');el.textContent=styles.join('');document.head.append(el);portraits=el
  }
  function show(canvas,images){
   AUD.unlock()
