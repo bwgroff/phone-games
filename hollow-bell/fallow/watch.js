@@ -1,16 +1,24 @@
 // Prologue adapter for the same Field, Battle, Menu and party model as Borrowed Years.
 const Watch=(()=>{
- const originalParty=JSON.parse(JSON.stringify({arts,schools,lessons}))
  let pine=false,portraits
- function siblings(){
-  pine=true
-  if(portraits)portraits.disabled=true
-  for(const [id,name,role] of [['sera','Linn','Lightweaver'],['kael','Rook','Duelist']]){
-   Object.assign(DB.CHARS[id],{name,role})
-   arts[id]=originalParty.arts[id];schools[id]=originalParty.schools[id];lessons[id]=originalParty.lessons[id]
-  }
+ const roles={mira:['Commander','Guardian','captain'],kael:['Tallis','Lieutenant','tallis'],sera:['Jory','Field medic','jory']}
+ const summer={
+  sera:{key:'linn',name:'Linn',role:'lightweaver'},
+  kael:{key:'rook',name:'Rook',role:'duelist'},
+  mira:{key:'nell',name:'Nell',role:'chronomancer',start:['dial']},
+  brann:{key:'orin',name:'Orin',role:'alchemist'}
  }
- const roles={mira:['Commander','Vanguard','captain'],kael:['Tallis','Lieutenant','tallis'],sera:['Jory','Field medic','jory']}
+ const watch={
+  mira:{key:'commander',name:'Commander',role:'guardian',start:['interpose','holdfast','sweep'],trained:true},
+  kael:{key:'tallis',name:'Tallis',role:'lieutenant',start:['duel','bind','riposte']},
+  sera:{key:'jory',name:'Jory',role:'medic',start:['dress','flare','salts']},
+  brann:summer.brann
+ }
+ function bind(isPine){
+  pine=!!isPine
+  if(portraits)portraits.disabled=pine
+  CampaignRoster.bind(pine?summer:watch)
+ }
  const prefs='fallow-config-1'
  Main.title=()=>{}
  Main.drawSky=()=>{}
@@ -19,47 +27,8 @@ const Watch=(()=>{
  guide=()=>{}
  const sprite=spec=>Object.keys(roles).find(k=>DB.CHARS[k].spr===spec)
  const original=GFX.person
- GFX.person=(s,d,f)=>pine&&sprite(s)?ValeArt.hero(sprite(s)==='sera'?'linn':'rook',d,f,null,Field.t):s?.folk?ValeArt.hero(s.folk,d,f,null,Field.t):s===DB.CHARS.brann.spr?ValeArt.hero("brann",d,f,null,Field.t):sprite(s)?ValeArt.hero(roles[sprite(s)][2],d,f,null,Field.t):original(s,d,f)
- GFX.battler=(s,p,f)=>ValeArt.hero(pine?(sprite(s)==='sera'?'linn':'rook'):roles[sprite(s)]?.[2]||"brann",2,f,p,Battle.B?.t)
- for(const [id,[name,role]] of Object.entries(roles))Object.assign(DB.CHARS[id],{name,role})
- schools.mira=['Orders','Rain · Holdfast · Haste']
- schools.sera=['Fieldcraft','Flame · Mend · Prism']
- lessons.kael=[];lessons.mira=[];lessons.sera=[]
- arts.mira[0][1]='Soak all enemies. Follow with Frost to freeze.';arts.mira[1]=['Holdfast','Time a brace to ward the whole line for two turns.',4,'holdfast']
- const performArt=perform
- perform=async function(u,id,auto){
-  if(id!=='holdfast')return performArt(u,id,auto)
-  if(u.mp<4)return null
-  Battle.clearCmd()
-  let success=auto||Game.opts.assist||Battle.B.fast
-  if(!success){
-   const w=$('#bcmd')
-   w.innerHTML='<div class="tactic">Brace when the white line reaches gold.</div><div style="background:linear-gradient(90deg,#131829 37%,#dc9539 37% 63%,#131829 63%);height:20px;margin:8px"><div id="needle" style="width:4px;height:100%;background:white"></div></div>'
-   success=await new Promise(resolve=>{
-    let start=performance.now(),pos=0,done=false
-    const finish=v=>{done=true;resolve(v)}
-    UI.el('button','opt','Brace',w).onclick=()=>finish(Math.abs(pos-.5)<.13)
-    function tick(t){
-     if(done)return
-     if(t-start>2450)return finish(false)
-     pos=.5-.48*Math.cos((t-start)*.0028)
-     $('#needle').style.marginLeft=pos*98+'%'
-     requestAnimationFrame(tick)
-    }
-    requestAnimationFrame(tick)
-   })
-  }
-  Battle.clearCmd();u.mp-=4
-  for(const p of success?Battle.alive('p'):[u]){p.st.ward=2;Battle.castFx(p,'holy')}
-  await Battle.say(success?'Holdfast · Party warded':'Late · Commander warded',650)
-  return 1
- }
- const automatic=Battle.autoAct
- Battle.autoAct=function(u){
-  if(u.id==='mira'&&u.mp>=4&&this.alive('e').some(e=>e.charge)&&this.B.notes<2)return perform(u,'holdfast',true)
-  if(u.id==='mira'&&this.alive('e').some(e=>e.aura?.k==='soaked')&&this.B.notes<3&&!this.alive('e').some(e=>e.charge&&this.B.notes>=2))return this.doCmd(u,'attack',this.alive('e')[0])
-  return automatic.call(this,u)
- }
+ GFX.person=(s,d,f)=>pine&&sprite(s)?ValeArt.hero(({sera:'linn',kael:'rook',mira:'mira'})[sprite(s)],d,f,null,Field.t):s?.folk?ValeArt.hero(s.folk,d,f,null,Field.t):s===DB.CHARS.brann.spr?ValeArt.hero("brann",d,f,null,Field.t):sprite(s)?ValeArt.hero(roles[sprite(s)][2],d,f,null,Field.t):original(s,d,f)
+ GFX.battler=(s,p,f)=>ValeArt.hero(pine?({sera:'linn',kael:'rook',mira:'mira'})[sprite(s)]||'brann':roles[sprite(s)]?.[2]||"brann",2,f,p,Battle.B?.t)
  DB.ESKILL.breaker={name:'Undertow',charge:2,mag:22,el:'water',all:true,tell:'draws back for a surge…'}
  DB.ESKILL.pincer={name:'Crushing claw',charge:2,phys:2.1,tell:'raises a claw…'}
  Object.assign(DB.ENEMIES.crab,{hp:72,def:18,str:24,resist:[],absorb:[],skills:[['attack',4],['pincer',3]],xp:18,gold:4})
@@ -68,12 +37,12 @@ const Watch=(()=>{
  const forms=[['crab','crab'],['eel','crab'],['eel','eel'],['breakshell']]
  DB.ESKILL.gnash={name:'Gnaw',charge:2,phys:2.1,tell:'bares her teeth…'}
  const packs=[
-  ['brown','Cider rat',43,8,13,9],['grey','Rafter rat',55,9,17,12],
-  ['black','Mill guard',76,13,14,17],['white','Bell Thief',253,16,15,46]
+  ['brown','Cider rat',29,4,13,9],['grey','Rafter rat',39,5,14,12],
+  ['black','Mill guard',48,6,14,17],['white','Bell Thief',120,8,15,46]
  ]
  packs.forEach(([id,name,hp,str,spd,xp],i)=>{
   DB.ENEMIES[id]={...DB.ENEMIES.wolf,name,tpl:'mill'+i,hp,str,spd,xp,gold:i+2,boss:i===3,scale:i===3?1.6:1,
-   skills:i===3?[['attack',3],['gnash',5]]:[['attack',4],['bite',2]],weak:i%2?['ice']:['fire']}
+   skills:i===3?[['attack',3],['gnash',5]]:[['attack',4],['bite',2]],weak:[]}
  })
  forms.push(['brown','brown'],['grey','brown'],['black','grey'],['white'],['white','brown','grey'])
  function start(state,act){
@@ -86,7 +55,8 @@ const Watch=(()=>{
    for(const p of partyChars()){p.shard=null;p.pendingPath=[]}
    Game.s.gold=0;healAll()
   }
-  if(state.pine)siblings();else Detail.veteran(state)
+  bind(state.pine)
+  if(!state.pine)Detail.veteran(state)
   state.partyData=Game.s
   try{
    const opts=JSON.parse(localStorage.getItem(prefs))
@@ -172,8 +142,9 @@ const Watch=(()=>{
  }
 
  // The rescue has fixed medical supplies. The campaign unlocks the Still later.
- brewStep=()=>{}
- Menu.fieldBrews=null
+ const walkBrew=brewStep,drinks=Menu.fieldBrews
+ brewStep=()=>{if(pine)walkBrew()}
+ Menu.fieldBrews=()=>pine&&Game.s.party.includes('brann')?drinks():[]
  Battle.gameOver=async function(){
   const snap=this.B.snapshot
   this.teardown();Game.s=JSON.parse(snap)
@@ -189,13 +160,17 @@ const Watch=(()=>{
    const [f,w]=Menu.frame(null)
    w.innerHTML='<div class="gold">'+(pine?'Pinefield':'Fallow Harbor')+' · '+Game.s.gold+' crowns</div><p class="small">'+esc(text)+'</p>'+partyChars().map(a=>Menu.charRow(a)).join('')
    Menu.paint(w)
-   const k=await UI.choose(null,['Items','Equip','Combat guide','Config','Save','Close'].map(label=>({label,value:label})),{parent:f,grid:true,back:false})
+   const k=await UI.choose(null,['Items','Equip',...(CampaignRoster.ready().length?['Passives']:[]),...(pine&&Game.s.party.includes('brann')?['Still']:[]),'Combat guide','Config','Save','Close'].map(label=>({label,value:label})),{parent:f,grid:true,back:false})
    f.remove()
    if(!k||k==='Close')break
    if(k==='Save')break
+   if(k==='Passives'){await CampaignRoster.training();continue}
    if(k==='Combat guide'){
     const [panel]=Menu.frame()
-    await UI.choose(pine?'Festival games':'Watch detail',[{label:'Close'}],{parent:panel,back:false,desc:pine?'Strike restores 3 MP and adds a Chime note. Alternate Flame and Frost to double the second hit. Hush stops a charge for two notes. Try Prism and Duel to earn extra damage.':'Strike restores 3 MP and adds a note. Breakwater sweeps the pack. Bind cancels a charge. Riposte counters a physical hit. Jory treats wounds and revives fallen allies. Tallis can interrupt a charge with three Duel matches. Holdfast wards the party. Spend two Chime notes on Hush to stop all charges, or three for Refrain or Finale.'})
+    const basics='Strike restores 3 MP. Defend reduces incoming damage by 40% until your next turn. '
+    const entries=Game.s.party.map(id=>id==='brann'?'Orin brews supplies while walking.':arts[id].length?cname(id)+' · '+schools[id][1]:'').filter(Boolean)
+    const tip=pine?'Learn techniques through practice and story events.':'Interpose takes physical hits for allies at half damage. Time Holdfast to ward everyone. Choose a Guardian passive in the menu.'
+    await UI.choose('Combat guide',[{label:'Close'}],{parent:panel,back:false,desc:[basics,tip,...entries].join('\n')})
     panel.remove()
    }else await Menu[k.toLowerCase()]()
   }
@@ -224,6 +199,6 @@ const Watch=(()=>{
   Battle.B=null;Game.mode='field';UI.clear();AUD.stop();AUD.ambient(null)
   document.getElementById('harbor').hidden=false
  }
- return {isPine:()=>pine,faces:watchFaces,start,field,tap,target,menu,show,hide,fight,portraitSheet}
+ return {bind,isPine:()=>pine,faces:watchFaces,start,field,tap,target,menu,show,hide,fight,portraitSheet}
 })()
 

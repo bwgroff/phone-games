@@ -503,7 +503,7 @@ function room(m){
   ...(m===9?ciderHouse():m===10?sluiceRoom():livingSpace(m===12?'inn':m===13?'forge':'home','d'))}
 }
 function targets(){
- if(S.m>=12)return [['outside',12,18],...(S.m===12?[['register',23,15],['hearth',12,1]]:[['rack',4,16],['anvil',9,12]])]
+ if(S.m>=12)return [['outside',12,18],...(S.m===12?[['register',23,15],['hearth',12,1]]:[['rack',4,16],['anvil',9,12],['practice',13,14]])]
  if(S.m===11)return [['outside',12,18],['sewing',4,15],['letter',20,5],['stove',12,1]]
  if(S.m===9)return [
   ['upstairs',16,24],['tunnelDown',16,2],
@@ -513,11 +513,13 @@ function targets(){
 }
 
 function millGoal(){
+ if(S.m===13&&(S.west||S.east)&&!CampaignRoster.knows('kael','duel'))return 'practice'
  if(S.m>=11)return 'outside'
  if(S.m===9)return S.bell?'upstairs':!S.west?'west':!S.east?'eastPack':'tunnelDown'
  return S.bell?'backUp':null
 }
 function millHint(){
+ if(S.m===13&&(S.west||S.east)&&!CampaignRoster.knows('kael','duel'))return 'Practice the sword master’s lesson by the south door.'
  if(S.m>=12)return 'Look around or return to Pinefield through the south door.'
  if(S.m===11)return 'Look around the house or head out the south door to help Mrs. Vale.'
  if(S.m===9)return S.bell?'Take the south stairs back to Pinefield.':S.west&&S.east?'Follow the bell through the north arch.':'Clear both aisles beside the vats. '+(+!!S.west + +!!S.east)+' of 2 clear.'
@@ -545,6 +547,18 @@ async function millEvent(id){
  case 'smith':return say('Smith|Hold out your hand, Rook. Let’s see where the grip’s rubbing.','Rook|Here. It blisters after a few rounds.','Smith|Bring it round tonight. I’ll wind some softer leather over it.')
  case 'register':return say('Guest book|The first three pages are full of familiar names. A family from Glenfell has booked the whole top floor again.','Linn|They always bring their own pillows. I used to wonder why until I slept here.')
  case 'hearth':return say('By the fire|A row of little boots is drying on the hearth. Somebody has tucked apple blossom into each one.')
+ case 'practice':{
+  if(!S.west&&!S.east)return say('Rook|Let’s get the rats out of the cider house first.')
+  if(await choice('The practice blade','Try the sword master’s exercise? Match the direction of at least two cuts.',['Practice','Later']))return
+  if(!CampaignRoster.knows('kael','duel'))await say('Rook|The master thinks I’m watching the wrong thing. He says I keep looking at the other man’s feet.','Linn|I’ll make three cuts. You watch the blade. Ready?')
+  Watch.show(canvas,images)
+  let result
+  try{result=await trial({id:'kael',name:'Rook'},{name:'Linn',E:{tpl:'practice'}},'duel')}finally{Watch.hide(S);resize()}
+  if(result==null)return
+  if((result.hits??result)<2)return say('Linn|You looked down again on that last one. Want another go?')
+  if(CampaignRoster.teach('kael','duel'))return say('Linn|There. Your heel stayed down the whole time.','Rook learned Duel|Use Blade in battle. Two matches delay a foe. Three also interrupt a charge.')
+  return say('Linn|I’ll have to go faster next time.')
+ }
  case 'rack':return say('Rook|I used to come in and try that one every week to see if I was strong enough to lift it.','Linn|Can you lift it now?','Rook|Just about.')
  case 'anvil':return say('Order book|Twelve pairs of shoes for the oxen pulling the pilgrims’ carts. Collection before dawn.')
  case 'sewing':return say('Linn|I cut all six skirts yesterday. Vi let me use her good shears.','Rook|Does she know you call the other pair her bad shears?')
@@ -669,7 +683,7 @@ function pineHint(){
  if(S.finished)return 'The first pilgrims have set out for Glenfell. End of Chapter I.'
  if(S.night)return 'Meet Aunt Vi and the pilgrims at the south gate.'
  if(S.met)return 'Head home by the laundry when you’re ready. The miller is still on the bridge.'
- if(!S.mask)return 'Collect your antler crowns from Aunt Vi outside the inn, across the lower bridge.'
+ if(!S.mask)return CampaignRoster.knows('kael','duel')?'Collect your crowns from Aunt Vi outside the inn.':'Practice Duel at the smithy east of the river, or collect your crowns from Aunt Vi.'
  return 'Watch the procession from the mill bridge. Try the flower stall or the masked fencer before you go.'
 }
 function pinePoints(){
@@ -703,7 +717,7 @@ async function chapter(){
  $('aside').hidden=true;$('header').hidden=foot.hidden=false
  const rescue=S.rescue||{instruments:!!S.case,shard:true}
  S={...init(),pine:true,rescue,tileRooms:true};Watch.start(S,id=>queued=id);controls()
- newGame();joinChar('kael');Game.s.map='monastery';Game.s.gold=8;Game.s.inv.ether=1;Game.s.inv.feather=1;S.partyData=Game.s
+ newGame();joinChar('kael');Watch.bind(true);Game.s.map='monastery';Game.s.gold=8;Game.s.inv.ether=1;Game.s.inv.feather=1;S.partyData=Game.s
  pineMap();$('h2').textContent='Pinefield · Several days later'
  moveTo(11,184,88);Field.dir=3;Field.trail=[[13,5,2]]
  await wait(750)
@@ -1397,7 +1411,7 @@ function* proofSheets(){
   locate()
   yield sheet('Prologue',places[m])
  }
- S={...init(),pine:true};Watch.start(S,()=>{});newGame();joinChar('kael');Game.s.map='monastery'
+ S={...init(),pine:true};Watch.start(S,()=>{});newGame();joinChar('kael');Watch.bind(true);Game.s.map='monastery'
  for(const m of [11,12,13,9,10]){
   S.m=m;S.x=m===10?104:m===9?264:184;S.y=m===10?392:m===9?376:88
   locate()

@@ -66,3 +66,16 @@ Open games/fallow.html?review=1 on desktop. Check a full map before the phone cr
 Start a normal domestic scene in its playable room. Allow room for someone to work, people to pass each other and a reason to explore. Pinefield's workshop, lodging rooms and smithy each have their own floor plan. The old shared inn and forge templates under Shared maps are historical references. Do not copy their footprint into the next town.
 
 Register new locations and important story states in proofSheets. Keep the review isolated from player saves. Verify that each group renders and that music can be previewed independently from play.
+
+## Combat and passive progression
+
+The campaign owns the cast, names and story timing. The shared roster owns skill effects, passive choices, costs and pair requirements. Load roster.js after the Reach battle and menu scripts. Bind after creating or restoring the party. Keep identity keys stable across saves even when a display name changes.
+
+* The rescue binds the Commander, Tallis, Jory and Orin. The Commander is an experienced Guardian. The player may choose Resolve or Bastion from Passives. The former rewards regular interceptions. The latter lets a timed brace protect the line against both physical and magical threats. Carry the chosen trait forward when the Commander returns.
+* The sibling party binds Linn, Rook, Nell and Orin, with joins controlled separately. The underlying stats still use four battle slots. Linn uses sera, Rook uses kael, Nell uses mira and Orin uses brann. Guardian and Musician can use a non-alchemist slot. Lieutenants and medics are supporting roles. The roster does not generate sprites, dialogue or recruitment scenes.
+* Give an apprentice time to fight with the basics. The smithy practice is the current opportunity to earn Duel after fighting cellar rats. Move that lesson to the river excursion once built. Save Prism for the first dangerous lightweaving event. A festival game awards an item only.
+* Call CampaignRoster.teach('sera','prism') when Linn actually splits light. Later call CampaignRoster.unlockPassive('sera') after she has used it enough to understand the choice. Offer one permanent branch per character in this build. Do not open a passive picker in the same breath as a new minigame. Passives work automatically without an extra combat command.
+* Chapter II or later can call CampaignRoster.teachPair('mirage') once both characters know their techniques. Both must be present, able to act and have 3 MP. The initiating character spends a turn. The partner keeps their place in the turn order. No shared meter or musical prerequisite applies. An unsuccessful grant returns false. Never announce a lesson before a successful grant.
+* Keep Orin’s still, recipe path and mastery separate from his passive. Music is a distinct class with rhythm exercises, currently available to authors without a recruit in this campaign.
+
+Run node hollow-bell/fallow/roster-test.cjs to check the active kits, Commander protection, skill gating, passive choices, saved progress, musician and pairs. Also verify new menus by touch before calling mobile layout approved.

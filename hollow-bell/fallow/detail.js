@@ -3,7 +3,7 @@ const summerCommander=Object.freeze({level:16,hp:680,mp:42,str:86,mag:21,def:40,
 const Detail=(()=>{
  const oldStats=stats
  stats=function(p){
-  if(p.id!=='mira')return oldStats(p)
+  if(p.id!=='mira'||CampaignRoster.cast.mira?.key!=='commander')return oldStats(p)
   const d=summerCommander
   return {...oldStats(p),mhp:d.hp,mmp:d.mp,str:d.str,mag:d.mag,def:d.def,mdef:d.mdef,atk:d.str*3+12,spd:d.spd}
  }
@@ -75,6 +75,7 @@ const Detail=(()=>{
  }
  const cache=new Map(),fallback=GFX.monster
  GFX.monster=(tpl,pal,size)=>{
+  if(tpl==='practice')return ValeArt.hero('linn',0,0)
   if(tpl==='dancer'||tpl==='florist')return ValeArt.hero(tpl,0,0)
   if(imgs&&tpl.startsWith('mill')){
    const key=tpl+':'+size
@@ -103,49 +104,6 @@ const Detail=(()=>{
   })
  }
  recipes.cinder[2]='180 base fire damage to one foe.'
- const captain=[['Breakwater','Sweep the entire pack for 85% attack. Bypasses shell armor.',6,'sweep'],arts.mira[1],['Rally','Choose an ally to act next. They recover 5 MP.',3,'rally']]
- schools.mira=['Orders','Breakwater · Holdfast · Rally'];arts.mira=captain
- schools.kael=['Fencing','Duel · Bind · Riposte']
- arts.kael=[arts.kael[1],['Bind','Cancel a charge and halve defense for three turns.',4,'bind'],['Riposte','Step in for the party and counter the next physical blow.',3,'riposte']]
- schools.sera=['First aid','Dress wound · Flare · Salts']
- arts.sera=[['Dress wound','Restore 95 HP and stop poison.',4,'dress'],['Flare','Blind the pack for two turns.',3,'flare'],['Salts','Bring a fallen ally back with 65 HP.',6,'salts']]
- const performBase=perform,hitBase=Battle.strike,oldMenu=Battle.menu
- Battle.menu=function(u){
-  let promise=oldMenu.call(this,u)
-  const tip=document.querySelector('#bcmd .tactic')
-  if(tip&&!this.alive('e').some(v=>v.charge)&&this.B.notes<3)tip.textContent=schools[u.id]?.[1]||'Brewed stock • limited uses'
-  return promise
- }
- Battle.strike=async function(u,v,o){
-  const guard=this.alive('p').find(p=>p.st.riposte)
-  if(!guard||!o.phys||u.side!=='e'||o.counter)return hitBase.call(this,u,v,o)
-  delete guard.st.riposte
-  const result=await hitBase.call(this,u,guard,{...o,phys:o.phys*.25})
-  if(!guard.ko)await hitBase.call(this,guard,u,{phys:2.6,counter:true,pierce:true})
-  return result
- }
- perform=async function(u,id,auto){
-  if(!['sweep','rally','bind','riposte','dress','flare','salts'].includes(id))return performBase(u,id,auto)
-  const [name,desc,cost]=arts[u.id].find(a=>a[3]===id)
-  if(u.mp<cost)return null
-  const b=Battle.B,all=Battle.alive('p'),foes=Battle.alive('e')
-  let list=id==='salts'?b.party.filter(a=>a.ko):id==='rally'?all.filter(a=>a!==u):id==='bind'?foes:id==='dress'?all:[u]
-  if(!list.length){await Battle.say('No eligible target.',520);return null}
-  const t=auto||list.length===1?list[0]:await Battle.sub(name,list.map((p,i)=>({label:p.name,right:p.hp+' HP',value:p})))
-  if(!t)return null
-  Battle.clearCmd();u.mp-=cost
-  if(!b.fast){b.cut={id:u.id,text:name,start:b.t};AUD.sfx('ok')}
-  switch(id){
-   case 'sweep':await Battle.lunge(u);for(const f of foes)await Battle.strike(u,f,{phys:.85,pierce:true});break
-   case 'bind':t.charge=null;t.st.rend=3;await Battle.strike(u,t,{phys:1.15});break
-   case 'riposte':u.st.riposte=2;break
-   case 'flare':for(const f of foes){f.st.blind=2;Battle.castFx(f,'fire')}break
-   case 'dress':Battle.heal(t,95);delete t.st.poison;break
-   case 'salts':t.ko=false;t.hp=65;t.next=u.next+Battle.wait(t);Battle.castFx(t,'holy');break
-   case 'rally':t.next=u.next;t.mp=Math.min(t.mmp,t.mp+5);break
-  }
-  await Battle.say(name,400);return 1
- }
  const partyUI=Battle.renderParty
  Battle.renderParty=function(){
   partyUI.call(this)
@@ -153,17 +111,6 @@ const Detail=(()=>{
    const img=document.querySelector('#bparty img[src="'+portrait(u.id)+'"]')
    if(img&&Watch.faces[u.id])img.srcset=Watch.faces[u.id]
   }
- }
- const autoBase=Battle.autoAct
- Battle.autoAct=function(u){
-  if(Watch.isPine())return autoBase.call(this,u)
-  let foes=this.alive('e')
-  if(this.B.notes>=2&&foes.some(f=>f.charge))return perform(u,'hush',true)
-  if(u.id==='brann')return autoBase.call(this,u)
-  if(u.id==='mira'&&foes.length>1&&u.mp>=6)return perform(u,'sweep',true)
-  if(u.id==='kael'&&u.mp>=5)return perform(u,'duel',foes[0])
-  if(u.id==='sera'&&u.mp>=6&&this.B.party.some(p=>p.ko))return perform(u,'salts',true)
-  return this.doCmd(u,'attack',foes[0])
  }
  return {veteran,shore,install,monster}
 })()
