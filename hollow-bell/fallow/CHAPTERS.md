@@ -47,7 +47,7 @@ Allow a scene to take as long as the conversation needs. Cut the second explanat
 3. Try the opposite order, refuse when allowed, return to an earlier room, reload at each transition, check old saves and take the route without side rewards. Verify companions, supplies, music, clues, direction markers and NPC knowledge. Test a small phone with large text. Confirm the camera and feet match the actual walkable ground.
 4. Ask a fresh reader what happened, why these people went along, what they expect next and what remains uncertain. A disagreement about the source of the voice is fine. Confusion about why they chose Glenfell calls for a revision.
 
-Use the shared town and dungeon systems for movement, scale, collision, encounters and menus. Add story state to the location. Reserve a special camera for an image the normal view cannot convey, such as the reflected eye or the antler above the ridge. The painted cider rooms are a legacy exception to migrate, not a pattern for new dungeons.
+Use the shared town and dungeon systems for movement, scale, collision, encounters and menus. Add story state to the location. Reserve a special camera for an image the normal view cannot convey, such as the reflected eye or the antler above the ridge. Use the same interior legend for furniture, floors and collision. Use VaultArt for the sluice. The old cellar paintings are battle scenery only.
 
 ### Worked review for Pinefield
 
@@ -56,5 +56,13 @@ The old route went from the bridge to bed to departure. Linn asserted that she k
 * The rats take the bell. The player handles two aisles, chooses how to deal with the guarding pack, recovers the bell and gets a meal. The ribbon and bell belong to an existing family celebration.
 * Vi buys Rook time to hide. The player learns to find him by a sound that grows as they approach. His gift fits the work Linn wants to stay home to do. Both prize games remain optional.
 * The King passes once. Stay with the siblings' observations. The miller and piper can describe what changed for them. The player decides when to go home.
-* At midnight Rook suggests the working mill. Test it by ringing the same bell at the wheel. The player can follow either signal first, and the routes diverge. The road is a lead. Nobody has established who spoke.
+* At midnight Linn hears the pulse. They take a lantern and follow it together. The earlier draft sent Rook to ring a bell elsewhere. It made the player solve a problem the characters had no reason to create. Ask what two sensible people would try first before adding any mechanic. The road is a lead. Nobody has established who spoke.
 * Check that Linn's answer about fear or curiosity survives the walk back and changes what she tells Vi. The family works out coverage and travel together. The key remains Linn's. Stop at the decision to join the pilgrims.
+
+## Visual review
+
+Open games/fallow.html?review=1 on desktop. Check a full map before the phone crop. Compare the walkable tiles with the actual paving. Check the near and far ends of each stair and bridge. Try the doors with normal taps, including doors near NPCs. Review the sequence of ridge frames together before approving the final close-up.
+
+Start a normal domestic scene in its playable room. Allow room for someone to work, people to pass each other and a reason to explore. Pinefield's workshop, lodging rooms and smithy each have their own floor plan. The old shared inn and forge templates under Shared maps are historical references. Do not copy their footprint into the next town.
+
+Register new locations and important story states in proofSheets. Keep the review isolated from player saves. Verify that each group renders and that music can be previewed independently from play.

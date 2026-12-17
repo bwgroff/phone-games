@@ -2,7 +2,7 @@
 const host=document.getElementById('harbor'),root=host.attachShadow({mode:'open'})
 root.append(document.getElementById('port').content.cloneNode(true))
 const $=k=>root.querySelector(k),canvas=$('canvas'),c=canvas.getContext('2d'),foot=$('footer'),modal=$('dialog')
-const images={},names=['town','eye','fin','cut','gut','city','ribs','street','ward','cellar','race'],places=['The ferry quay','East beach','The long strand','The wound','Inside Leviathan','The far side of the stair','The rib maze','Lamp Street','The infirmary','The cider cellar','The old millrace']
+const images={},names=['town','eye','fin','cut','gut','city','ribs','street','ward','cellar','race'],places=['The ferry quay','East beach','The long strand','The wound','Inside Leviathan','The far side of the stair','The rib maze','Lamp Street','The infirmary','The cider cellar','The old millrace','Vi’s house & workshop','The Lantern Inn','The smithy']
 let S,clock=0,X=0,Y=0,W=480,H=320,trail=[],locked=true,drag=null,bolt=-10,opening=true,last=0,dialogue=false,signal=0
 const saveKey='fallow-2',sleep=n=>new Promise(r=>setTimeout(r,n))
 const init=()=>({m:0,x:205,y:204,step:0,heard:false,crabs:false,line:false,bottle:2,see:false,body:false,door:false})
@@ -37,7 +37,7 @@ function audio(){
  if(plate==='dark'||plate==='arrival')return
  if(S.listening){if(!locked&&a%3===0)listenMusic();return}
  if(S.goBack){if(a%4===0)tone(147,2.2,.04);return}
- if(m>=9){
+ if(m===9||m===10){
   if(a%4===0)tone([98,87,73,82][a>>2],2.1,.045)
   if(a%2===1)tone([392,294,233,220,196,233,220,196][a>>1],.34,.038,'triangle')
   if(m===10&&!S.bell&&a===0)tone(880,.8,.046)
@@ -315,7 +315,7 @@ function points(){
  if(S.final)return a
  if(S.ashore){put('splinter',230,158,'A splinter');return a}
  if(S.farewell){if(S.returning)put('breach',224,298,'To the shore');else put('leave',66,286,'Leave the city');return a}
- if(S.m>=9){for(const [id,x,y] of targets())put(id,16*x+8,16*y+8,id);return a}
+ 
  if(S.m>=6){locations(put);return a}
  if(S.m===1){
  put('boat',49,244,'Overturned skiff')
@@ -353,22 +353,27 @@ function procession(t,w,h){
   }
   ridge.lineTo(400,0);ridge.closePath()
  }
- const rise=ease((t-.45)/6.5),approach=ease((t-3.4)/6.8),bow=ease((t-8)/2.4)
+ const rise=ease((t-.1)/8.1),approach=ease((t-1)/8),bow=ease((t-7.6)/2.8)
  const step=t*3.4,walk=1-bow
- const zoom=Math.max(w/400,h/600)*(1+.16*approach)
+ const zoom=Math.max(w/400,h/600)*(1+.035*approach)
  const shake=walk*Math.exp(-((t%1.85)*8))*2.5*Math.sin(t*42)
- c.save();c.translate(w*.5,h*.51);c.scale(zoom,zoom);c.translate(-200,-302+shake+28*approach)
+ c.save();c.translate(w*.5,h*.51);c.scale(zoom,zoom);c.translate(-200,-302+shake+8*approach)
  c.imageSmoothingEnabled=true
  c.drawImage(images.valley,0,0,400,600)
  c.save();c.clip(ridge)
- const size=235+approach*260
- const px=258-102*rise+18*bow+walk*Math.sin(step*.5)*4
- const py=321-231*rise+size*.5-175*approach+26*bow+walk*4*Math.cos(step)
+ // Keep the fractured tine and the spire in frame. Motion comes from
+ // cresting the hill and lowering the head, with the feet hidden by trees.
+ const size=264+12*approach
+ const px=219-68*approach+4*bow
+ const py=330-285*rise+size*.5+15*bow+walk*1.6*Math.cos(step)
  c.save();c.translate(px,py)
- c.rotate(.08*(1-rise)-.11*bow+.018*Math.sin(step)*walk)
+ c.rotate(.035*(1-rise)-.065*bow+.006*Math.sin(step)*walk)
+ c.globalAlpha=.76+.19*rise
  c.drawImage(images.stag,-size*.37,-size*.5,size,size*1402/1122)
- glow(-1,0,9+4*bow,'#ffbd4477')
  c.restore()
+ const mist=c.createLinearGradient(0,166,0,330)
+ mist.addColorStop(0,'#ffc7a200');mist.addColorStop(.68,'#fda78230');mist.addColorStop(1,'#927c9abb')
+ c.fillStyle=mist;c.fillRect(0,166,400,164)
  for(let i=0;i<13;i++){
   const f=t-2.1-i*.08
   if(f<=0)continue
@@ -377,7 +382,9 @@ function procession(t,w,h){
   c.strokeStyle='#472842';c.lineWidth=1.1;c.beginPath();c.moveTo(x-4,y-flap);c.lineTo(x,y);c.lineTo(x+4,y-flap);c.stroke()
  }
  c.restore()
- c.fillStyle='rgba(40,17,50,'+(.23*approach)+')';c.fillRect(0,320,400,280)
+ const shade=c.createLinearGradient(0,292,0,590)
+ shade.addColorStop(0,'#21163900');shade.addColorStop(1,'#21163990')
+ c.save();c.globalAlpha=approach;c.fillStyle=shade;c.fillRect(0,292,400,308);c.restore()
  for(let i=0;i<75;i++){
   const f=t-3-i*.044
   if(f<0)continue
@@ -398,60 +405,125 @@ function illustration(){
  }
  if(plate==='arrival'){procession(t,w,h);return}
  const im=images[plate],z=Math.max(w/im.width,h/im.height)
- const x=(w-im.width*z)/2,y=clamp(h*.45-im.height*z*(plate==='breakfast'?.29:.46),h-im.height*z,0)
+ const x=(w-im.width*z)/2,y=clamp(h*.45-im.height*z*.46,h-im.height*z,0)
  c.save();c.globalAlpha=clamp(t/.8,0,1)
  c.imageSmoothingEnabled=true;c.drawImage(im,x,y,im.width*z,im.height*z)
  c.restore()
 }
-// Slate strips between the vats, then two timber crossings over the millrace.
-function millRows(m){
- return Array.from({length:20},(_,y)=>Array.from({length:30},(_,x)=>{
-  const between=(l,r)=>x>=l&&x<=r
-  const walk=m===9?
-    (y>=2&&y<=4&&between(13,16))||(y===4&&between(1,28))||
-    (y>=5&&y<=13&&(between(6,6)||between(23,23)))||
-    (y>=13&&y<=15&&between(1,27))||(y>=16&&y<=17&&(between(1,11)||between(17,26)))||
-    (y>=16&&between(13,15)):
-    (y>=3&&y<=5&&(between(8,11)||between(18,21)))||
-    (y===5&&between(8,25))||(y===14&&between(4,25))||
-    (y>=6&&y<=18&&(between(y<7?6:y>14?5:3,11)||between(18,y>11?25:26)))
-  return walk?'.':'#'
- }).join(''))
+// All furniture and walkability come from the engine's interior legend.
+function roomGrid(w,h,style='d'){
+ const a=Array.from({length:h},(_,y)=>Array.from({length:w},(_,x)=>!x||x===w-1||y===h-1?'#':!y?'U':y===1?'#':','))
+ function fill(x,y,width,height,k){for(let j=y;j<y+height;j++)for(let i=x;i<x+width;i++)a[j][i]=k}
+ function row(x,y,s){for(const v of s)a[y][x++]=v}
+ function wall(x,y,n){fill(x,y,n,1,'U');fill(x,y+1,n,1,'#')}
+ return {a,fill,row,wall,finish:()=>({rows:a.map(r=>r.join('')),leg:ILEG(style),inside:style})}
+}
+function livingSpace(kind,style){
+ if(kind==='forge'){
+  const {row,fill,wall,finish}=roomGrid(29,21,style)
+  for(let x of [3,6,18,22,25])row(x,1,'w')
+  row(2,2,'xRF,,ARb,,RFx');row(18,2,'SSxx,,,RRo')
+  fill(16,2,1,11,'#');wall(17,8,4);wall(24,8,4)
+  row(19,5,'t,,kk,,,b');row(18,10,'R,,R,,kSS')
+  for(let x of [3,11]){
+   row(x,6,'Akk');row(x,9,'I,R');row(x,12,'Rkx')
+  }
+  row(6,5,'b,xx');row(6,12,'F,,A')
+  row(1,16,'o,RRkkk,,kkt');row(18,16,'x,,RRRkkb')
+  row(2,18,'xx,,,b');row(12,18,'++');row(20,18,'xR,,,x')
+  return finish()
+ }
+ if(kind==='inn'){
+  const {row,fill,wall,finish}=roomGrid(31,21,style)
+  for(let x of [1,8,16,23]){
+   row(x+2,1,'w');row(x,2,'oB,,BS');row(x+2,4,'rt')
+   wall(x,6,2);wall(x+4,6,2);fill(x+6,2,1,6,'#')
+  }
+  fill(3,9,25,1,'r');fill(19,11,1,5,'#')
+  row(2,11,'oS,,,I,,o,,I,,kkk');row(20,11,'SSxbb,,xo')
+  for(const x of [3,9,15]){row(x,13,'ktk');row(x,16,'ktk')}
+  row(20,13,'k,,t,,,b');row(20,15,'ktkkkkk')
+  row(2,18,'ob');row(12,18,'++');row(26,18,'xo')
+  row(12,0,'H');row(12,1,'h');row(12,2,',')
+  return finish()
+ }
+ const {fill,row,wall,finish}=roomGrid(26,20,style)
+ for(let x of [3,8,16,22])row(x,1,'w')
+ row(12,0,'H');row(12,1,'h')
+ fill(4,10,18,1,'r');row(12,18,'++')
+ for(const x of [2,7,18,23])row(x,11,'I')
+ for(const x of [9,17])fill(x,2,1,7,'#')
+ wall(1,7,4);wall(7,7,2);wall(18,7,2);wall(22,7,3)
+ row(10,2,'b,,,kxS');row(10,5,'o,t,,ko')
+ row(2,2,'B,o,,BS');row(18,2,'SB,,o,B')
+ row(3,5,'trrr');row(19,5,'rrrt')
+ fill(9,14,1,5,'#');fill(17,14,1,5,'#')
+ row(10,17,'o,,,,,o')
+ row(2,13,'oSS,,,o');row(18,13,'S,,,kkb')
+ row(2,17,'b,,,,,x');row(19,17,'xx,,,o')
+ row(3,15,'ktkk');row(19,15,'kkt')
+ row(2,9,'o');row(23,9,'o')
+ return finish()
+}
+function ciderHouse(){
+ const {fill,row,wall,finish}=roomGrid(34,26)
+ for(let x of [4,12,21,29])row(x,1,'w')
+ for(let x of [2,10,20,28]){
+  for(let y of [6,12,18]){
+   fill(x,y,4,2,'b');row(x,y+2,'x,,x')
+  }
+ }
+ for(const x of [8,25]){
+  fill(x,6,1,4,'#');fill(x,12,1,4,'#');fill(x,18,1,3,'#')
+  row(x,5,'t');row(x,17,'t')
+ }
+ wall(14,6,6)
+ for(const x of [14,19]){fill(x,8,1,4,'#');fill(x,15,1,3,'#')}
+ row(15,8,'xSSx');row(15,10,'b,,b');row(15,16,'kttk');row(15,17,'x,,x')
+ row(16,2,'^^');row(16,24,'^^')
+ row(2,2,'Sx,,bb');row(26,2,'bb,,Sx')
+ row(2,23,'xxbb');row(28,23,'bbxx')
+ for(const x of [11,21]){row(x,2,'kt');row(x,22,'tk')}
+ const m=finish();m.leg['^']=L('stairs',1);return m
+}
+function sluiceRoom(){
+ const a=Array.from({length:30},()=>Array(39).fill('#'))
+ function deck(x,y,w,h,v='.'){for(let i=x;i<x+w;i++)for(let j=y;j<y+h;j++)a[j][i]=v}
+ deck(2,20,11,8);deck(5,14,3,6);deck(3,10,12,6);deck(12,6,2,5)
+ deck(6,3,11,5);deck(16,5,12,2,'b');deck(26,3,10,7)
+ deck(30,9,3,6);deck(25,13,11,6);deck(26,18,2,7);deck(21,22,11,5)
+ deck(12,23,10,2,'b');deck(17,20,3,3);deck(17,13,9,2,'b')
+ deck(17,11,5,6);deck(18,17,1,3,'b');deck(7,17,5,2);deck(11,15,1,2)
+ a[4][8]='l'
+ return {rows:a.map(r=>r.join('')),depths:true,root:'ruins',level:4,profile:{hp:1,power:1,reward:1},up:[5,24],
+  leg:{'#':L('void'),'.':L('floor',1),b:L('planks',1),l:L('lever')}}
+}
+function room(m){
+ return {id:'fallow'+m,name:places[m],objs:[],npcs:[],chests:{},links:{},
+  ...(m===9?ciderHouse():m===10?sluiceRoom():livingSpace(m===12?'inn':m===13?'forge':'home','d'))}
 }
 function targets(){
+ if(S.m>=12)return [['outside',12,18],...(S.m===12?[['register',23,15],['hearth',12,1]]:[['rack',4,16],['anvil',9,12]])]
+ if(S.m===11)return [['outside',12,18],['sewing',4,15],['letter',20,5],['stove',12,1]]
  if(S.m===9)return [
-  ['upstairs',14,18],['tunnelDown',14,2],
-  ...(!S.west?[['west',6,9]]:[]),...(!S.east?[['eastPack',23,11]]:[]),
-  ...(!S.tonic?[['tonic',2,4]]:[]),...(!S.cache?[['cache',26,16]]:[])]
- return [['backUp',5,15],...(!S.bell?[['nest',24,5],...(!S.wheel?[['wheel',8,4]]:[]),...(!S.scouts?[['scouts',22,14]]:[])]:[])]
+  ['upstairs',16,24],['tunnelDown',16,2],
+  ...(!S.west?[['west',4,11]]:[]),...(!S.east?[['eastPack',29,16]]:[]),
+  ...(!S.tonic?[['tonic',2,3]]:[]),...(!S.cache?[['cache',31,22]]:[])]
+ return [['backUp',5,24],...(!S.bell?[['nest',33,5],...(!S.wheel?[['wheel',8,4]]:[]),...(!S.scouts?[['scouts',23,24]]:[])]:[])]
 }
+
 function millGoal(){
+ if(S.m>=11)return 'outside'
  if(S.m===9)return S.bell?'upstairs':!S.west?'west':!S.east?'eastPack':'tunnelDown'
  return S.bell?'backUp':null
 }
 function millHint(){
+ if(S.m>=12)return 'Look around or return to Pinefield through the south door.'
+ if(S.m===11)return 'Look around the house or head out the south door to help Mrs. Vale.'
  if(S.m===9)return S.bell?'Take the south stairs back to Pinefield.':S.west&&S.east?'Follow the bell through the north arch.':'Clear both aisles beside the vats. '+(+!!S.west + +!!S.east)+' of 2 clear.'
  return S.bell?'Back to the stairs on the southwest bank.':S.scouts?'Look for the white rat across the water.':'Find the white rat. A pack is guarding the lower bridge.'
 }
-function millArt(t){
- if(S.m===10){
-  for(let i=0;i<50;i++){
-   const y=(i*47+t*38)%320
-   if(y<56||y>68&&y<106||y>207&&y<254)continue
-   c.fillStyle='#c9fff764';c.fillRect(214+(i*67)%50,y,2+i%6,.8)
-  }
-  if(S.wheel)glow(154,54,13,'#fce47988')
- }else for(const x of [129,351])for(const y of [99,175])glow(x,y,20+Math.sin(t*3+x+y)*3,'#ffad365a')
- for(const [id,x,y] of targets()){
-  const i=({west:0,eastPack:1,scouts:2,nest:3})[id]
-  if(i==null)continue
-  const w=i===3?39:26,v=t*2+x
-  c.save();c.translate(16*x+8+Math.sin(v)*2,16*y+14+Math.sin(v*2)*.7)
-  if(x>12)c.scale(-1,1)
-  c.fillStyle='#110d2288';c.beginPath();c.ellipse(0,0,w*.42,2,0,0,7);c.fill()
-  c.drawImage(GFX.monster('mill'+i,null,96),-w/2,-w,w,w);c.restore()
- }
-}
+
 async function ratFight(id){
  const index={west:4,eastPack:5,scouts:6,nest:S.wheel||S.scouts?7:8}[id]
  if(id==='nest'&&!S.wheel&&!S.scouts&&await choice('The nest','Two more are watching the lower bridge. Take on all three?',['Fight','Back away']))return
@@ -469,18 +541,28 @@ async function ratFight(id){
 }
 async function millEvent(id){
  switch(id){
+ case 'hostess':return say('Innkeeper|You two can watch from upstairs if the bridge gets too crowded. Just mind the little ones on the stairs.')
+ case 'smith':return say('Smith|Hold out your hand, Rook. Let’s see where the grip’s rubbing.','Rook|Here. It blisters after a few rounds.','Smith|Bring it round tonight. I’ll wind some softer leather over it.')
+ case 'register':return say('Guest book|The first three pages are full of familiar names. A family from Glenfell has booked the whole top floor again.','Linn|They always bring their own pillows. I used to wonder why until I slept here.')
+ case 'hearth':return say('By the fire|A row of little boots is drying on the hearth. Somebody has tucked apple blossom into each one.')
+ case 'rack':return say('Rook|I used to come in and try that one every week to see if I was strong enough to lift it.','Linn|Can you lift it now?','Rook|Just about.')
+ case 'anvil':return say('Order book|Twelve pairs of shoes for the oxen pulling the pilgrims’ carts. Collection before dawn.')
+ case 'sewing':return say('Linn|I cut all six skirts yesterday. Vi let me use her good shears.','Rook|Does she know you call the other pair her bad shears?')
+ case 'stove':return say('Linn|Vi left the porridge on the hob for us.','Rook|I’ve had mine. That’s all yours.')
+ case 'letter':return say('The sword master’s note|Your heel is still coming up. Have your sister watch your back foot the next time you practice.','Linn|I told you so.','Rook|You did.')
+ case 'outside':await transition(()=>{S.m=0;pineMap()});break
  case 'west':case 'eastPack':case 'scouts':case 'nest':return ratFight(id)
  case 'tonic':case 'cache':
   S[id]=true;addItem(id==='tonic'?'potion':'ether');return say(id==='tonic'?'First aid box|Found a potion.':'Behind a loose board|Found an ether.')
  case 'tunnelDown':
   if(!S.west||!S.east)return say('Rook|We’ll have rats in the apples again by the time we come back. Let’s finish up here.')
-  await transition(()=>moveTo(10,104,264));break
+  await transition(()=>moveTo(10,104,392));break
  case 'wheel':
   if(S.scouts)return say('Linn|The lower bridge is clear. Leave the sluice shut.')
   if(await choice('Sluice release','The drain runs under the lower bridge. Flush the rats out into the river?',['Release','Leave it']))return
   S.wheel=S.scouts=true;tone(93,1.8,.12,'triangle',0,35);Field.shakeT=.6
   await wait(1000);return say('Rook|Look at them go! Straight out the drain.')
- case 'backUp':await transition(()=>moveTo(9,232,72));break
+ case 'backUp':await transition(()=>moveTo(9,264,56));break
  case 'upstairs':
   await transition(()=>{S.m=0;pineMap()})
   if(S.bell&&!S.paid){S.paid=true;healAll();await say('Mrs. Vale|Leave those boots outside, both of you. I’ve cut you some cake.','Linn|You saved me the end piece.','Mrs. Vale|Well, it’s your Finding Day. You get both ends.','Plum cake|HP and MP restored.')}
@@ -490,7 +572,7 @@ async function millEvent(id){
 
 
 const festival=[
- ['tailor',7,24,'tailor'],['dance',20,15,'dancer'],['flowers',12,25,'florist'],
+ ['tailor',5,24,'tailor'],['dance',20,15,'dancer'],['flowers',12,25,'florist'],
  ['pipe',27,14,'flute'],['baker',4,14,'soup'],['aunt',30,27,'keeper'],
  ['peddler',16,9,'vendor'],['guard',20,31,'porter'],['masks',24,21,'dancer'],['singer',6,15,'dancer'],['ribbon',14,16,'dancer'],['market',18,21,'florist'],['mill',13,14,'flute']
 ]
@@ -508,7 +590,7 @@ function listeningHint(clues=signals()){
   const [x,y]=route[0]
   const dir=x<Field.px?'←':x>Field.px?'→':y<Field.py?'↑':'↓'
   return name+' '+Math.max(1,100-2*d)+'%'+(S.lost>=8?' '+dir:'')
- }).join('　')+(S.listening==='birthday'?'　·　Find Rook by the sound of the bell.':clues.length===2?'　·　Trace both sounds.':clues[0]?.bell?'　·　Find Rook.':'　·　Follow the pulse.')
+ }).join('　')+(S.listening==='birthday'?'　·　Find Rook by the sound of the bell.':'　·　Follow the pulse together.')
 }
 function listenStep(){
  const clues=signals()
@@ -528,8 +610,9 @@ function listenMusic(){
  }
 }
 function listen(mode){
- S.listening=mode;S.lost=0;S.closest={};S.foundRook=false
- Game.s.party=['sera'];Field.trail=[];pinePoints()
+ S.listening=mode;S.lost=0;S.closest={};S.foundRook=mode==='midnight'
+ if(!S.foundRook){Game.s.party=['sera'];Field.trail=[]}
+ pinePoints()
 }
 async function foundSound(id){
  if(id==='ringer'){
@@ -545,26 +628,21 @@ async function foundSound(id){
    await wait(550)
    return say('Linn|I love it. Thank you.','Rook|Happy Finding Day, Lin. Come here, let me tie your bell back on.')
   }
-  pinePoints()
-  if(!S.atGate)return say('Rook|Can you hear it over the wheel?','Linn|Wait. Hold it still a minute.','Rook|I’ve got my thumb on the clapper.','Linn|I can barely hear it here. It was louder down by the house. Come with me.')
- }else{
-  S.atGate=true;S.gateFirst=!S.foundRook;pinePoints()
-  if(!S.foundRook)return say('Linn|It’s coming from down the road.','Linn|But I can still hear Rook ringing the bell back in town.')
  }
  S.listening=null;S.goBack=true;pinePoints()
- if(S.gateFirst)await say('Linn|I followed the sound all the way to the south gate. I could hear your bell behind me.','Rook|Well, that rules out the wheel.')
- else await say('Rook|You’re right. We can’t even hear the mill this far down.')
- await wait(650)
- await say('Linn|It sounds like a heart beating. When I face the road I can feel it here, under my ribs.','Rook|May I?')
+ await say('Linn|It’s loudest here. Can you hear it now?',
+ 'Rook|All I can hear is the wind in the grass.',
+ 'Linn|Here. Give me your hand.')
+ await say('Linn|It sounds like a heart beating. When I face the road I can feel it here, under my ribs.','Rook|I feel something. Is that your pulse?')
  await wait(850)
- await say('Rook|Yours is going awfully fast.','Linn|This one’s slow. Listen.')
+ await say('Linn|Mine’s the fast one. Can you feel the slow one underneath?')
  pulse(.1)
  await wait(1350)
  await say('Rook|I’m sorry. I can’t hear it.','Linn|That’s the road the King took. I think that’s who the voice meant.')
  const answer=await choice('Rook','Do you want to go?',['I want it to stop.','I want to know why.'])
  S.reason=answer?'why':'quiet'
  await say(answer?'Linn|All those people on the bridge. Why did he look at me?':'Linn|I tried lying still. I’d get halfway to sleep and find myself standing at the door.')
- await say('Rook|Let’s go home and wake Vi. I’ll come in with you.')
+ await say('Rook|Let’s go home and wake Vi. She’ll want to know before we leave.')
 }
 async function packing(){
  await say('Aunt Vi|What’s the matter? You’re both freezing. Come sit by the stove.',
@@ -580,7 +658,7 @@ async function packing(){
  'Linn|What if we miss your lesson? You’ve waited all winter for this.',
  'Rook|Glenfell’s on the way to Rookfield. If we have to turn off, I’ll write to him.',
  'Aunt Vi|The first cart goes at dawn. I’ll take your bags down. You two get what sleep you can.')
- await transition(()=>{S.goBack=false;S.night=true;pineMap()})
+ await transition(()=>{S.goBack=false;S.night=true;S.m=0;pineMap()})
 }
 function pineGoal(){if(S.listening)return null;if(S.m>=9)return millGoal();if(!S.mask&&!S.met&&!S.bell)return 'aunt';return S.finished?null:S.night?'road':S.met?'home':!S.mask?'tailor':'stand'}
 function pineHint(){
@@ -601,11 +679,12 @@ function pinePoints(){
  Game.s.flags.crowns=!!S.mask&&!S.night&&!late
  m.npcs=festival.filter(([id])=>!late&&(!S.met||(S.night?['aunt','guard']:['aunt','guard','tailor','pipe','mill']).includes(id))).map(([id,x,y,folk])=>({id,x,y,spr:{folk},dir:0,still:true}))
  m.objs=S.finished?[]:S.night?[{id:'road',x:11,y:34}]:S.met?[{id:'home',x:28,y:27}]:S.mask?[{id:'stand',x:10,y:15}]:[]
+ if(!S.met&&!S.listening)m.objs.push({id:'inn',x:7,y:23},{id:'forge',x:25,y:19})
  if(S.night)m.npcs.push({id:'vi',x:13,y:33,spr:{folk:'tailor'},dir:0,still:true})
  if(S.listening){
-  m.objs=late&&!S.atGate?[{id:'pull',x:11,y:34}]:[]
+  m.objs=late?[{id:'pull',x:11,y:34}]:[]
   if(!S.foundRook){
-   const [x,y]=late?[10,15]:S.trim==='sun'?[25,14]:[18,9]
+   const [x,y]=S.trim==='sun'?[25,14]:[18,9]
    m.npcs.push({id:'ringer',x,y,spr:'kael',dir:0,still:true})
   }
  }
@@ -623,10 +702,11 @@ async function chapter(){
  stop();locked=true;opening=false;audio();resize()
  $('aside').hidden=true;$('header').hidden=foot.hidden=false
  const rescue=S.rescue||{instruments:!!S.case,shard:true}
- S={...init(),pine:true,rescue};Watch.start(S,id=>queued=id);controls()
+ S={...init(),pine:true,rescue,tileRooms:true};Watch.start(S,id=>queued=id);controls()
  newGame();joinChar('kael');Game.s.map='monastery';Game.s.gold=8;Game.s.inv.ether=1;Game.s.inv.feather=1;S.partyData=Game.s
  pineMap();$('h2').textContent='Pinefield · Several days later'
- stillFrame('breakfast');await wait(750)
+ moveTo(11,184,88);Field.dir=3;Field.trail=[[13,5,2]]
+ await wait(750)
  await say('Rook|Happy Finding Day, Lin. Vi says we’re to be at the bridge well before the King comes through.',
  'Linn|We’ve got time. Give me your cuff. I’m nearly done.',
  'Rook|Mind the letter in the pocket.')
@@ -642,10 +722,11 @@ async function chapter(){
  'Rook|I go every year.')
  await wait(650)
  await say('Mrs. Vale|Linn? Could you and your brother come round to the cider house? I need a hand.')
- stillFrame(null);hud()
+ hud()
 }
 async function fair(id){
  switch(id){
+ case 'inn':case 'forge':return transition(()=>moveTo(id==='inn'?12:13,200,280))
  case 'tailor':
   if(!S.bell&&!S.mask&&!S.met)return say('Aunt Vi|I’ve got the antlers ready. Mrs. Vale took the ribbons home to sew on your silver bell. Go see what’s keeping her.')
 
@@ -684,7 +765,7 @@ async function fair(id){
   if(!S.job)await say('Mrs. Vale|I had your crowns out on the step to dry. I turned around and a great white rat was dragging one down the cellar stairs.','Linn|Did it take the whole thing?','Mrs. Vale|Just the ribbon with your silver bell. There’s a whole lot of them down there, Linn. Can you two get them out before they get into the apples?')
   S.job=true
   if(await choice('Mrs. Vale’s cellar','Take the stairs down beside the press?',['Go down','Later']))return
-  await transition(()=>moveTo(9,232,280))
+  await transition(()=>moveTo(9,264,376))
   if(!S.visitedMill){S.visitedMill=true;await say('Rook|One on each side. Pick an aisle.','Linn|If you snag that coat on a nail, you’re mending it yourself.')}
   break
  case 'peddler':return say('Peddler|I walk with the pilgrims as far as Rookfield every year. By Glenfell they’ve usually bought every pair of socks I’ve got.')
@@ -706,7 +787,7 @@ async function fair(id){
   await wait(2100);await transition(()=>{stillFrame(null);S.met=true;pinePoints()});await wait(1300)
   await say('Rook|Lin, you can let go of my arm now.','Linn|Did you see him turn his head?','Rook|Yes. I thought he was going to come right down here. Are you all right?','Linn|I think so. Let’s stay a little while.');break
  case 'home':
-  if(S.goBack)return packing()
+  if(S.goBack){await transition(()=>moveTo(11,184,88));return packing()}
   if(await choice('Home','Have supper and turn in for the night?',['Go in','Stay out']))return
   stillFrame('dark');await wait(1600)
   await say('A voice in the dark|Go with him.')
@@ -715,11 +796,10 @@ async function fair(id){
   await wait(800)
   await say('Linn|Somebody said “Go with him.” And now there’s a sort of thumping. Can you hear it?',
    'Rook|The mill? They started the wheel up again after supper.',
-   'Linn|I’ve slept through that wheel my whole life. This is so loud I can feel it in my teeth.',
-   'Rook|All right. Let’s go have a look.',
-   'Linn|Wait. Take my bell up to the mill bridge. Ring it when you get there.',
-   'Rook|And you’ll listen from here?',
-   'Linn|I’ll follow the thumping. If it’s the wheel, it should take me right to you.')
+   'Linn|No, the mill’s on the other side of the house. Come here by the window.',
+   'Rook|I can’t hear anything, Lin.',
+   'Linn|It’s louder out here. I’m going to see where it’s coming from.',
+   'Rook|Wait for me. I’ll get the lantern.')
   pulse(.07);await wait(1100)
   await transition(()=>{stillFrame(null);listen('midnight')});break
  case 'vi':return say(S.finished?'Aunt Vi|Safe travels, love.':'Aunt Vi|Your bags are up front with the driver. Are you ready?')
@@ -1004,7 +1084,8 @@ async function battle(index){
 const maps={}
 function mapFor(m){
  if(maps[m])return maps[m]
- const rows=m>=9?millRows(m):m===7?lampRows:Array.from({length:20},(_,y)=>Array.from({length:30},(_,x)=>{
+ if(m>=9)return maps[m]=room(m)
+ const rows=m===7?lampRows:Array.from({length:20},(_,y)=>Array.from({length:30},(_,x)=>{
   for(let i=2;i<16;i+=4)for(let j=2;j<16;j+=4)if(ok(x*16+i,y*16+j))return '.'
   return '#'
  }).join(''))
@@ -1014,7 +1095,7 @@ function mapFor(m){
 function tile(x,y){
  let best=Infinity,pos
  Field.map.rows.forEach((r,b)=>{for(let a=0;a<r.length;a++){
-  if(r[a]!=='.')continue
+  if(!Field.cell(a,b)?.walk)continue
   const d=dist(a*16+8,b*16+8,x,y)
   if(d<best){best=d;pos=[a,b]}
  }})
@@ -1023,6 +1104,14 @@ function tile(x,y){
 function refresh(){
  if(!S.m)return
  Field.map.npcs=[]
+ if(S.m>=9){
+  Field.map.objs=targets().map(([id,x,y])=>({id,x,y}))
+  if(S.m===12||S.m===13){
+   const inn=S.m===12
+   Field.map.npcs.push({id:inn?'hostess':'smith',x:inn?22:8,y:inn?14:11,spr:{folk:inn?'keeper':'porter'},dir:0,still:true})
+  }
+  return
+ }
  Field.map.objs=points().map(p=>{
   const [x,y]=tile(p.x,p.y)
   if(p.id==='orin'){
@@ -1143,6 +1232,14 @@ VaultArt.draw=function(ctx,map,T,ox,oy,t){
 function transform(){
  c.setTransform(canvas.width/W,0,0,canvas.height/H,-X*canvas.width/W,-Y*canvas.height/H)
 }
+function lantern(w,h){
+ if(S.pine&&!S.m&&(S.listening==='midnight'||S.goBack)){
+  const cam=Field.cam(),t=Field.S*16
+  c.save();c.setTransform(canvas.width/w,0,0,canvas.height/h,0,0)
+  glow((Field.rx+.5)*t-cam.x,(Field.ry+.25)*t-cam.y,t*(2.2+.04*Math.sin(clock*9)),'#ffd27955')
+  c.restore()
+ }
+}
 function draw(dt){
  const w=canvas.clientWidth,h=canvas.clientHeight
  if(!w||!h)return
@@ -1153,14 +1250,19 @@ function draw(dt){
  }
  if(drag&&!locked&&clock-drag.start>.31)Watch.tap(drag.e.offsetX,drag.e.offsetY,true)
  // Scale is device-dependent only. Cinematic framing ends before input resumes.
- Field.forceS=Math.max(1.5,Math.round(w/106)/2,h/(S.m?320:576),w/(S.m?480:624))
+ Field.forceS=Math.max(1.5,Math.round(w/106)/2,h/(Field.map.rows.length*16),w/(Field.map.rows[0].length*16))
  if(shot()){
   const k=clamp((clock-S.stairTime)/1.2,0,1)
   const height=S.final?300:S.seaward?148:S.stairTime?244-116*k:S.m===5?172+view()*148:285
   Field.forceS=Math.max(h/height,w/480)
  }
  Watch.field(c,canvas,dt,S,locked)
+ lantern(w,h)
  if(S.m){
+  if(S.m>=9){
+   const cam=Field.cam()
+   X=cam.x/Field.S;Y=cam.y/Field.S;W=w/Field.S;H=h/Field.S
+  }
   c.save();transform();overlay(S.m,clock);c.restore()
  }else if(!locked){
   const title=S.pine?(S.finished?'The road to Glenfell':S.night?'Pinefield · Dawn':S.listening==='midnight'||S.goBack?'Pinefield · Midnight':S.met?'Pinefield · Dusk':'Pinefield · The Flowering'):places[0]+' · '+compass(Watch.target(S.step))
@@ -1203,7 +1305,7 @@ function paint(m,t,view){
  if(!S.body)drawPerson('keeper',232,170,1,false,true)
  if(!S.crabs)Detail.shore(c,t)
  }
- if(m>=9)millArt(t);else if(m>=6)dungeonArt(m,t)
+ if(m>=6)dungeonArt(m,t)
  if(m===5&&S.view){
   const water=c.createLinearGradient(0,186,0,258)
   water.addColorStop(0,'#10365400');water.addColorStop(.6,'#194667cb');water.addColorStop(1,'#153553f0')
@@ -1256,18 +1358,178 @@ function resize(){
 }
 function begin(state){
  audio();opening=false;$('aside').hidden=true;$('header').hidden=foot.hidden=false;S=state||init();resize()
+ if(S.listening==='midnight'){
+  S.foundRook=true;S.atGate=false;S.partyData.party=['sera','kael']
+ }
+ if(S.pine&&S.m>=9&&!S.tileRooms){
+  S.x=S.m===9?264:104;S.y=S.m===9?376:392;S.tileRooms=true
+ }
  Watch.start(S,id=>{queued=id});controls()
  if(S.done&&!S.final){S.heard=S.body=S.crabs=S.see=true;S.done=false;S.view=true;S.step=8;Game.s.party=['mira','kael'];moveTo(5,244,295)}
  if(S.pine){Game.s.map='monastery';if(!S.m)pineMap();else $('header b').textContent='The Gods of Summer'}
  if(S.view)signal=-10
  hud()
 }
+// Review runs in a separate document. Never start a save or advance a quest.
+function* proofSheets(){
+ clock=12;opening=false;locked=true
+ S=init();Watch.start(S,()=>{})
+ Field.cam=()=>({x:0,y:0})
+ const tiles=new Map()
+ function sheet(group,name,shared=false){
+  const m=Field.map,w=m.rows[0].length,h=m.rows.length
+  canvas.width=w*32;canvas.height=h*32
+  Field.forceS=2;Field.t=2
+  const viewport={clientWidth:canvas.width,clientHeight:canvas.height,width:canvas.width,height:canvas.height}
+  if(shared)drawField.call(Field,c,canvas.width,canvas.height,0)
+  else {Watch.field(c,viewport,0,S,true);lantern(canvas.width,canvas.height)}
+  const open=[]
+  for(let y=0;y<h;y++)for(let x=0;x<w;x++){
+   const cell=Field.cell(x,y)
+   if(cell?.walk)open.push([x,y])
+   if(cell&&!m.fallow&&!m.depths)tiles.set(cell.tile,1)
+  }
+  return {group,name,source:canvas,grid:{open,w,h}}
+ }
+ yield sheet('Prologue',places[0])
+ for(let m=1;m<=8;m++){
+  S.m=m;S.view=m===5;S.see=m===1;S.x=80;S.y=230
+  locate()
+  yield sheet('Prologue',places[m])
+ }
+ S={...init(),pine:true};Watch.start(S,()=>{});newGame();joinChar('kael');Game.s.map='monastery'
+ for(const m of [11,12,13,9,10]){
+  S.m=m;S.x=m===10?104:m===9?264:184;S.y=m===10?392:m===9?376:88
+  locate()
+  if(m>=12){Field.px=12;Field.py=17;Field.trail=[[13,17,2]]}
+  if(m===11){Field.dir=3;Field.trail=[[13,5,2]]}
+  yield sheet('Pinefield',places[m])
+ }
+ S.m=0
+ for(const [name,flags] of [['Flowering',{mask:true}],['After the procession',{met:true}],['Midnight',{listening:'midnight',foundRook:true}],['Dawn',{night:true,listening:null}]]){
+  Object.assign(S,flags);pineMap()
+  yield sheet('Pinefield',name)
+ }
+ for(const t of [1.5,3.5,5.5,7.5,10.5]){
+  canvas.width=640;canvas.height=960;procession(t,640,960)
+  yield {group:'Procession',name:'Ridge · '+t+' s',source:canvas}
+ }
+ yield {group:'Procession',name:'The King turns',source:images.flowering}
+ S=init();Watch.start(S,()=>{})
+ for(const [id,m] of Object.entries(MAPS)){
+  if(['town','monastery'].includes(id))continue
+  Object.assign(Field,{map:m,px:-5,py:-5,trail:[],from:null,busy:true})
+  yield sheet('Shared maps',id,true)
+ }
+ const actors=[...new Set(['linn','rook','captain','tallis','jory','brann','pilot','soup','fish','bell','mara','porter','keeper','vendor',...festival.map(v=>v[3])])]
+ for(const id of actors){
+  canvas.width=384;canvas.height=144;c.imageSmoothingEnabled=false
+  for(let d=0;d<4;d++)c.drawImage(ValeArt.hero(id,d,0,null,0),96*d,0,96,144)
+  yield {group:'Cast',name:id,source:canvas}
+ }
+ for(const id of ['mill0','mill1','mill2','mill3','shell','eel','crab']){
+  yield {group:'Enemies',name:id,source:GFX.monster(id,null,256)}
+ }
+ for(const tile of tiles.keys()){
+  const source=GFX.tile(tile,0,0)
+  if(source)yield {group:'Tiles',name:tile,source}
+ }
+ for(const [name,source] of Object.entries(images))yield {group:'Artwork',name,source}
+}
+async function review(){
+ host.hidden=true
+ const el=document.createElement('div')
+ document.title='Map & art review · The Gods of Summer'
+ document.body.append(el)
+ const page=el.attachShadow({mode:'open'})
+ page.innerHTML=`<style>
+ :host{position:fixed;inset:0;z-index:99999;background:#11151c;color:#faf0d7;overflow:auto;touch-action:auto;user-select:text;font:16px system-ui;text-align:left;color-scheme:dark}
+ *{box-sizing:border-box;touch-action:auto}
+ main,header{max-width:1700px;margin:auto;padding:18px 3vw}
+ header{position:sticky;top:0;background:#11151cf7;border-bottom:1px solid #38404e;z-index:1;display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+ h1{font:24px Georgia;margin:0 auto 0 0}a,button,select{color:#efd291;font:inherit;cursor:pointer}
+ button,select{background:#202939;border:1px solid #485366;padding:6px;border-radius:5px}
+ p,small{color:#b1bfd1}h2{font:28px Georgia;border-top:1px solid #465060;padding-top:18px}
+ section{display:grid;grid-template-columns:repeat(var(--cols,2),minmax(0,1fr));gap:24px}
+ section.mini{grid-template-columns:repeat(auto-fill,minmax(220px,1fr))}
+ section.tiles{grid-template-columns:repeat(auto-fill,minmax(108px,1fr))}
+ figure{margin:0;min-width:0}figcaption{display:flex;align-items:center;gap:9px;flex-wrap:wrap;margin-bottom:10px}
+ figcaption a{font-size:13px;margin-left:auto}img{width:100%;display:block;background:#1a202c;cursor:zoom-in}
+ .pic{position:relative}.pic canvas{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;display:none}
+ .paths canvas{display:block}.mini img,.tiles img{image-rendering:pixelated}
+ dialog{max-width:100vw;max-height:100dvh;padding:0;border:0;background:#11151c;overflow:auto}
+ dialog img{width:auto;max-width:none;cursor:zoom-out}dialog button{position:sticky;top:0;left:0}
+ @media(max-width:750px){section{grid-template-columns:1fr}header{position:static}}
+ </style><header><a href="?">← Game</a><h1>The Gods of Summer · Art review</h1>
+ <select aria-label="Collection"><option>All</option></select><button>One column</button><label><input type="checkbox"> Walkable tiles</label></header>
+ <main><p>Full maps and art from this build. Shared maps are engine references outside the playable route. Select an image for actual pixels. Downloads exclude the walkability overlay.</p><small>Rendering…</small></main><dialog><button>Close ×</button><img></dialog>`
+ const q=k=>page.querySelector(k),main=q('main'),menu=q('select'),dialog=q('dialog')
+ const sections=new Map()
+ q('input').onchange=e=>main.classList.toggle('paths',e.target.checked)
+ q('header button').onclick=e=>{const one=e.target.textContent==='One column';main.style.setProperty('--cols',one?1:2);e.target.textContent=one?'Two columns':'One column'}
+ menu.onchange=()=>{for(const [k,v] of sections)v.parentNode.hidden=menu.value!=='All'&&menu.value!==k;el.scrollTop=0}
+ dialog.onclick=()=>dialog.close()
+ let count=0
+ async function add({group,name,grid,source}){
+  if(!sections.has(group)){
+   const box=document.createElement('div')
+   box.innerHTML='<h2></h2><section></section>';box.firstChild.textContent=group
+   const sec=box.lastChild
+   sec.className=group==='Tiles'?'tiles':['Cast','Enemies'].includes(group)?'mini':''
+   sections.set(group,sec);menu.add(new Option(group));main.append(box)
+   box.hidden=menu.value!=='All'&&menu.value!==group
+  }
+  const fig=document.createElement('figure')
+  fig.innerHTML='<figcaption><b></b><small></small><a>Save PNG</a></figcaption><div class="pic"><img loading="lazy"></div>'
+  fig.querySelector('b').textContent=name
+  const link=fig.querySelector('a'),img=fig.querySelector('img')
+  if(!source.toBlob){canvas.width=source.width;canvas.height=source.height;c.drawImage(source,0,0);source=canvas}
+  const url=URL.createObjectURL(await new Promise(done=>source.toBlob(done)))
+  link.download=group+' - '+name+'.png';img.src=link.href=url;img.alt=name
+  img.onclick=()=>{q('dialog img').src=url;dialog.showModal();dialog.scrollTo(0,0)}
+  fig.querySelector('small').textContent=grid?grid.w+' × '+grid.h+' tiles':source.width+' × '+source.height
+  if(grid){
+   const mask=document.createElement('canvas');mask.width=grid.w*16;mask.height=grid.h*16
+   const g=mask.getContext('2d');g.fillStyle='#41ffb86b'
+   for(const [x,y] of grid.open)g.fillRect(x*16,y*16,15,15)
+   fig.lastChild.append(mask)
+  }
+  sections.get(group).append(fig);q('main small').textContent=++count+' images'
+ }
+ for(const item of proofSheets()){
+  try{await add(item)}catch(e){q('main p').append(' Unable to export '+item.name+'.');console.error(e)}
+ }
+ for(const name of ['face0','face1','face2','face3','face4','arena0','arena1','arena2','arena3','land','places']){
+  const source=new Image();source.src=art+name+'.webp'
+  try{await source.decode();await add({group:'Shared art',name,source})}catch{q('main p').append(' Unavailable: '+name+'.')}
+ }
+ const box=document.createElement('div')
+ box.innerHTML='<h2>Music</h2><section></section>'
+ const audioList=box.lastChild
+ sections.set('Music',audioList);menu.add(new Option('Music'));main.append(box)
+ box.hidden=menu.value!=='All'&&menu.value!=='Music'
+ for(const [i,name] of ['Crossing','Frost','Town','Battle','Dungeon','Boss'].entries()){
+  const item=document.createElement('figure')
+  item.innerHTML='<figcaption>'+name+'</figcaption><audio style="width:100%" controls preload="none"></audio>'
+  item.lastChild.src=art+'score'+i+'.mp3'
+  item.lastChild.onplay=()=>{for(const other of audioList.querySelectorAll('audio'))if(other!==item.lastChild)other.pause()}
+  audioList.append(item)
+ }
+ q('main small').textContent=count+' images · 6 tracks'
+
+}
+
 async function boot(){
  S=init()
- await Promise.all([...names,'faces','foes','soldiers','reef','folk','siblings','relics','flowering','breakfast','rats','valley','stag'].map(async k=>{
+ await Promise.all([...names,'faces','foes','soldiers','reef','folk','siblings','relics','flowering','rats','valley','stag'].map(async k=>{
  let a=images[k]=new Image();a.src='../hollow-bell/'+(k==='foes'?'art/':'fallow/')+k+'.webp';await a.decode()
  }))
  Detail.install(images);Watch.portraitSheet(images.faces);let root=$('#buttons'),state=read();root.innerHTML=''
+ if(new URLSearchParams(location.search).has('review')){
+  try{await review()}catch(err){host.hidden=false;throw err}
+  return
+ }
+
  if(state?.final)btn(root,'Chapter I · The Flowering',()=>{S=state;chapter()})
  if(state&&!state.final)btn(root,state.pine?'Continue · '+(state.m?places[state.m]:'Pinefield'):state.done?'Continue · Lamp Street':'Continue',()=>begin(state))
  if(!state?.final)btn(root,state?.pine?'Restart Chapter I':'Start at Chapter I',()=>{
@@ -1276,6 +1538,7 @@ async function boot(){
   chapter()
  })
  btn(root,'Begin prologue',()=>{if(state&&!state.final&&!confirm('Start again from the ferry quay?'))return;begin()})
+ btn(root,'Map & art review',()=>location.href='?review=1')
  resize();new ResizeObserver(resize).observe(canvas);requestAnimationFrame(frame)
 }
 addEventListener('load',()=>boot().catch(e=>{$('#buttons').textContent='The harbor artwork could not load. Reload to retry.';console.error(e)}))
