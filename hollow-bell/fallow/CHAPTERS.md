@@ -12,13 +12,49 @@ Lamp Street originally allowed shortcuts through walls and water. Mark walkable 
 
 * Leviathan's pulse is familiar to Orin. Let it fall silent, name the sound, and give the player control of when to leave. Preserve the difference between the piece Orin keeps and the larger piece wrapped for the commander.
 * The player sees the gold veins before meeting the King. The siblings know nothing of the wreck. Keep the broken antler visible without explaining it to them.
-* An uninterrupted run must reveal the mill bridge after collecting the masks. Refresh the live objectives on state changes. Test walking straight to the bridge as well as visiting the festival games in either order.
+* An uninterrupted run must reveal the mill bridge after finding Rook with the bell. Refresh the live objectives on state changes. Test walking straight to the bridge as well as visiting the festival games in either order.
 * Chapter I ends at the south gate. Keep the coat motif, the two festival rewards and rescue.instruments when continuing. Skipping directly to Pinefield assumes Orin saved his shard and left his instruments. A visitor who skipped the games should be able to proceed.
 * Next comes Glenfell. Reuse the peddler and festival party, follow the King's progress by story flags, and let the player explore before Nell's watch repair. Restore the campaign battle roles and progression when introducing hostile encounters. The commander's level and Holdfast belong to the watch. Keep his established strength at Cairnfield.
 
 ## Finding Day revision
 
-* Open at breakfast. A plum stone and the jam on Rook’s toast establish the family occasion. Keep the nature of Linn's origin hidden. Skip the earlier flashback.
+* Open at breakfast. Rook brings apple blossoms and Linn finishes his coat. Keep the nature of Linn's origin hidden. Skip the earlier flashback.
 * The cider house is the first job. The player can clear either aisle first. The millrace guards can be scattered at the sluice, fought for XP, or left to join the Bell Thief. Run tests from the starting party without healing between encounters, including reloading on both floors. Preserve the paired antlers on the festival crowns as the visual expectation before the broken antler appears.
 * For saves with crowns already collected, honor that progress. Restarting Chapter I retains the rescue decisions. In Pinefield the party uses the campaign battle skills, character art, and item stock. Reserve the commander's adapter for the rescue.
 * Let the ridge obscure the King's approach and give the player time to spot the fracture. The eye close-up is the end of the encounter. Do not repeat the direct encounter in Glenfell.
+
+## Before shipping any chapter
+
+Run this review on the **shortest willing route**. Imagine a curious player who reads each line once, follows the clearest lead, skips every optional NPC and goes straight through any open door. Write down what that player actually did between learning two consequential things. Exclude walking to a marker, advancing text and watching a camera move. If the rest of the page is empty, try changing how the player learns the second thing. Extra errands and mandatory festival games can leave exactly the same hole.
+
+### Draft from the party's point of view
+
+* Give each person something they would be doing if the plot never arrived. Name the place, the other person relying on them and what changes if they leave. Check again for each recruit. A reason to be in a town seldom explains risking your life for a stranger.
+* For each change of plan, write a short chain in everyday language. What did they expect? What could they see or hear? What else might explain it? What could the player try? What can the party responsibly conclude now? Why act today? If you need the campaign outline to answer, put the missing evidence in the game.
+* Keep separate lists for the player, each witness and people who could only have heard a report. Check travel time. Pinefield hasn't heard about the wreck. A player who skipped the prologue still needs to understand Linn's decision. A returning player can make an extra connection without anyone naming it.
+* Leave space after a shock. Change what people do or what a familiar place sounds like. Let the player linger, investigate or decide when to leave. Respect urgency once established. Put a tournament on the pilgrimage calendar before danger closes in. Give the heroes their own reason to enter a dungeon without sending the entire pilgrimage through it.
+
+### Read the dialogue aloud twice
+
+First read only one person's lines. Can you tell who they're speaking to, what they're trying to get and what they would rather keep private? Then read both parts. Does the reply answer the actual question, notice the last action or have a human reason for avoiding it? Let someone ask the obvious follow-up. If a family member recites shared history, find a present concern that would bring up the memory. Rook went back to the tree before breakfast. Linn knows what tree he means.
+
+Allow a scene to take as long as the conversation needs. Cut the second explanation, the obligatory comeback and the line announcing a feeling the player just experienced. Keep specific practical questions. What happens to the shop? Will Rook miss his lesson? A character who has just discovered an inhabited street inside a dead god may need silence, a second look and a change of orders before they can talk about supplies.
+
+### Play and challenge the result
+
+1. Stop before every reveal. Could a player describe the immediate problem and make a prediction? Does the journal accidentally supply the answer? Mute the phone and try again.
+2. Trace the mandatory actions and their consequences. Count distinct decisions, discoveries, encounters and rests separately. Time a human run before making duration claims. Automated travel and battle simulations check reachability and resources only.
+3. Try the opposite order, refuse when allowed, return to an earlier room, reload at each transition, check old saves and take the route without side rewards. Verify companions, supplies, music, clues, direction markers and NPC knowledge. Test a small phone with large text. Confirm the camera and feet match the actual walkable ground.
+4. Ask a fresh reader what happened, why these people went along, what they expect next and what remains uncertain. A disagreement about the source of the voice is fine. Confusion about why they chose Glenfell calls for a revision.
+
+Use the shared town and dungeon systems for movement, scale, collision, encounters and menus. Add story state to the location. Reserve a special camera for an image the normal view cannot convey, such as the reflected eye or the antler above the ridge. The painted cider rooms are a legacy exception to migrate, not a pattern for new dungeons.
+
+### Worked review for Pinefield
+
+The old route went from the bridge to bed to departure. Linn asserted that she knew where to go. Rook agreed before the player could examine her claim.
+
+* The rats take the bell. The player handles two aisles, chooses how to deal with the guarding pack, recovers the bell and gets a meal. The ribbon and bell belong to an existing family celebration.
+* Vi buys Rook time to hide. The player learns to find him by a sound that grows as they approach. His gift fits the work Linn wants to stay home to do. Both prize games remain optional.
+* The King passes once. Stay with the siblings' observations. The miller and piper can describe what changed for them. The player decides when to go home.
+* At midnight Rook suggests the working mill. Test it by ringing the same bell at the wheel. The player can follow either signal first, and the routes diverge. The road is a lead. Nobody has established who spoke.
+* Check that Linn's answer about fear or curiosity survives the walk back and changes what she tells Vi. The family works out coverage and travel together. The key remains Linn's. Stop at the decision to join the pilgrims.

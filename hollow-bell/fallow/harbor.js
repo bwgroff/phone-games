@@ -9,9 +9,9 @@ const init=()=>({m:0,x:205,y:204,step:0,heard:false,crabs:false,line:false,bottl
 function save(){try{localStorage.setItem(saveKey,JSON.stringify(S))}catch{foot.insertAdjacentHTML('beforeend','<small>Storage unavailable. Keep this tab open.</small>')}}
 function read(){try{return JSON.parse(localStorage.getItem(saveKey))}catch{}}
 let ac,main,air,mute=false,beat=0
-function tone(f,d,v=.06,type='sine',delay=0,to=f){
+function tone(f,d,v=.06,type='sine',delay=0,to=f,effect=false){
  if(!ac)return
- v*=d<.2||type==="triangle"&&to!==f?AUD.vol.sfx:AUD.vol.music;if(!v)return
+ v*=effect||d<.2||type==="triangle"&&to!==f?AUD.vol.sfx:AUD.vol.music;if(!v)return
  let o=ac.createOscillator(),g=ac.createGain(),n=ac.currentTime+delay
  o.type=type;o.frequency.setValueAtTime(f,n);o.frequency.exponentialRampToValueAtTime(to,n+d)
  g.gain.setValueAtTime(.0001,n);g.gain.exponentialRampToValueAtTime(v,n+Math.min(.06,d*.2));g.gain.exponentialRampToValueAtTime(.0001,n+d)
@@ -35,6 +35,8 @@ function audio(){
  if(S.pine){
  air.gain.value=.001
  if(plate==='dark'||plate==='arrival')return
+ if(S.listening){if(!locked&&a%3===0)listenMusic();return}
+ if(S.goBack){if(a%4===0)tone(147,2.2,.04);return}
  if(m>=9){
   if(a%4===0)tone([98,87,73,82][a>>2],2.1,.045)
   if(a%2===1)tone([392,294,233,220,196,233,220,196][a>>1],.34,.038,'triangle')
@@ -425,11 +427,11 @@ function targets(){
 }
 function millGoal(){
  if(S.m===9)return S.bell?'upstairs':!S.west?'west':!S.east?'eastPack':'tunnelDown'
- return S.bell?'backUp':'nest'
+ return S.bell?'backUp':null
 }
 function millHint(){
  if(S.m===9)return S.bell?'Take the south stairs back to Pinefield.':S.west&&S.east?'Follow the bell through the north arch.':'Clear both aisles beside the vats. '+(+!!S.west + +!!S.east)+' of 2 clear.'
- return S.bell?'Back to the stairs on the southwest bank.':'Find the bell in the northeast nest.'+(S.wheel||S.scouts?' The white rat is alone.':' Turn the wheel or fight the pack on the lower bridge to cut off help.')
+ return S.bell?'Back to the stairs on the southwest bank.':S.scouts?'Look for the white rat across the water.':'Find the white rat. A pack is guarding the lower bridge.'
 }
 function millArt(t){
  if(S.m===10){
@@ -456,12 +458,12 @@ async function ratFight(id){
  if(await runBattle(index)!=='win'){await say('Rook|We can get back to the stairs. Let’s catch our breath.');return}
  if(id==='nest'){
   S.bell=true;tone(880,1)
-  await say('Linn|There’s the bell! It was caught on her whiskers.','Rook|Is the ribbon any good?','Linn|If you don’t mind teeth marks.')
+  await say('Linn|There’s the bell! She dragged it right under the boards.','Rook|Can you get it out?','Linn|Here. Hold the board up. … Got it.')
  }else{
   S[id==='eastPack'?'east':id]=true
   if(id==='scouts')return say('Rook|That’s the last of the little ones.')
   tone(880,.8,.09);tone(880,.6,.05,'sine',.28)
-  if(S.west&&S.east)await say('Rook|There it is again. Down by the old wheel.','Linn|It sounds like my little silver bell.')
+  if(S.west&&S.east)await say('Rook|There it is again. Down by the old wheel.','Linn|That’s the bell. There must be a way down.')
   else await say('Linn|Red silk. They’ve been lining their nests with it.')
  }
 }
@@ -475,13 +477,13 @@ async function millEvent(id){
   await transition(()=>moveTo(10,104,264));break
  case 'wheel':
   if(S.scouts)return say('Linn|The lower bridge is clear. Leave the sluice shut.')
-  if(await choice('Sluice release','Open the sluice to scare the pack away? You’ll miss the fight and its rewards.',['Release','Leave it']))return
+  if(await choice('Sluice release','The drain runs under the lower bridge. Flush the rats out into the river?',['Release','Leave it']))return
   S.wheel=S.scouts=true;tone(93,1.8,.12,'triangle',0,35);Field.shakeT=.6
   await wait(1000);return say('Rook|Look at them go! Straight out the drain.')
  case 'backUp':await transition(()=>moveTo(9,232,72));break
  case 'upstairs':
   await transition(()=>{S.m=0;pineMap()})
-  if(S.bell&&!S.paid){S.paid=true;healAll();await say('Mrs. Vale|Put your boots outside. I’ve got cake cooling on the sill.','Linn|You remembered.','Mrs. Vale|I’ve baked you one every Flowering since Rook brought you home. Sit down.','Plum cake|HP and MP restored.')}
+  if(S.bell&&!S.paid){S.paid=true;healAll();await say('Mrs. Vale|Leave those boots outside, both of you. I’ve cut you some cake.','Linn|You saved me the end piece.','Mrs. Vale|Well, it’s your Finding Day. You get both ends.','Plum cake|HP and MP restored.')}
   break
  }
 }
@@ -492,22 +494,121 @@ const festival=[
  ['pipe',27,14,'flute'],['baker',4,14,'soup'],['aunt',30,27,'keeper'],
  ['peddler',16,9,'vendor'],['guard',20,31,'porter'],['masks',24,21,'dancer'],['singer',6,15,'dancer'],['ribbon',14,16,'dancer'],['market',18,21,'florist'],['mill',13,14,'flute']
 ]
-function pineGoal(){if(S.m>=9)return millGoal();if(!S.mask&&!S.met&&!S.bell)return 'aunt';return S.finished?null:S.night?'road':S.met?'home':!S.mask?'tailor':'stand'}
+// Walking distance keeps the cues useful around water and buildings.
+function signals(){
+ return [...Field.npcs(),...Field.map.objs].filter(p=>['ringer','pull'].includes(p.id)).map(p=>{
+  const route=Field.findPath(p.x,p.y,true)||[]
+  return {p,d:route.length,bell:p.id==='ringer',route}
+ })
+}
+function listeningHint(clues=signals()){
+ return clues.map(({d,bell,route})=>{
+  const name=bell?'Bell':'Pulse'
+  if(d<=2)return name+' · Tap '+(bell?'Rook':'the gate')
+  const [x,y]=route[0]
+  const dir=x<Field.px?'←':x>Field.px?'→':y<Field.py?'↑':'↓'
+  return name+' '+Math.max(1,100-2*d)+'%'+(S.lost>=8?' '+dir:'')
+ }).join('　')+(S.listening==='birthday'?'　·　Find Rook by the sound of the bell.':clues.length===2?'　·　Trace both sounds.':clues[0]?.bell?'　·　Find Rook.':'　·　Follow the pulse.')
+}
+function listenStep(){
+ const clues=signals()
+ S.lost=clues.some(({d,p})=>d<(S.closest[p.id]??Infinity))?0:S.lost+1
+ for(const {p,d} of clues)S.closest[p.id]=Math.min(d,S.closest[p.id]??Infinity)
+ const hint=foot.querySelector('p')
+ if(hint)hint.textContent=listeningHint(clues)
+}
+function pulse(v){
+ tone(138,.42,v,'sine',.39,78,true);tone(121,.38,v*.7,'sine',.62,72,true)
+}
+function listenMusic(){
+ for(const {d,bell} of signals()){
+  const v=.012+.115*Math.exp(-d/10)
+  if(bell){tone(880,.82,v,'sine',0,880,true);tone(1320,.4,v*.36,'sine',.04,1320,true)}
+  else pulse(v)
+ }
+}
+function listen(mode){
+ S.listening=mode;S.lost=0;S.closest={};S.foundRook=false
+ Game.s.party=['sera'];Field.trail=[];pinePoints()
+}
+async function foundSound(id){
+ if(id==='ringer'){
+  S.foundRook=true;Game.s.party=['sera','kael']
+  const rook=Field.npcs().find(p=>p.id==='ringer')
+  Field.trail=[[rook.x,rook.y,0]]
+  if(S.listening==='birthday'){
+   S.listening=null;S.gift=true;pinePoints()
+   await say('Rook|Here. Open it from the other end. There are pins in the flap.',
+    'Linn|Oh, Rook. Did you make this?',
+    'Rook|Vi did the lining. I cut the leather. Try your shears in it.',
+    'Linn|They fit. And there’s a little loop for my chalk.')
+   await wait(550)
+   return say('Linn|I love it. Thank you.','Rook|Happy Finding Day, Lin. Come here, let me tie your bell back on.')
+  }
+  pinePoints()
+  if(!S.atGate)return say('Rook|Can you hear it over the wheel?','Linn|Wait. Hold it still a minute.','Rook|I’ve got my thumb on the clapper.','Linn|I can barely hear it here. It was louder down by the house. Come with me.')
+ }else{
+  S.atGate=true;S.gateFirst=!S.foundRook;pinePoints()
+  if(!S.foundRook)return say('Linn|It’s coming from down the road.','Linn|But I can still hear Rook ringing the bell back in town.')
+ }
+ S.listening=null;S.goBack=true;pinePoints()
+ if(S.gateFirst)await say('Linn|I followed the sound all the way to the south gate. I could hear your bell behind me.','Rook|Well, that rules out the wheel.')
+ else await say('Rook|You’re right. We can’t even hear the mill this far down.')
+ await wait(650)
+ await say('Linn|It sounds like a heart beating. When I face the road I can feel it here, under my ribs.','Rook|May I?')
+ await wait(850)
+ await say('Rook|Yours is going awfully fast.','Linn|This one’s slow. Listen.')
+ pulse(.1)
+ await wait(1350)
+ await say('Rook|I’m sorry. I can’t hear it.','Linn|That’s the road the King took. I think that’s who the voice meant.')
+ const answer=await choice('Rook','Do you want to go?',['I want it to stop.','I want to know why.'])
+ S.reason=answer?'why':'quiet'
+ await say(answer?'Linn|All those people on the bridge. Why did he look at me?':'Linn|I tried lying still. I’d get halfway to sleep and find myself standing at the door.')
+ await say('Rook|Let’s go home and wake Vi. I’ll come in with you.')
+}
+async function packing(){
+ await say('Aunt Vi|What’s the matter? You’re both freezing. Come sit by the stove.',
+ 'Linn|Vi, something happened when the Orchard King came past. I can still feel him, even now.',
+ 'Linn|I want to go after him in the morning. I’m sorry. I know I said I’d open the shop.',
+ 'Aunt Vi|Never mind the shop. You’ve been quiet all evening. Is this what was bothering you at supper?',
+ 'Linn|I thought it would wear off once he was over the hill. It’s worse now.',
+ 'Aunt Vi|How far are you thinking of going?',
+ 'Linn|Glenfell, to start with. That’s where the pilgrims spend the night.',
+ S.reason==='why'?'Linn|Someone there must have seen him up close before. I want to ask them about it.':'Linn|I’m hoping if I catch up with him I’ll be able to sleep.',
+ 'Aunt Vi|I don’t like you going alone when you feel like this.',
+ 'Rook|She won’t be alone. I’ll get my pack.',
+ 'Linn|What if we miss your lesson? You’ve waited all winter for this.',
+ 'Rook|Glenfell’s on the way to Rookfield. If we have to turn off, I’ll write to him.',
+ 'Aunt Vi|The first cart goes at dawn. I’ll take your bags down. You two get what sleep you can.')
+ await transition(()=>{S.goBack=false;S.night=true;pineMap()})
+}
+function pineGoal(){if(S.listening)return null;if(S.m>=9)return millGoal();if(!S.mask&&!S.met&&!S.bell)return 'aunt';return S.finished?null:S.night?'road':S.met?'home':!S.mask?'tailor':'stand'}
 function pineHint(){
  if(S.m>=9)return millHint()
- if(!S.mask&&!S.met&&!S.bell)return 'Mrs. Vale needs help at the cider house next door, by the laundry.'
+ if(S.listening)return listeningHint()
+ if(S.goBack)return 'Walk home together to wake Aunt Vi, by the laundry.'
+ if(!S.mask&&!S.met&&!S.bell)return 'Mrs. Vale is calling from the cider house next door, by the laundry.'
  if(S.finished)return 'The first pilgrims have set out for Glenfell. End of Chapter I.'
- if(S.night)return 'Meet the pilgrims at the south gate.'
- if(S.met)return 'Walk home with Rook. The house is east of the millrace, by the laundry.'
+ if(S.night)return 'Meet Aunt Vi and the pilgrims at the south gate.'
+ if(S.met)return 'Head home by the laundry when you’re ready. The miller is still on the bridge.'
  if(!S.mask)return 'Collect your antler crowns from Aunt Vi outside the inn, across the lower bridge.'
  return 'Watch the procession from the mill bridge. Try the flower stall or the masked fencer before you go.'
 }
 function pinePoints(){
  const m=Field.map
  m.dusk=!!S.met&&!S.night
- Game.s.flags.crowns=!!S.mask&&!S.night
- m.npcs=festival.filter(([id])=>!S.met||['aunt','guard','tailor','pipe'].includes(id)).map(([id,x,y,folk])=>({id,x,y,spr:{folk},dir:0,still:true}))
+ const late=S.listening==='midnight'||S.goBack
+ Game.s.flags.crowns=!!S.mask&&!S.night&&!late
+ m.npcs=festival.filter(([id])=>!late&&(!S.met||(S.night?['aunt','guard']:['aunt','guard','tailor','pipe','mill']).includes(id))).map(([id,x,y,folk])=>({id,x,y,spr:{folk},dir:0,still:true}))
  m.objs=S.finished?[]:S.night?[{id:'road',x:11,y:34}]:S.met?[{id:'home',x:28,y:27}]:S.mask?[{id:'stand',x:10,y:15}]:[]
+ if(S.night)m.npcs.push({id:'vi',x:13,y:33,spr:{folk:'tailor'},dir:0,still:true})
+ if(S.listening){
+  m.objs=late&&!S.atGate?[{id:'pull',x:11,y:34}]:[]
+  if(!S.foundRook){
+   const [x,y]=late?[10,15]:S.trim==='sun'?[25,14]:[18,9]
+   m.npcs.push({id:'ringer',x,y,spr:'kael',dir:0,still:true})
+  }
+ }
 }
 function pineMap(){
  const m=MAPS.monastery
@@ -526,12 +627,21 @@ async function chapter(){
  newGame();joinChar('kael');Game.s.map='monastery';Game.s.gold=8;Game.s.inv.ether=1;Game.s.inv.feather=1;S.partyData=Game.s
  pineMap();$('h2').textContent='Pinefield · Several days later'
  stillFrame('breakfast');await wait(750)
- await say('Rook|Happy Finding Day. I saved you the last of the plum jam.','Linn|It’s on your toast.','Rook|This is your toast.')
- await say('Linn|Did you really find me under the plum tree?','Rook|Apple. You were eating a plum. You spat the stone into my hand.','Linn|My first present to my big brother.')
- await say('Linn|Hold still. You’ve sewn the pocket shut. How much of your entry money went on this coat?','Rook|I can still enter.','Linn|And eat?','Rook|That’s why I’m having two breakfasts.')
+ await say('Rook|Happy Finding Day, Lin. Vi says we’re to be at the bridge well before the King comes through.',
+ 'Linn|We’ve got time. Give me your cuff. I’m nearly done.',
+ 'Rook|Mind the letter in the pocket.')
+ await say('Linn|The sword master wrote back?','Rook|Yesterday. Look at the back of my drawing. He’s marked where my foot ought to be.',
+ 'Linn|“Come early for the Games. I owe you a lesson.” Rook, you’re finally going to meet him!',
+ 'Rook|If I can get to Rookfield a day ahead of the other fencers. Sure you won’t come?',
+ 'Linn|I’ve got six bridesmaids to fit while you’re away. Vi’s letting me do them on my own.')
  const trim=await choice('The tournament coat','There’s just enough braid left for the cuff.',['Stitch a little sun','Hide a tiny sword'])
  S.trim=trim?'sword':'sun'
- await say(trim?'Linn|A sword. So you remember what you went there for.':'Linn|A sun. For luck.','Rook|You’re coming to Rookfield to watch me, aren’t you?','Linn|And leave Aunt Vi with the whole shop? Ask me again when you’ve won a round.','Rook|Mrs. Vale’s at the window. She’s waving a broom at us.')
+ await say(trim?'Linn|A little sword. See if he corrects my stitching.':'Linn|There. A little sun for luck.',
+ 'Rook|I brought you some apple blossom. From the tree where I found you.',
+ 'Linn|You went all the way up there before breakfast?',
+ 'Rook|I go every year.')
+ await wait(650)
+ await say('Mrs. Vale|Linn? Could you and your brother come round to the cider house? I need a hand.')
  stillFrame(null);hud()
 }
 async function fair(id){
@@ -539,13 +649,22 @@ async function fair(id){
  case 'tailor':
   if(!S.bell&&!S.mask&&!S.met)return say('Aunt Vi|I’ve got the antlers ready. Mrs. Vale took the ribbons home to sew on your silver bell. Go see what’s keeping her.')
 
-  if(S.met)return say('Aunt Vi|I’ve been making these crowns for fifty years. I don’t know how to make one like that.')
+  if(S.listening)return say('Aunt Vi|He crossed the water. Try the other bank.')
+  if(S.met)return say('Aunt Vi|That poor creature. Did you see the break? Right down into the gold.')
   if(S.mask)return say('Aunt Vi|From the mill bridge you’re just about level with his nose. Hold tight to the rail.')
-  await say('Aunt Vi|Oh, Linn. Your bell! I’ve stitched it onto a new ribbon for you. Happy Finding Day.','Aunt Vi|Rook, bend down. You’ve grown since I cut this cord.','Linn|You’ve put the antlers on backwards.','Rook|That’s the way he’s wearing them on the sign.','Aunt Vi|The sign’s looking at you, dear.')
-  S.mask=true;pinePoints()
-  await say('Aunt Vi|There. A perfect pair on each of you. Go enjoy yourselves. I’ve saved your place on the mill bridge.');break
+  await say('Aunt Vi|Let me have a look at that ribbon. Oh, I can stitch that. Hold your crown still.',
+   'Rook|Leave the bell off for a minute, Vi.',
+   'Linn|You’ve hidden my present again, haven’t you?',
+   'Rook|Same rules as always. I get a head start, you find me by the bell.',
+   'Aunt Vi|I’ll tell you when you can look.')
+  S.mask=true
+  await transition(()=>listen('birthday'))
+  await say('Aunt Vi|Off you go. I’ll save you both a place on the mill bridge.');break
+ case 'pull':case 'ringer':return foundSound(id)
+
  case 'dance':case 'flowers':{
   const sword=id==='dance',key=sword?'duel':'prism',p=sword?'kael':'sera'
+  if(sword&&S.listening)return say('Masked fencer|Have Rook come see me when you catch him.')
   if(S[key])return say('Festival judge|One prize per stall. I know it’s you under there.')
   const ok=await choice(sword?'The masked fencer':'Glass blossoms',sword?'Match two of three cuts to win an ether.':'Linn, pick the odd shade before the glass cools. Three correct wins a potion.',['Play','Later'])
   if(ok)return
@@ -558,22 +677,22 @@ async function fair(id){
    await say(sword?'Masked fencer|I nearly had you on the backhand. Take this ether for the road.':'Flower seller|There’s a girl who knows her colors. Take a potion, love.')
   }else await say(sword?'Masked fencer|Watch the blade, not my feet. Try again whenever you like.':'Flower seller|It’s easier if you let your eyes go soft. Have another go if you like.')
   break}
- case 'pipe':return say(S.met?'Piper|I was halfway through the second verse when I realized I was playing alone.':'Piper|When you hear the low note, duck. Last year he took the roof off the clock shop.')
+ case 'pipe':return say(S.met?'Piper|I was halfway through the second verse when I realized I was playing alone.':'Piper|The children sing the first verse. We come in when his antlers clear the ridge.')
  case 'baker':return say('Baker|I saw you take that second roll, Rook.','Rook|I left a copper.','Baker|I saw that too. They’re two.')
  case 'aunt':
-  if(S.bell||S.mask||S.met)return say('Mrs. Vale|There’s another slice on the sill for you. And Rook, bring back my good shears.')
-  if(!S.job)await say('Mrs. Vale|Rats in the cider cellar. One ran off with the ribbon off your crown. A great white brute, jingling all the way.','Linn|My bell was on that!','Mrs. Vale|Can you two clear them out before they spoil the whole pressing?')
+  if(S.bell||S.mask||S.met)return say('Mrs. Vale|There’s another slice on the sill if you’d like it.')
+  if(!S.job)await say('Mrs. Vale|I had your crowns out on the step to dry. I turned around and a great white rat was dragging one down the cellar stairs.','Linn|Did it take the whole thing?','Mrs. Vale|Just the ribbon with your silver bell. There’s a whole lot of them down there, Linn. Can you two get them out before they get into the apples?')
   S.job=true
   if(await choice('Mrs. Vale’s cellar','Take the stairs down beside the press?',['Go down','Later']))return
   await transition(()=>moveTo(9,232,280))
   if(!S.visitedMill){S.visitedMill=true;await say('Rook|One on each side. Pick an aisle.','Linn|If you snag that coat on a nail, you’re mending it yourself.')}
   break
- case 'peddler':return say('Peddler|Glenfell tomorrow. I follow the King as far as the capital every year. Best business I do.')
+ case 'peddler':return say('Peddler|I walk with the pilgrims as far as Rookfield every year. By Glenfell they’ve usually bought every pair of socks I’ve got.')
  case 'guard':return say('Porter|If you’re walking with us, be at the south gate at first light.')
  case 'singer':return say('Singer|I sing the high part. My dad used to lift me up on his shoulders so the King could hear me.')
  case 'ribbon':return say('Dancer|I’ve tied my mask so tight I can hear my own pulse.')
  case 'market':return say('Garland seller|The little white ones are for the oxen. If they eat the pink ones they get the runs.')
- case 'mill':return say('Miller|We stop the wheel for the procession. First quiet afternoon I’ve had since the thaw.')
+ case 'mill':return say(S.met?'Miller|You saw him turn, didn’t you? All my life he’s walked straight past this bridge.':'Miller|We stop the wheel for the procession. First quiet afternoon I’ve had since the thaw.')
  case 'masks':return say('Dancer|You can tell who’s new. They keep looking down the road. You’ll see him over the hills first.')
  case 'stand':
   if(await choice('The mill bridge','The piper raises his flute. Stay for the procession?',['Stay','Explore']))return
@@ -581,23 +700,39 @@ async function fair(id){
   await say('Rook|Can you see over my shoulder?','Linn|If you move one antler about an inch to the left.')
   await transition(()=>stillFrame('arrival'))
   for(let i=0;i<5;i++){tone(86,1.6,.14,'sine',0,31);tone(49,.76,.065,'triangle',.19,29);await wait(1850)}
-  await say('Linn|Rook. His antler.','Rook|It’s broken clean off.')
+  await say('Linn|Rook. One of his antlers is broken.','Rook|What could have done that?')
   await transition(()=>stillFrame('flowering'));await wait(950)
   await say('Rook|Linn?','Linn|He’s looking at me.')
   await wait(2100);await transition(()=>{stillFrame(null);S.met=true;pinePoints()});await wait(1300)
-  await say('Rook|You’ve bent the rail.','Linn|I didn’t know I was holding it.','Rook|Give me your hand. Let’s go home.');break
+  await say('Rook|Lin, you can let go of my arm now.','Linn|Did you see him turn his head?','Rook|Yes. I thought he was going to come right down here. Are you all right?','Linn|I think so. Let’s stay a little while.');break
  case 'home':
+  if(S.goBack)return packing()
+  if(await choice('Home','Have supper and turn in for the night?',['Go in','Stay out']))return
   stillFrame('dark');await wait(1600)
   await say('A voice in the dark|Go with him.')
   await wait(1200)
-  await say('Linn|Rook?','Rook|Mm?','Linn|Did you just tell me to go with somebody?','Rook|I was asleep.')
-  await wait(1100)
-  await say('Linn|I can still see the road. Even with my eyes shut. I know where he is.','Rook|The King?','Linn|I have to follow him. I don’t know why. It scares me.')
-  const answer=await choice('Linn','Rook sits up.',['Will you come with me?','I’ll leave before dawn.'])
-  await say(answer?'Rook|Then we’d better pack now.':'Rook|Of course I will.','Linn|What about your lesson?','Rook|The pilgrimage goes straight through Rookfield. Besides, who’s going to fix my sleeve?')
-  await transition(()=>{S.night=true;stillFrame(null);pinePoints()});break
+  await say('Linn|Rook?','Rook|Mm?','Linn|Did you just say something?','Rook|No. What time is it?')
+  await wait(800)
+  await say('Linn|Somebody said “Go with him.” And now there’s a sort of thumping. Can you hear it?',
+   'Rook|The mill? They started the wheel up again after supper.',
+   'Linn|I’ve slept through that wheel my whole life. This is so loud I can feel it in my teeth.',
+   'Rook|All right. Let’s go have a look.',
+   'Linn|Wait. Take my bell up to the mill bridge. Ring it when you get there.',
+   'Rook|And you’ll listen from here?',
+   'Linn|I’ll follow the thumping. If it’s the wheel, it should take me right to you.')
+  pulse(.07);await wait(1100)
+  await transition(()=>{stillFrame(null);listen('midnight')});break
+ case 'vi':return say(S.finished?'Aunt Vi|Safe travels, love.':'Aunt Vi|Your bags are up front with the driver. Are you ready?')
  case 'road':
-  await say(S.trim==='sword'?'Linn|You’re wearing the coat already?':'Linn|Your little sun’s coming loose.','Rook|You can fix it on the road.','Aunt Vi|I can mind my own shop, Linn. Write to me when you get to Glenfell.','Rook|You told her?','Linn|Somebody had to return the shears.')
+  if(await choice('South gate','Join the pilgrims walking to Glenfell?',['Set out','Stay in town']))return
+  await say('Linn|Here’s the shop key. The blue dresses are ready to hem. I left the measurements on the cutting table.',
+   'Aunt Vi|Keep your key. You’ll need it when you come back.',
+   S.gift?'Linn|I’ll put it in here with my shears.':'Linn|I will.',
+   S.trim==='sword'?'Aunt Vi|Rook, let me see that little sword she stitched.':'Aunt Vi|Rook, let me see that little sun she stitched.',
+   'Rook|Here.','Aunt Vi|You’ll have to show me how you turn those corners when you get home.')
+  await wait(650)
+  await say('Linn|I’ll write from Glenfell.','Aunt Vi|I’ll look for it. Here, let me give you a kiss.')
+
   S.finished=true;pinePoints();break
  }
 }
@@ -924,7 +1059,7 @@ function controls(){
  const townArrival=Field.arrive
  Field.interact=p=>{queued=p.npc?.id||p.obj?.id}
  Field.arrive=function(){
-  if(S.pine&&!S.m){S.px=this.px;S.py=this.py;if(!this.path.length)save();return}
+  if(S.pine&&!S.m){S.px=this.px;S.py=this.py;if(S.listening)listenStep();if(!this.path.length)save();return}
   if(!S.m)return townArrival.call(this)
   queued=arrive()
  }
@@ -1028,7 +1163,7 @@ function draw(dt){
  if(S.m){
   c.save();transform();overlay(S.m,clock);c.restore()
  }else if(!locked){
-  const title=S.pine?(S.finished?'The road to Glenfell':S.night?'Pinefield · Dawn':S.met?'Pinefield · Dusk':'Pinefield · The Flowering'):places[0]+' · '+compass(Watch.target(S.step))
+  const title=S.pine?(S.finished?'The road to Glenfell':S.night?'Pinefield · Dawn':S.listening==='midnight'||S.goBack?'Pinefield · Midnight':S.met?'Pinefield · Dusk':'Pinefield · The Flowering'):places[0]+' · '+compass(Watch.target(S.step))
   if($('h2').textContent!==title)$('h2').textContent=title
   const cam=Field.cam()
   X=cam.x/Field.S;Y=cam.y/Field.S;W=w/Field.S;H=h/Field.S
@@ -1090,6 +1225,7 @@ function paint(m,t,view){
 function markers(m){
  const goal=objectiveId()||[S.step===0?'pilot':S.step===1?'soup':'east',S.see?'east':null,S.line?'east':'fin',S.crabs?S.body?'east':'body':'fight',S.door?'east':S.checked||S.woman?'rail':'dead'][m]
  for(const p of [...Field.npcs(),...Field.map.objs]){
+  if(!m&&S.pine&&p.id==='pull'&&Math.abs(p.x-Field.px)+Math.abs(p.y-Field.py)>5)continue
   if(!m&&p.id==='east'&&S.step<3)continue
   const x=p.x*16+8,y=p.y*16-(p.spr?12:['west','eastPack','nest','scouts'].includes(p.id)?13:0),key=p.id===goal
   if(key&&(x<X+5||x>X+W-5||y<Y+5||y>Y+H-5)){

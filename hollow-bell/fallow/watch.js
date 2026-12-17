@@ -123,6 +123,16 @@ const Watch=(()=>{
   if(s.m)return
   if(s.pine){
    const T=Field.S*16,cam=Field.cam()
+   if(s.listening==="midnight"||s.goBack){
+    c.fillStyle="#07133770";c.fillRect(0,0,w,h)
+    for(const [x,y] of [[28,27],[10,15],[11,34],[18,24],[7,24],[20,31],[16,9],[26,14],[15,31],[6,15]]){
+     const a=(x+.5)*T-cam.x,b=(y+.5)*T-cam.y
+     const g=c.createRadialGradient(a,b,1,a,b,T*2)
+     g.addColorStop(0,"#ffcf7d75");g.addColorStop(1,"#ffa84100")
+     c.fillStyle=g;c.fillRect(a-2*T,b-2*T,T*4,T*4)
+    }
+    return
+   }
    if(s.met){c.fillStyle=s.night?'#edab5836':'#47133760';c.fillRect(0,0,w,h)}
    for(let i=0;i<80;i++){
     let x=(i*97+Field.t*12+Math.cos(i+Field.t)*14)%w,y=(i*67+Field.t*23)%h
