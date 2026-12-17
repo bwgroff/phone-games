@@ -79,3 +79,11 @@ The campaign owns the cast, names and story timing. The shared roster owns skill
 * Keep Orin’s still, recipe path and mastery separate from his passive. Music is a distinct class with rhythm exercises, currently available to authors without a recruit in this campaign.
 
 Run node hollow-bell/fallow/roster-test.cjs to check the active kits, Commander protection, skill gating, passive choices, saved progress, musician and pairs. Also verify new menus by touch before calling mobile layout approved.
+
+## Technique preview and practice
+
+Open Tech trees on the title screen or use games/fallow.html?trees=guardian. The buttons change only the temporary party. Demo battle on the title screen jumps straight to a fight. Inside the trees, the selected character acts first. Switch classes to change several builds before starting. The watch, the siblings with Nell and Orin, and the visiting musician have different lineups. A role in this preview does not imply recruitment in this campaign.
+
+Use CampaignRoster.requires for the prerequisite edges. The ordering array is topological. Point and Cross can be learned independently after Duel. Feint needs both. Passive specialization and the alchemist's recipe and brewing branches are separate choices. Always keep lesson eligibility and practice controls in sync. The campaign grants eligible skills through story events only.
+
+The house covers 17 × 13 tiles, the inn 21 × 15 and the smithy 18 × 14. Check furniture spacing at the current 1.25 field character scale. Keep foot positions and collision on the original grid. Both cellar levels use the same indoor tile palette, with water and plank crossings downstairs.

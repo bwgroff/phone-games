@@ -17,7 +17,8 @@ const CampaignRoster=(()=>{
   ['Feint','Match shifting controls. Two parries restore 4 MP.',9,'feint'],
   ['Still hour','Delay every enemy by half a turn.',10,'hour'],
   ['Tempo','Echo a rhythm to bring allies’ turns forward.',4,'tempo'],
-  ['Lullaby','Echo a rhythm to delay enemies.',6,'lullaby']
+  ['Lullaby','Echo a rhythm to delay enemies.',6,'lullaby'],
+  ['March','Match two beats for +30% party damage for two turns. Three beats also clear slow.',6,'march']
  ])skills.set(row[3],row)
  const classes={
   guardian:{name:'Guardian',school:'Protection',order:['interpose','holdfast','sweep']},
@@ -25,9 +26,20 @@ const CampaignRoster=(()=>{
   lightweaver:{name:'Lightweaver',school:'Lightweaving',order:['prism','sun','halo']},
   chronomancer:{name:'Chronomancer',school:'Time',order:['dial','haste','windup','hour']},
   alchemist:{name:'Alchemist',school:'Brews',order:['moon','storm'],stock:['balm','cinder','tea']},
-  musician:{name:'Musician',school:'Music',order:['tempo','lullaby']},
+  musician:{name:'Musician',school:'Music',order:['tempo','lullaby','march']},
   lieutenant:{name:'Lieutenant',school:'Fencing',order:['duel','bind','riposte']},
   medic:{name:'Field medic',school:'First aid',order:['dress','flare','salts']}
+ }
+ // One graph drives both story prerequisites and the practice diagrams.
+ const branches={
+  duelist:{cross:['duel'],feint:['point','cross']},
+  guardian:{sweep:['interpose']},lightweaver:{halo:['prism']},
+  chronomancer:{hour:['dial']},musician:{march:['tempo']},
+  medic:{salts:['dress']},lieutenant:{riposte:['duel']}
+ }
+ function requires(role,key){
+  const order=classes[role].order,i=order.indexOf(key)
+  return branches[role]?.[key]||(i>0?[order[i-1]]:[])
  }
  const pairs={
   mirage:['Mirage Blade','duelist','lightweaver','duel','prism','Strike through armor for 250% attack.'],
@@ -72,7 +84,7 @@ const CampaignRoster=(()=>{
  function teach(id,key){
   if(!cast[id])return false
   const path=classes[cast[id].role].order,i=path.indexOf(key)
-  if(i<0||knows(id,key)||(i&&!knows(id,path[i-1])))return false
+  if(i<0||knows(id,key)||requires(cast[id].role,key).some(k=>!knows(id,k)))return false
   book(id).push(key);sync(id);return true
  }
  function partners(key,party){
@@ -131,7 +143,7 @@ const CampaignRoster=(()=>{
   }
   return 1
  }
- return {classes,cast,skills,pairs,bind,knows,teach,teachPair,cooperative,together}
+ return {classes,cast,skills,pairs,requires,bind,knows,teach,teachPair,cooperative,together}
 })()
 
 ;(()=>{
@@ -185,11 +197,11 @@ const CampaignRoster=(()=>{
   if(!b.fast){b.cut={id:u.id,text:name,start:b.t};AUD.sfx('ok')}
   switch(id){
    case 'sweep':await Battle.lunge(u);for(const f of foes)await Battle.strike(u,f,{phys:.85,pierce:true});break
-   case 'bind':t.charge=null;t.st.rend=3;await Battle.strike(u,t,{phys:1.15});break
-   case 'riposte':u.st.riposte=2;break
+   case 'bind':if(CampaignRoster.has(u,'pursuit'))t.next+=Battle.wait(t)*.5;t.charge=null;t.st.rend=3;await Battle.strike(u,t,{phys:1.15});break
+   case 'riposte':if(CampaignRoster.has(u,'sentinel'))u.st.ward=Math.max(u.st.ward||0,1);u.st.riposte=2;break
    case 'flare':for(const f of foes){f.st.blind=2;Battle.castFx(f,'fire')}break
-   case 'dress':Battle.heal(t,95);delete t.st.poison;break
-   case 'salts':t.ko=false;t.hp=65;t.next=u.next+Battle.wait(t);Battle.castFx(t,'holy');break
+   case 'dress':if(CampaignRoster.has(u,'salve'))t.st.ward=Math.max(t.st.ward||0,1);Battle.heal(t,95);delete t.st.poison;break
+   case 'salts':t.ko=false;t.hp=Math.min(t.mhp,CampaignRoster.has(u,'revive')?120:65);t.next=u.next+Battle.wait(t);Battle.castFx(t,'holy');break
   }
   await Battle.say(name,400);return 1
  }
@@ -199,6 +211,14 @@ const CampaignRoster=(()=>{
 ;(()=>{
  const R=CampaignRoster
  const options={
+  lieutenant:[
+   ['pursuit','Pursuit','Bind also pushes the target back by half a turn.'],
+   ['sentinel','Sentinel','Riposte wards you until your next turn.']
+  ],
+  medic:[
+   ['salve','Salve','Dress wound also protects the patient until their next turn.'],
+   ['revive','Resuscitate','Salts restore 120 HP instead of 65.']
+  ],
   guardian:[
    ['resolve','Resolve','The first hit you intercept each turn restores 3 MP.'],
    ['bastion','Bastion','Holdfast also makes you intercept physical hits until your next turn, even on a late brace.']
@@ -294,7 +314,7 @@ const CampaignRoster=(()=>{
   UI.el('strong','',u.name,head);UI.el('span','',u.mp+' MP',head)
   UI.el('div',danger?'alarm':'tactic',danger?danger.name+' · '+DB.ESKILL[danger.charge.sk].name+' in '+danger.charge.t:R.passiveName(u.id)||'Choose an action.',w)
   const g=UI.el('div','skills',null,w),list=commands(u)
-  if(list.length===4)g.style.gridTemplateColumns='1fr 1fr'
+  if(list.length===5)g.style.gridTemplateColumns='repeat(3,minmax(0,1fr))'
   return new Promise(done=>{
    b.cmdResolve=done
    for(const [label,info,key] of list){
@@ -369,15 +389,18 @@ const CampaignRoster=(()=>{
    u.mp-=2;u.st.cover=1;Battle.clearCmd()
    await Battle.say(u.name+' steps in front of the party.',440);return 1
   }
-  if(id==='tempo'||id==='lullaby'){
+  if(['tempo','lullaby','march'].includes(id)){
    const cost=R.skills.get(id)[2]
    if(u.mp<cost)return null
    const hits=auto?2:await rhythm()
    if(hits==null)return null
    u.mp-=cost;Battle.clearCmd()
-   const song=id==='tempo'
+   const song=id!=='lullaby'
    for(const t of Battle.alive(song?'p':'e')){
-    if(song)t.next=Math.max(u.next,t.next-Battle.wait(t)*.16*hits)
+    if(id==='march'){
+     if(hits>=2)t.st.valor=Math.max(t.st.valor||0,t===u?3:2)
+     if(hits===3)delete t.st.slow
+    }else if(song)t.next=Math.max(u.next,t.next-Battle.wait(t)*.16*hits)
     else t.next+=Battle.wait(t)*.16*hits
    }
    if(hits===3&&R.has(u,'encore'))u.mp=Math.min(u.mmp,u.mp+3)

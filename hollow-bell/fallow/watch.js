@@ -24,11 +24,12 @@ const Watch=(()=>{
  Main.drawSky=()=>{}
  // The outer viewport supplies the field canvas. Keep the engine's overlay and battle loop.
  Field.draw=()=>{}
+ Field.personScale=1.25
  guide=()=>{}
  const sprite=spec=>Object.keys(roles).find(k=>DB.CHARS[k].spr===spec)
  const original=GFX.person
  GFX.person=(s,d,f)=>pine&&sprite(s)?ValeArt.hero(({sera:'linn',kael:'rook',mira:'mira'})[sprite(s)],d,f,null,Field.t):s?.folk?ValeArt.hero(s.folk,d,f,null,Field.t):s===DB.CHARS.brann.spr?ValeArt.hero("brann",d,f,null,Field.t):sprite(s)?ValeArt.hero(roles[sprite(s)][2],d,f,null,Field.t):original(s,d,f)
- GFX.battler=(s,p,f)=>ValeArt.hero(pine?({sera:'linn',kael:'rook',mira:'mira'})[sprite(s)]||'brann':roles[sprite(s)]?.[2]||"brann",2,f,p,Battle.B?.t)
+ GFX.battler=(s,p,f)=>ValeArt.hero(CampaignRoster.cast[sprite(s)]?.role==='musician'?'flute':pine?({sera:'linn',kael:'rook',mira:'mira'})[sprite(s)]||'brann':roles[sprite(s)]?.[2]||"brann",2,f,p,Battle.B?.t)
  DB.ESKILL.breaker={name:'Undertow',charge:2,mag:22,el:'water',all:true,tell:'draws back for a surge…'}
  DB.ESKILL.pincer={name:'Crushing claw',charge:2,phys:2.1,tell:'raises a claw…'}
  Object.assign(DB.ENEMIES.crab,{hp:72,def:18,str:24,resist:[],absorb:[],skills:[['attack',4],['pincer',3]],xp:18,gold:4})
@@ -136,7 +137,7 @@ const Watch=(()=>{
  function tap(x,y,steer){
   if(steer)return Field.steer(x,y)
   const t=Field.S*16,cam=Field.cam()
-  const o=[...Field.npcs(),...Field.map.objs].find(n=>Math.abs(x+cam.x-(n.x+.5)*t)<t*.65&&y+cam.y>(n.y-1.1)*t&&y+cam.y<(n.y+1)*t)
+  const o=[...Field.npcs(),...Field.map.objs].find(n=>Math.abs(x+cam.x-(n.x+.5)*t)<t*.65&&y+cam.y>(n.y-(n.spr?1.25:.75))*t&&y+cam.y<(n.y+1)*t)
   if(o)return fieldTap.call(Field,(o.x+.5)*t-cam.x,(o.y+.5)*t-cam.y)
   return fieldTap.call(Field,x,y)
  }

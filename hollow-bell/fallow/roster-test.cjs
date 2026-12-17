@@ -95,6 +95,27 @@ async function test(assert){
  party[0].hp=100
  assert.equal(await perform(party[2],'tempo',true),1)
  assert.equal(party[0].hp,112)
- console.log('Guardian, skill gates, passives, saves, music and all six pairs passed.')
+ const practice=BattleLab,builds=practice.initial()
+ practice.toggle('duelist',builds.duelist,'point')
+ assert.deepEqual(builds.duelist.active,['duel','cross'])
+ practice.prepareParty('duelist',builds)
+ assert.deepEqual(skillList('kael').map(row=>row[3]),['duel','cross'])
+ practice.toggle('duelist',builds.duelist,'feint')
+ assert.deepEqual(builds.duelist.active,r.classes.duelist.order)
+ for(const [role,[slot]] of Object.entries(practice.people)){
+  const branch=builds[role]
+  for(const [passive] of r.passives[role]){
+   branch.passive=passive
+   practice.prepareParty(role,builds)
+   assert.equal(Game.s.party[0],slot)
+   assert.ok(r.has({id:slot},passive))
+   for(const key of branch.active)assert.ok(r.knows(slot,key))
+   const result=await Battle.start(practice.foes,{...practice.encounter(),sim:true})
+   assert.ok(['win','lose'].includes(result))
+   assert.equal(Game.s.battles,0)
+   assert.ok(Battle.B.turns<600)
+  }
+ }
+ console.log('Guardian, skills, passives, saves, pairs and 16 practice builds passed.')
 }
 new Function('assert',code+'\n;return ('+test.toString()+')(assert)')(assert).catch(e=>{console.error(e);process.exitCode=1})
