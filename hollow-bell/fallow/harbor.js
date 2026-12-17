@@ -2,7 +2,7 @@
 const host=document.getElementById('harbor'),root=host.attachShadow({mode:'open'})
 root.append(document.getElementById('port').content.cloneNode(true))
 const $=k=>root.querySelector(k),canvas=$('canvas'),c=canvas.getContext('2d'),foot=$('footer'),modal=$('dialog')
-const images={},names=['town','eye','fin','cut','gut','city','ribs','street','ward'],places=['The ferry quay','East beach','The long strand','The wound','Inside Leviathan','The far side of the stair','The rib maze','Lamp Street','The infirmary']
+const images={},names=['town','eye','fin','cut','gut','city','ribs','street','ward','cellar','race'],places=['The ferry quay','East beach','The long strand','The wound','Inside Leviathan','The far side of the stair','The rib maze','Lamp Street','The infirmary','The cider cellar','The old millrace']
 let S,clock=0,X=0,Y=0,W=480,H=320,trail=[],locked=true,drag=null,bolt=-10,opening=true,last=0,dialogue=false,signal=0
 const saveKey='fallow-2',sleep=n=>new Promise(r=>setTimeout(r,n))
 const init=()=>({m:0,x:205,y:204,step:0,heard:false,crabs:false,line:false,bottle:2,see:false,body:false,door:false})
@@ -30,7 +30,13 @@ function audio(){
  air.gain.setTargetAtTime(S.quiet&&m>=4?.001:AUD.vol.sfx*(m>=4?.008:m===0?.042:.11+.045*Math.sin(beat*.4)),ac.currentTime,.5)
  if(S.pine){
  air.gain.value=.001
- if(plate==='dark')return
+ if(plate==='dark'||plate==='arrival')return
+ if(m>=9){
+  if(a%4===0)tone([98,87,73,82][a>>2],2.1,.045)
+  if(a%2===1)tone([392,294,233,220,196,233,220,196][a>>1],.34,.038,'triangle')
+  if(m===10&&!S.bell&&a===0)tone(880,.8,.046)
+  return
+ }
  if(plate==='flowering'){if(a%4===0)for(let f of [110,165,247,330])tone(f,4,.05);return}
  if(a%4===0)tone([147,196,110,165][a>>2],2.3,.06)
  if(!(a%2))tone([440,587,659,740,659,440,494,392][a>>1],1.25,.032,'triangle')
@@ -303,6 +309,7 @@ function points(){
  if(S.final)return a
  if(S.ashore){put('splinter',230,158,'A splinter');return a}
  if(S.farewell){if(S.returning)put('breach',224,298,'To the shore');else put('leave',66,286,'Leave the city');return a}
+ if(S.m>=9){for(const [id,x,y] of targets())put(id,16*x+8,16*y+8,id);return a}
  if(S.m>=6){locations(put);return a}
  if(S.m===1){
  put('boat',49,244,'Overturned skiff')
@@ -323,6 +330,59 @@ function points(){
 // Chapter I uses the existing mill district, original party and field services.
 let plate=null,plateAt=0
 function stillFrame(key){plate=key;plateAt=clock}
+// Project the king behind the pine ridge. Trace its skyline once at load,
+ // keeping the spire and each treetop in front of the antlers.
+let ridge=null
+function procession(t,w,h){
+ const ease=x=>{x=clamp(x,0,1);return x*x*(3-2*x)}
+ if(!ridge){
+  const [a,g]=GFX.canvas(800,1200)
+  g.drawImage(images.valley,0,0,800,1200)
+  const data=g.getImageData(0,0,800,1200).data
+  ridge=new Path2D();ridge.moveTo(0,0)
+  for(let x=0;x<800;x++){
+   let y=510
+   while(y<656&&data[(800*y+x)*4]>144)y++
+   ridge.lineTo(x/2,y/2)
+  }
+  ridge.lineTo(400,0);ridge.closePath()
+ }
+ const rise=ease((t-.45)/6.5),approach=ease((t-3.4)/6.8),bow=ease((t-8)/2.4)
+ const step=t*3.4,walk=1-bow
+ const zoom=Math.max(w/400,h/600)*(1+.16*approach)
+ const shake=walk*Math.exp(-((t%1.85)*8))*2.5*Math.sin(t*42)
+ c.save();c.translate(w*.5,h*.51);c.scale(zoom,zoom);c.translate(-200,-302+shake+28*approach)
+ c.imageSmoothingEnabled=true
+ c.drawImage(images.valley,0,0,400,600)
+ c.save();c.clip(ridge)
+ const size=235+approach*260
+ const px=258-102*rise+18*bow+walk*Math.sin(step*.5)*4
+ const py=321-231*rise+size*.5-175*approach+26*bow+walk*4*Math.cos(step)
+ c.save();c.translate(px,py)
+ c.rotate(.08*(1-rise)-.11*bow+.018*Math.sin(step)*walk)
+ c.drawImage(images.stag,-size*.37,-size*.5,size,size*1402/1122)
+ glow(-1,0,9+4*bow,'#ffbd4477')
+ c.restore()
+ for(let i=0;i<13;i++){
+  const f=t-2.1-i*.08
+  if(f<=0)continue
+  const x=202+(i%2?1:-1)*(i*4+f*(19+i)),y=302-f*(17+i*2)+7*Math.sin(i)
+  const flap=3*Math.sin(13*f+i)
+  c.strokeStyle='#472842';c.lineWidth=1.1;c.beginPath();c.moveTo(x-4,y-flap);c.lineTo(x,y);c.lineTo(x+4,y-flap);c.stroke()
+ }
+ c.restore()
+ c.fillStyle='rgba(40,17,50,'+(.23*approach)+')';c.fillRect(0,320,400,280)
+ for(let i=0;i<75;i++){
+  const f=t-3-i*.044
+  if(f<0)continue
+  c.save();c.translate((i*103+29*f+14*Math.sin(i+f))%400,(300+i*17%160+f*(13+i%19))%650)
+  c.rotate(i+2*f);c.fillStyle=i%2?'#ffd6ad':'#ff939c'
+  c.beginPath();c.ellipse(0,0,1+i%3,.7+.5*Math.sin(f*5+i),0,0,7);c.fill();c.restore()
+ }
+ c.restore()
+}
+
+
 function illustration(){
  const w=canvas.width,h=canvas.height,t=clock-plateAt
  c.setTransform(1,0,0,1,0,0);c.fillStyle='#070914';c.fillRect(0,0,w,h)
@@ -330,33 +390,122 @@ function illustration(){
   c.fillStyle='#dcae72';c.textAlign='center';c.font='italic '+Math.floor(w/21)+'px Georgia'
   c.fillText(S.met?'That night':'Pinefield',w/2,h*.49);return
  }
- const im=images[plate==='memory'?'breakfast':plate],k=plate==='memory'?2:1
- const z=Math.max(w/im.width,h/im.height)*k
- const x=(w-im.width*z)/2,y=clamp(h*.45-im.height*z*(plate==='memory'?.205:.46),h-im.height*z,0)
- c.save();c.globalAlpha=clamp(t/(plate==='memory'?3:.85),0,1)
+ if(plate==='arrival'){procession(t,w,h);return}
+ const im=images[plate],z=Math.max(w/im.width,h/im.height)
+ const x=(w-im.width*z)/2,y=clamp(h*.45-im.height*z*(plate==='breakfast'?.29:.46),h-im.height*z,0)
+ c.save();c.globalAlpha=clamp(t/.8,0,1)
  c.imageSmoothingEnabled=true;c.drawImage(im,x,y,im.width*z,im.height*z)
- if(plate==='memory'){
-  const g=c.createRadialGradient(w*.5,h*.47,0,w*.5,h*.47,h*.52)
-  g.addColorStop(0,'#130b1600');g.addColorStop(1,'#070914');c.fillStyle=g;c.fillRect(0,0,w,h)
- }
  c.restore()
 }
+// Slate strips between the vats, then two timber crossings over the millrace.
+function millRows(m){
+ return Array.from({length:20},(_,y)=>Array.from({length:30},(_,x)=>{
+  const between=(l,r)=>x>=l&&x<=r
+  const walk=m===9?
+    (y>=2&&y<=4&&between(13,16))||(y===4&&between(1,28))||
+    (y>=5&&y<=13&&(between(6,6)||between(23,23)))||
+    (y>=13&&y<=15&&between(1,27))||(y>=16&&y<=17&&(between(1,11)||between(17,26)))||
+    (y>=16&&between(13,15)):
+    (y>=3&&y<=5&&(between(8,11)||between(18,21)))||
+    (y===5&&between(8,25))||(y===14&&between(4,25))||
+    (y>=6&&y<=18&&(between(y<7?6:y>14?5:3,11)||between(18,y>11?25:26)))
+  return walk?'.':'#'
+ }).join(''))
+}
+function targets(){
+ if(S.m===9)return [
+  ['upstairs',14,18],['tunnelDown',14,2],
+  ...(!S.west?[['west',6,9]]:[]),...(!S.east?[['eastPack',23,11]]:[]),
+  ...(!S.tonic?[['tonic',2,4]]:[]),...(!S.cache?[['cache',26,16]]:[])]
+ return [['backUp',5,15],...(!S.bell?[['nest',24,5],...(!S.wheel?[['wheel',8,4]]:[]),...(!S.scouts?[['scouts',22,14]]:[])]:[])]
+}
+function millGoal(){
+ if(S.m===9)return S.bell?'upstairs':!S.west?'west':!S.east?'eastPack':'tunnelDown'
+ return S.bell?'backUp':'nest'
+}
+function millHint(){
+ if(S.m===9)return S.bell?'Take the south stairs back to Pinefield.':S.west&&S.east?'Follow the bell through the north arch.':'Clear both aisles beside the vats. '+(+!!S.west + +!!S.east)+' of 2 clear.'
+ return S.bell?'Back to the stairs on the southwest bank.':'Find the bell in the northeast nest.'+(S.wheel||S.scouts?' The white rat is alone.':' Turn the wheel or fight the pack on the lower bridge to cut off help.')
+}
+function millArt(t){
+ if(S.m===10){
+  for(let i=0;i<50;i++){
+   const y=(i*47+t*38)%320
+   if(y<56||y>68&&y<106||y>207&&y<254)continue
+   c.fillStyle='#c9fff764';c.fillRect(214+(i*67)%50,y,2+i%6,.8)
+  }
+  if(S.wheel)glow(154,54,13,'#fce47988')
+ }else for(const x of [129,351])for(const y of [99,175])glow(x,y,20+Math.sin(t*3+x+y)*3,'#ffad365a')
+ for(const [id,x,y] of targets()){
+  const i=({west:0,eastPack:1,scouts:2,nest:3})[id]
+  if(i==null)continue
+  const w=i===3?39:26,v=t*2+x
+  c.save();c.translate(16*x+8+Math.sin(v)*2,16*y+14+Math.sin(v*2)*.7)
+  if(x>12)c.scale(-1,1)
+  c.fillStyle='#110d2288';c.beginPath();c.ellipse(0,0,w*.42,2,0,0,7);c.fill()
+  c.drawImage(GFX.monster('mill'+i,null,96),-w/2,-w,w,w);c.restore()
+ }
+}
+async function ratFight(id){
+ const index={west:4,eastPack:5,scouts:6,nest:S.wheel||S.scouts?7:8}[id]
+ if(id==='nest'&&!S.wheel&&!S.scouts&&await choice('The nest','Two more are watching the lower bridge. Take on all three?',['Fight','Back away']))return
+ save()
+ Watch.show(canvas,images)
+ let result
+ try{result=await Watch.fight(index)}finally{Watch.hide(S);resize()}
+ if(result!=='win'){await say('Rook|We can get back to the stairs. Let’s catch our breath.');return}
+ if(id==='nest'){
+  S.bell=true;tone(880,1)
+  await say('Linn|There’s the bell! It was caught on her whiskers.','Rook|Is the ribbon any good?','Linn|If you don’t mind teeth marks.')
+ }else{
+  S[id==='eastPack'?'east':id]=true
+  if(id==='scouts')return say('Rook|That’s the last of the little ones.')
+  tone(880,.8,.09);tone(880,.6,.05,'sine',.28)
+  if(S.west&&S.east)await say('Rook|There it is again. Down by the old wheel.','Linn|It sounds like my little silver bell.')
+  else await say('Linn|Red silk. They’ve been lining their nests with it.')
+ }
+}
+async function millEvent(id){
+ switch(id){
+ case 'west':case 'eastPack':case 'scouts':case 'nest':return ratFight(id)
+ case 'tonic':case 'cache':
+  S[id]=true;addItem(id==='tonic'?'potion':'ether');return say(id==='tonic'?'First aid box|Found a potion.':'Behind a loose board|Found an ether.')
+ case 'tunnelDown':
+  if(!S.west||!S.east)return say('Rook|We’ll have rats in the apples again by the time we come back. Let’s finish up here.')
+  await transition(()=>moveTo(10,104,264));break
+ case 'wheel':
+  if(S.scouts)return say('Linn|The lower bridge is clear. Leave the sluice shut.')
+  if(await choice('Sluice release','Open the sluice to scare the pack away? You’ll miss the fight and its rewards.',['Release','Leave it']))return
+  S.wheel=S.scouts=true;tone(93,1.8,.12,'triangle',0,35);Field.shakeT=.6
+  await wait(1000);return say('Rook|Look at them go! Straight out the drain.')
+ case 'backUp':await transition(()=>moveTo(9,232,72));break
+ case 'upstairs':
+  await transition(()=>{S.m=0;pineMap()})
+  if(S.bell&&!S.paid){S.paid=true;healAll();await say('Mrs. Vale|Put your boots outside. I’ve got cake cooling on the sill.','Linn|You remembered.','Mrs. Vale|I’ve baked you one every Flowering since Rook brought you home. Sit down.','Plum cake|HP and MP restored.')}
+  break
+ }
+}
+
+
 const festival=[
  ['tailor',7,24,'tailor'],['dance',20,15,'dancer'],['flowers',12,25,'florist'],
  ['pipe',27,14,'flute'],['baker',4,14,'soup'],['aunt',30,27,'keeper'],
  ['peddler',16,9,'vendor'],['guard',20,31,'porter'],['masks',24,21,'dancer'],['singer',6,15,'dancer'],['ribbon',14,16,'dancer'],['market',18,21,'florist'],['mill',13,14,'flute']
 ]
-function pineGoal(){return S.finished?null:S.night?'road':S.met?'home':!S.mask?'tailor':'stand'}
+function pineGoal(){if(S.m>=9)return millGoal();if(!S.mask&&!S.met&&!S.bell)return 'aunt';return S.finished?null:S.night?'road':S.met?'home':!S.mask?'tailor':'stand'}
 function pineHint(){
+ if(S.m>=9)return millHint()
+ if(!S.mask&&!S.met&&!S.bell)return 'Mrs. Vale needs help at the cider house next door, by the laundry.'
  if(S.finished)return 'The first pilgrims have set out for Glenfell. End of Chapter I.'
  if(S.night)return 'Meet the pilgrims at the south gate.'
  if(S.met)return 'Walk home with Rook. The house is east of the millrace, by the laundry.'
- if(!S.mask)return 'Pick up the festival masks from Aunt Vi outside the inn, across the lower bridge.'
+ if(!S.mask)return 'Collect your antler crowns from Aunt Vi outside the inn, across the lower bridge.'
  return 'Watch the procession from the mill bridge. Try the flower stall or the masked fencer before you go.'
 }
 function pinePoints(){
  const m=Field.map
  m.dusk=!!S.met&&!S.night
+ Game.s.flags.crowns=!!S.mask&&!S.night
  m.npcs=festival.filter(([id])=>!S.met||['aunt','guard','tailor','pipe'].includes(id)).map(([id,x,y,folk])=>({id,x,y,spr:{folk},dir:0,still:true}))
  m.objs=S.finished?[]:S.night?[{id:'road',x:11,y:34}]:S.met?[{id:'home',x:28,y:27}]:S.mask?[{id:'stand',x:10,y:15}]:[]
 }
@@ -364,33 +513,35 @@ function pineMap(){
  const m=MAPS.monastery
  m.name='Pinefield';m.dusk=false;m.chests={};m.links={}
  Object.assign(Field,{map:m,px:S.px??27,py:S.py??27,dir:2,from:null,trail:[],pending:null,path:[],badTap:null})
- Field.trail=[[Field.px+1,Field.py,2]]
+ Field.trail=[]
  $('header b').textContent='The Gods of Summer'
  pinePoints()
+ for(const [u,v] of [[1,0],[-1,0],[0,1],[0,-1]])if(!Field.blocked(Field.px+u,Field.py+v)){Field.trail=[[Field.px+u,Field.py+v,2]];break}
 }
 async function chapter(){
  stop();locked=true;opening=false;audio();resize()
  $('aside').hidden=true;$('header').hidden=foot.hidden=false
- const rescue={instruments:!!S.case,shard:true}
+ const rescue=S.rescue||{instruments:!!S.case,shard:true}
  S={...init(),pine:true,rescue};Watch.start(S,id=>queued=id);controls()
- newGame();joinChar('kael');Game.s.map='monastery';Game.s.gold=8;S.partyData=Game.s
+ newGame();joinChar('kael');Game.s.map='monastery';Game.s.gold=8;Game.s.inv.ether=1;Game.s.inv.feather=1;S.partyData=Game.s
  pineMap();$('h2').textContent='Pinefield · Several days later'
- stillFrame('memory');await wait(2900)
- await say('A boy|I got her to look at me! Mum, come see!','A boy|Here. Follow my finger. Where’s Rook?')
- stillFrame('dark');await wait(920);stillFrame('breakfast');await wait(1150)
- await say('Rook|Linn. Hey. Eyes over here.','Linn|I’m trying to work out how you sewed your sleeve to the pocket.','Rook|I was up quite late.')
- await say('Linn|How much of your entry money did you spend on this?','Rook|I can still enter.','Linn|And eat?','Rook|That’s why I’m having two breakfasts.')
+ stillFrame('breakfast');await wait(750)
+ await say('Rook|Happy Finding Day. I saved you the last of the plum jam.','Linn|It’s on your toast.','Rook|This is your toast.')
+ await say('Linn|Did you really find me under the plum tree?','Rook|Apple. You were eating a plum. You spat the stone into my hand.','Linn|My first present to my big brother.')
+ await say('Linn|Hold still. You’ve sewn the pocket shut. How much of your entry money went on this coat?','Rook|I can still enter.','Linn|And eat?','Rook|That’s why I’m having two breakfasts.')
  const trim=await choice('The tournament coat','There’s just enough braid left for the cuff.',['Stitch a little sun','Hide a tiny sword'])
  S.trim=trim?'sword':'sun'
- await say(trim?'Linn|A sword. So you remember what you went there for.':'Linn|A sun. For luck.','Rook|You’re coming to Rookfield to watch me, aren’t you?','Linn|And leave Aunt Vi with the whole shop? Ask me again when you’ve won a round.','Rook|Come on. She’s keeping our masks under the counter.')
+ await say(trim?'Linn|A sword. So you remember what you went there for.':'Linn|A sun. For luck.','Rook|You’re coming to Rookfield to watch me, aren’t you?','Linn|And leave Aunt Vi with the whole shop? Ask me again when you’ve won a round.','Rook|Mrs. Vale’s at the window. She’s waving a broom at us.')
  stillFrame(null);hud()
 }
 async function fair(id){
  switch(id){
  case 'tailor':
-  if(S.met)return say('Aunt Vi|I’ve been making these masks for fifty years. I don’t know how to make one like that.')
+  if(!S.bell&&!S.mask&&!S.met)return say('Aunt Vi|I’ve got the antlers ready. Mrs. Vale took the ribbons home to sew on your silver bell. Go see what’s keeping her.')
+
+  if(S.met)return say('Aunt Vi|I’ve been making these crowns for fifty years. I don’t know how to make one like that.')
   if(S.mask)return say('Aunt Vi|From the mill bridge you’re just about level with his nose. Hold tight to the rail.')
-  await say('Aunt Vi|Rook, bend down. You’ve grown since I cut this cord.','Linn|You’ve put the antlers on backwards.','Rook|That’s the way he’s wearing them on the sign.','Aunt Vi|The sign’s looking at you, dear.')
+  await say('Aunt Vi|Oh, Linn. Your bell! I’ve stitched it onto a new ribbon for you. Happy Finding Day.','Aunt Vi|Rook, bend down. You’ve grown since I cut this cord.','Linn|You’ve put the antlers on backwards.','Rook|That’s the way he’s wearing them on the sign.','Aunt Vi|The sign’s looking at you, dear.')
   S.mask=true;pinePoints()
   await say('Aunt Vi|There. A perfect pair on each of you. Go enjoy yourselves. I’ve saved your place on the mill bridge.');break
  case 'dance':case 'flowers':{
@@ -409,7 +560,14 @@ async function fair(id){
   break}
  case 'pipe':return say(S.met?'Piper|I was halfway through the second verse when I realized I was playing alone.':'Piper|When you hear the low note, duck. Last year he took the roof off the clock shop.')
  case 'baker':return say('Baker|I saw you take that second roll, Rook.','Rook|I left a copper.','Baker|I saw that too. They’re two.')
- case 'aunt':return say(S.met?'Laundress|All that blossom on the sheets. I was going to shake it off. I think I’ll leave it.':'Laundress|Your brother borrowed my good shears. I’d like to see them again before winter.')
+ case 'aunt':
+  if(S.bell||S.mask||S.met)return say('Mrs. Vale|There’s another slice on the sill for you. And Rook, bring back my good shears.')
+  if(!S.job)await say('Mrs. Vale|Rats in the cider cellar. One ran off with the ribbon off your crown. A great white brute, jingling all the way.','Linn|My bell was on that!','Mrs. Vale|Can you two clear them out before they spoil the whole pressing?')
+  S.job=true
+  if(await choice('Mrs. Vale’s cellar','Take the stairs down beside the press?',['Go down','Later']))return
+  await transition(()=>moveTo(9,232,280))
+  if(!S.visitedMill){S.visitedMill=true;await say('Rook|One on each side. Pick an aisle.','Linn|If you snag that coat on a nail, you’re mending it yourself.')}
+  break
  case 'peddler':return say('Peddler|Glenfell tomorrow. I follow the King as far as the capital every year. Best business I do.')
  case 'guard':return say('Porter|If you’re walking with us, be at the south gate at first light.')
  case 'singer':return say('Singer|I sing the high part. My dad used to lift me up on his shoulders so the King could hear me.')
@@ -420,11 +578,11 @@ async function fair(id){
  case 'stand':
   if(await choice('The mill bridge','The piper raises his flute. Stay for the procession?',['Stay','Explore']))return
   Field.dir=1;await wait(950)
-  await say('Rook|Can you see over my shoulder?','Linn|I could if you’d take those things off.')
-  tone(86,3,.18,'sine',0,38);await wait(1750)
-  stillFrame('flowering');await wait(2900)
+  await say('Rook|Can you see over my shoulder?','Linn|If you move one antler about an inch to the left.')
+  await transition(()=>stillFrame('arrival'))
+  for(let i=0;i<5;i++){tone(86,1.6,.14,'sine',0,31);tone(49,.76,.065,'triangle',.19,29);await wait(1850)}
   await say('Linn|Rook. His antler.','Rook|It’s broken clean off.')
-  await wait(1200)
+  await transition(()=>stillFrame('flowering'));await wait(950)
   await say('Rook|Linn?','Linn|He’s looking at me.')
   await wait(2100);await transition(()=>{stillFrame(null);S.met=true;pinePoints()});await wait(1300)
   await say('Rook|You’ve bent the rail.','Linn|I didn’t know I was holding it.','Rook|Give me your hand. Let’s go home.');break
@@ -447,7 +605,7 @@ async function fair(id){
 
 function hud(){
  refresh();locked=false;foot.onclick=null;foot.style.fontSize=Game.opts.big?'21px':'';Field.busy=false
- $('h2').textContent=S.pine?'Pinefield':S.m?places[S.m]:places[0]+' · '+compass(Watch.target(S.step))
+ $('h2').textContent=S.m?places[S.m]:S.pine?'Pinefield':places[0]+' · '+compass(Watch.target(S.step))
  foot.innerHTML='<b>'+(S.done?'Prologue complete':'On foot')+'</b><p>'+journal()+'</p><small>'+(S.done?'The Gods of Summer · Fallow Harbor':'Tap to walk　·　Hold to steer　·　Menu for supplies')+'</small>'
  if(S.done)btn(foot,'Chapter I · The Flowering',chapter)
  if(S.done||S.finished)btn(foot,'Back to arcade',()=>location.href='../index.html')
@@ -468,7 +626,7 @@ function wait(ms){foot.innerHTML='';return sleep(ms)}
 
 async function encounter(id){
  locked=true;stop()
- if(S.pine){await fair(id);hud();return}
+ if(S.pine){if(S.m>=9)await millEvent(id);else await fair(id);hud();return}
  if(id.startsWith('bed')){
  const i=Number(id[3])
  if(!S.doses[i]){
@@ -705,7 +863,7 @@ async function battle(index){
 const maps={}
 function mapFor(m){
  if(maps[m])return maps[m]
- const rows=m===7?lampRows:Array.from({length:20},(_,y)=>Array.from({length:30},(_,x)=>{
+ const rows=m>=9?millRows(m):m===7?lampRows:Array.from({length:20},(_,y)=>Array.from({length:30},(_,x)=>{
   for(let i=2;i<16;i+=4)for(let j=2;j<16;j+=4)if(ok(x*16+i,y*16+j))return '.'
   return '#'
  }).join(''))
@@ -760,7 +918,7 @@ function controls(){
  const townArrival=Field.arrive
  Field.interact=p=>{queued=p.npc?.id||p.obj?.id}
  Field.arrive=function(){
-  if(S.pine){S.px=this.px;S.py=this.py;if(!this.path.length)save();return}
+  if(S.pine&&!S.m){S.px=this.px;S.py=this.py;if(!this.path.length)save();return}
   if(!S.m)return townArrival.call(this)
   queued=arrive()
  }
@@ -854,7 +1012,7 @@ function draw(dt){
  }
  if(drag&&!locked&&clock-drag.start>.31)Watch.tap(drag.e.offsetX,drag.e.offsetY,true)
  // Scale is device-dependent only. Cinematic framing ends before input resumes.
- Field.forceS=Math.max(2,Math.round(w/80)/2,h/320,w/480)
+ Field.forceS=Math.max(1.5,Math.round(w/106)/2,h/(S.m?320:576),w/(S.m?480:624))
  if(shot()){
   const k=clamp((clock-S.stairTime)/1.2,0,1)
   const height=S.final?300:S.seaward?148:S.stairTime?244-116*k:S.m===5?172+view()*148:285
@@ -904,7 +1062,7 @@ function paint(m,t,view){
  if(!S.body)drawPerson('keeper',232,170,1,false,true)
  if(!S.crabs)Detail.shore(c,t)
  }
- if(m>=6)dungeonArt(m,t)
+ if(m>=9)millArt(t);else if(m>=6)dungeonArt(m,t)
  if(m===5&&S.view){
   const water=c.createLinearGradient(0,186,0,258)
   water.addColorStop(0,'#10365400');water.addColorStop(.6,'#194667cb');water.addColorStop(1,'#153553f0')
@@ -927,7 +1085,7 @@ function markers(m){
  const goal=objectiveId()||[S.step===0?'pilot':S.step===1?'soup':'east',S.see?'east':null,S.line?'east':'fin',S.crabs?S.body?'east':'body':'fight',S.door?'east':S.checked||S.woman?'rail':'dead'][m]
  for(const p of [...Field.npcs(),...Field.map.objs]){
   if(!m&&p.id==='east'&&S.step<3)continue
-  const x=p.x*16+8,y=p.y*16-(p.spr?12:0),key=p.id===goal
+  const x=p.x*16+8,y=p.y*16-(p.spr?12:['west','eastPack','nest','scouts'].includes(p.id)?13:0),key=p.id===goal
   if(key&&(x<X+5||x>X+W-5||y<Y+5||y>Y+H-5)){
    const a=clamp(x,X+11,X+W-11),b=clamp(y,Y+12,Y+H-12)
    c.save();c.translate(a,b);c.rotate(Math.atan2(y-b,x-a));glow(0,0,12,'#110f1be0');c.fillStyle='#ffe190';c.font='bold 17px sans-serif';c.fillText('›',-4,5);c.restore()
@@ -958,19 +1116,23 @@ function begin(state){
  audio();opening=false;$('aside').hidden=true;$('header').hidden=foot.hidden=false;S=state||init();resize()
  Watch.start(S,id=>{queued=id});controls()
  if(S.done&&!S.final){S.heard=S.body=S.crabs=S.see=true;S.done=false;S.view=true;S.step=8;Game.s.party=['mira','kael'];moveTo(5,244,295)}
- if(S.pine){Game.s.map='monastery';pineMap()}
+ if(S.pine){Game.s.map='monastery';if(!S.m)pineMap();else $('header b').textContent='The Gods of Summer'}
  if(S.view)signal=-10
  hud()
 }
 async function boot(){
  S=init()
- await Promise.all([...names,'faces','foes','soldiers','reef','folk','siblings','relics','flowering','breakfast'].map(async k=>{
+ await Promise.all([...names,'faces','foes','soldiers','reef','folk','siblings','relics','flowering','breakfast','rats','valley','stag'].map(async k=>{
  let a=images[k]=new Image();a.src='../hollow-bell/'+(k==='foes'?'art/':'fallow/')+k+'.webp';await a.decode()
  }))
  Detail.install(images);Watch.portraitSheet(images.faces);let root=$('#buttons'),state=read();root.innerHTML=''
  if(state?.final)btn(root,'Chapter I · The Flowering',()=>{S=state;chapter()})
- if(state&&!state.final)btn(root,state.pine?'Continue · Pinefield':state.done?'Continue · Lamp Street':'Continue',()=>begin(state))
- if(!state?.final&&!state?.pine)btn(root,'Start at Chapter I',()=>{if(!state||confirm('Skip the rescue and start a new save in Pinefield?'))chapter()})
+ if(state&&!state.final)btn(root,state.pine?'Continue · '+(state.m?places[state.m]:'Pinefield'):state.done?'Continue · Lamp Street':'Continue',()=>begin(state))
+ if(!state?.final)btn(root,state?.pine?'Restart Chapter I':'Start at Chapter I',()=>{
+  if(state&&!confirm(state.pine?'Restart from Finding Day breakfast? Your chapter progress will be replaced.':'Skip the rescue and start a new save in Pinefield?'))return
+  if(state?.pine)S=state
+  chapter()
+ })
  btn(root,'Begin prologue',()=>{if(state&&!state.final&&!confirm('Start again from the ferry quay?'))return;begin()})
  resize();new ResizeObserver(resize).observe(canvas);requestAnimationFrame(frame)
 }

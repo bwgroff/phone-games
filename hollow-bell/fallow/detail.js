@@ -49,7 +49,8 @@ const Detail=(()=>{
    if(row<0)return oldHero(id,d,f,pose,t)
    const side=d>=2,col=n>=2?n-2:n<0&&row>=4?(row-4)%4:side?(f||pose==='attack'?1:2):d?3:0
    const flip=(row<4||n===0||n===1)&&(d===3||!side&&f===2)
-   const key=[row,col,flip,!!f,pose].join()
+   const crown=(n===0||n===1)&&!pose&&Game.s?.flags?.crowns
+   const key=[row,col,flip,!!f,pose,crown].join()
    if(frames.has(key))return frames.get(key)
    const [a,g]=GFX.canvas(48,pose?39:72)
    g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high'
@@ -59,6 +60,10 @@ const Detail=(()=>{
    if(pose==='hurt')g.rotate(.16)
    if(n>=0)g.drawImage(imgs.siblings,384*col,[0,335,677][Math.min(2,n)],384,335,-18,-34,36,34)
    else g.drawImage(row>=3?imgs.folk:imgs.soldiers,384*col,[4,344,686][row>=3?Math.floor(row/4):row],384,330,-18,-34,36,34)
+   if(crown){
+    g.drawImage(imgs.siblings,464,679,224,65,side?-11:-10,-35,20,7)
+    g.fillStyle='#ffcb6a';g.fillRect(side?-6:-5,-29,10,1)
+   }
    frames.set(key,a);return a
   }
  }
@@ -71,6 +76,14 @@ const Detail=(()=>{
  const cache=new Map(),fallback=GFX.monster
  GFX.monster=(tpl,pal,size)=>{
   if(tpl==='dancer'||tpl==='florist')return ValeArt.hero(tpl,0,0)
+  if(imgs&&tpl.startsWith('mill')){
+   const key=tpl+':'+size
+   if(cache.has(key))return cache.get(key)
+   const [a,g]=GFX.canvas(size,size)
+   const [x,y,w,h]=[[32,136,558,222],[696,65,762,280],[0,475,628,432],[632,400,904,546]][Number(tpl.slice(4))]
+   g.imageSmoothingEnabled=true;g.drawImage(imgs.rats,x,y,w,h,0,size-size*h/w,size,size*h/w)
+   cache.set(key,a);return a
+  }
   if(!imgs)return fallback(tpl,pal,size)
   let i=tpl==='shell'?3:tpl==='eel'?2:0
   const key=i+'-'+size
@@ -136,13 +149,14 @@ const Detail=(()=>{
  const partyUI=Battle.renderParty
  Battle.renderParty=function(){
   partyUI.call(this)
-  if(!this.B.fast)for(const u of this.B.party){
+  if(!Watch.isPine()&&!this.B.fast)for(const u of this.B.party){
    const img=document.querySelector('#bparty img[src="'+portrait(u.id)+'"]')
    if(img&&Watch.faces[u.id])img.srcset=Watch.faces[u.id]
   }
  }
  const autoBase=Battle.autoAct
  Battle.autoAct=function(u){
+  if(Watch.isPine())return autoBase.call(this,u)
   let foes=this.alive('e')
   if(this.B.notes>=2&&foes.some(f=>f.charge))return perform(u,'hush',true)
   if(u.id==='brann')return autoBase.call(this,u)

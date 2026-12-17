@@ -20,7 +20,7 @@ const Watch=(()=>{
  const sprite=spec=>Object.keys(roles).find(k=>DB.CHARS[k].spr===spec)
  const original=GFX.person
  GFX.person=(s,d,f)=>pine&&sprite(s)?ValeArt.hero(sprite(s)==='sera'?'linn':'rook',d,f,null,Field.t):s?.folk?ValeArt.hero(s.folk,d,f,null,Field.t):s===DB.CHARS.brann.spr?ValeArt.hero("brann",d,f,null,Field.t):sprite(s)?ValeArt.hero(roles[sprite(s)][2],d,f,null,Field.t):original(s,d,f)
- GFX.battler=(s,p,f)=>ValeArt.hero(roles[sprite(s)]?.[2]||"brann",2,f,p,Battle.B?.t)
+ GFX.battler=(s,p,f)=>ValeArt.hero(pine?(sprite(s)==='sera'?'linn':'rook'):roles[sprite(s)]?.[2]||"brann",2,f,p,Battle.B?.t)
  for(const [id,[name,role]] of Object.entries(roles))Object.assign(DB.CHARS[id],{name,role})
  schools.mira=['Orders','Rain · Holdfast · Haste']
  schools.sera=['Fieldcraft','Flame · Mend · Prism']
@@ -66,6 +66,16 @@ const Watch=(()=>{
  Object.assign(DB.ENEMIES.eel,{name:'Carrion eel',hp:86,str:26,mag:17,absorb:[],skills:[['attack',3],['breaker',4]],xp:25,gold:6})
  DB.ENEMIES.breakshell={...DB.ENEMIES.crab,name:'The Breakshell',tpl:'shell',hp:670,boss:true,scale:1.4,def:23,str:40,mag:25,spd:17,skills:[['pincer',3],['attack',3],['breaker',2]],xp:50}
  const forms=[['crab','crab'],['eel','crab'],['eel','eel'],['breakshell']]
+ DB.ESKILL.gnash={name:'Gnaw',charge:2,phys:2.1,tell:'bares her teeth…'}
+ const packs=[
+  ['brown','Cider rat',43,8,13,9],['grey','Rafter rat',55,9,17,12],
+  ['black','Mill guard',76,13,14,17],['white','Bell Thief',253,16,15,46]
+ ]
+ packs.forEach(([id,name,hp,str,spd,xp],i)=>{
+  DB.ENEMIES[id]={...DB.ENEMIES.wolf,name,tpl:'mill'+i,hp,str,spd,xp,gold:i+2,boss:i===3,scale:i===3?1.6:1,
+   skills:i===3?[['attack',3],['gnash',5]]:[['attack',4],['bite',2]],weak:i%2?['ice']:['fire']}
+ })
+ forms.push(['brown','brown'],['grey','brown'],['black','grey'],['white'],['white','brown','grey'])
  function start(state,act){
   prepare(4103);joinChar('mira')
   if(state.partyData)Game.s=state.partyData
@@ -160,7 +170,7 @@ const Watch=(()=>{
   return 'lose'
  }
  async function fight(index,sim=false,inside=false){
-  return Battle.start(forms[index],{sim,boss:index===3,noflee:true,backdrop:index===3?'monastery':inside||index?'ruins':'lake'})
+  return Battle.start(forms[index],{sim,boss:index===3||index>=7,noflee:true,backdrop:index>=4?'cave':index===3?'monastery':inside||index?'ruins':'lake'})
  }
  async function menu(text,config){
   Game.mode='menu';Field.path=[];Field.pending=null
@@ -175,7 +185,7 @@ const Watch=(()=>{
    if(k==='Save')break
    if(k==='Combat guide'){
     const [panel]=Menu.frame()
-    await UI.choose(pine?'Festival games':'Watch detail',[{label:'Close'}],{parent:panel,back:false,desc:pine?'Try the festival games. Linn picks out the odd color. Rook matches the angle of each blade.':'Strike restores 3 MP and adds a note. Breakwater sweeps the pack. Bind cancels a charge. Riposte counters a physical hit. Jory treats wounds and revives fallen allies. Tallis can interrupt a charge with three Duel matches. Holdfast wards the party. Spend two Chime notes on Hush to stop all charges, or three for Refrain or Finale.'})
+    await UI.choose(pine?'Festival games':'Watch detail',[{label:'Close'}],{parent:panel,back:false,desc:pine?'Strike restores 3 MP and adds a Chime note. Alternate Flame and Frost to double the second hit. Hush stops a charge for two notes. Try Prism and Duel to earn extra damage.':'Strike restores 3 MP and adds a note. Breakwater sweeps the pack. Bind cancels a charge. Riposte counters a physical hit. Jory treats wounds and revives fallen allies. Tallis can interrupt a charge with three Duel matches. Holdfast wards the party. Spend two Chime notes on Hush to stop all charges, or three for Refrain or Finale.'})
     panel.remove()
    }else await Menu[k.toLowerCase()]()
   }
@@ -196,7 +206,7 @@ const Watch=(()=>{
   AUD.unlock()
   Main.size()
   Main.ctx.drawImage(canvas,0,0,Main.W,Main.H)
-  scenery[0]=images.street;scenery[2]=images.cut;scenery[3]=images.gut
+  scenery[0]=images.street;scenery[2]=images.cut;scenery[3]=pine?(Field.map.id==='fallow10'?images.race:images.cellar):images.gut
   document.getElementById('harbor').hidden=true
  }
  function hide(state){
@@ -204,6 +214,6 @@ const Watch=(()=>{
   Battle.B=null;Game.mode='field';UI.clear();AUD.stop();AUD.ambient(null)
   document.getElementById('harbor').hidden=false
  }
- return {faces:watchFaces,start,field,tap,target,menu,show,hide,fight,portraitSheet}
+ return {isPine:()=>pine,faces:watchFaces,start,field,tap,target,menu,show,hide,fight,portraitSheet}
 })()
 
