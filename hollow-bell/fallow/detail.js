@@ -11,7 +11,7 @@ const Detail=(()=>{
   const p=Game.s.roster.mira
   if(!s.veteran){p.lv=summerCommander.level;p.hp=stats(p).mhp;p.mp=stats(p).mmp;p.xp=0;s.veteran=true}
  }
- const crew=['captain','tallis','jory'],frames=new Map()
+ const folk=['pilot','soup','fish','bell','mara','porter','keeper','vendor'],crew=['captain','tallis','jory','brann',...folk],frames=new Map()
  let imgs
  const oldHero=ValeArt.hero
  // Both ranks wear the watch blues. Keep hair, skin, trim and metal ramps intact.
@@ -37,16 +37,17 @@ const Detail=(()=>{
   ValeArt.hero=function(id,d,f,pose,t){
    const row=crew.indexOf(id)
    if(row<0)return oldHero(id,d,f,pose,t)
-   const side=d>=2,col=side?(f||pose==='attack'?1:2):d?3:0
-   const flip=d===3||!side&&f===2
+   const side=d>=2,col=row>=4?(row-4)%4:side?(f||pose==='attack'?1:2):d?3:0
+   const flip=row<4&&(d===3||!side&&f===2)
    const key=[row,col,flip,!!f,pose].join()
    if(frames.has(key))return frames.get(key)
-   const [a,g]=GFX.canvas(pose?48:24,pose?39:36)
+   const [a,g]=GFX.canvas(48,pose?39:72)
    g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high'
-   g.translate(a.width/2+((pose==='attack')?-3:0),a.height-1-(f?1:0))
+   if(!pose)g.scale(2,2)
+   g.translate((pose?24:12)+((pose==='attack')?-3:0),(pose?39:36)-1-(f?1:0))
    if(flip)g.scale(-1,1)
    if(pose==='hurt')g.rotate(.16)
-   g.drawImage(imgs.soldiers,384*col,[4,344,686][row],384,330,-18,-34,36,34)
+   g.drawImage(row>=3?imgs.folk:imgs.soldiers,384*col,[4,344,686][row>=3?Math.floor(row/4):row],384,330,-18,-34,36,34)
    frames.set(key,a);return a
   }
  }

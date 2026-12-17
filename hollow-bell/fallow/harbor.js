@@ -3,7 +3,7 @@ const host=document.getElementById('harbor'),root=host.attachShadow({mode:'open'
 root.append(document.getElementById('port').content.cloneNode(true))
 const $=k=>root.querySelector(k),canvas=$('canvas'),c=canvas.getContext('2d'),foot=$('footer'),modal=$('dialog')
 const images={},names=['town','eye','fin','cut','gut','city','ribs','street','ward'],places=['The ferry quay','East beach','The long strand','The wound','Inside Leviathan','The far side of the stair','The rib maze','Lamp Street','The infirmary']
-let S,clock=0,X=0,Y=0,W=480,H=320,path=[],trail=[],face=0,running=false,locked=true,drag=null,zoom=1,bolt=-10,opening=true,last=0,elapsed=0,action=null,dialogue=false,signal=0
+let S,clock=0,X=0,Y=0,W=480,H=320,trail=[],locked=true,drag=null,bolt=-10,opening=true,last=0,dialogue=false,signal=0
 const saveKey='fallow-2',sleep=n=>new Promise(r=>setTimeout(r,n))
 const init=()=>({m:0,x:205,y:204,step:0,heard:false,crabs:false,line:false,bottle:2,see:false,body:false,door:false})
 function save(){try{localStorage.setItem(saveKey,JSON.stringify(S))}catch{foot.insertAdjacentHTML('beforeend','<small>Storage unavailable. Keep this tab open.</small>')}}
@@ -51,7 +51,7 @@ function audio(){
 function thunder(){bolt=clock;for(let i=0;i<16;i++)tone(45+Math.random()*100,1.5+Math.random(),.067,'triangle',.35+i*.05,24)}
 async function panel(config){
  if(locked||opening)return
- locked=true;path=[];drag=action=null
+ locked=true;stop()
  Watch.show(canvas,images)
  try{await Watch.menu(journal(),config)}finally{Watch.hide(S);resize();hud()}
 }
@@ -65,7 +65,7 @@ const roads=[
  [[145,320,150,280,191,250,234,222,220,188,175,170,132,143,91,118,57,109,74,80,143,94,203,104,264,104,286,128,209,135,272,159,298,195,290,233,332,290,320,320],[212,109,376,79,414,77,446,32,451,52,418,98,356,105,248,133]],
  [[2,270,183,271,237,294,356,295,421,272,480,271,480,319,0,319]]
 ]
-// Corridors are authored as centerlines of varying width, on the field's four-pixel walk grid.
+// Corridors are authored as centerlines of varying width, on the field's four-pixel art grid.
 const floors={}
 function floor(m,width,...chains){
  const set=floors[m]=floors[m]||new Set()
@@ -128,7 +128,7 @@ function locations(put){
   if(!S.bread)put('bread',156,47,'Bakery')
   if(S.brewed)put(S.evacuating?'cross':'gate',S.evacuating?20:217,S.evacuating?108:182,'Bridge')
  }else if(S.m===8){
-  if(!S.evacuating)put('orin',288,119,'Orin',true)
+  if(!S.brewed)put('orin',288,119,'Orin',true)
   if(S.evacuating&&!S.case)put('case',113,255,'Instrument case')
   if(S.brewed&&!S.evacuating)beds.forEach(([x,y],i)=>{if(!S.doses[i])put('bed'+i,i<3?141:330,y,'Give medicine')})
   put('out',244,294,'Lamp Street')
@@ -150,7 +150,7 @@ function dungeonArt(m,t){
  if(m===6){
   for(let j=0;j<42;j++)glow((121*j)%480,(67*j)%320,3+Math.sin(t*3+j)*2,'#41f9ff82')
   if(!S.flask){c.fillStyle='#c79153';c.fillRect(40,235,12,8);c.fillStyle='#ffe8b2';c.fillRect(40,238,12,2)}
-  if(!S.lost)drawPerson('sera',411,245,1,false,true)
+  if(!S.lost)drawPerson('keeper',411,245,1,false,true)
  }
  if(m===7){
   for(let [x,y] of [[416,62],[194,271],[361,103],[155,51]])glow(x,y,21+Math.sin(t*4+x)*3,'#ffbc494e')
@@ -166,12 +166,16 @@ function dungeonArt(m,t){
   }
  }
  if(m===8){
-  if(!S.evacuating)drawPerson('brann',289,122,0)
+  
   for(let i=0;i<6&&!S.evacuating;i++){
    let [x,y]=beds[i]
-   drawPerson(i%2?'mira':'sera',x,y,2,false,true)
-   c.fillStyle=S.doses?.[i]?'#91c8bd':'#c4b8bb';c.fillRect(x-3,y-11,18,11)
-   c.fillStyle='#f3e5c8';c.fillRect(x-4,y-11,3,11)
+   drawPerson(['pilot','fish','keeper','vendor','mara','porter'][i],x,y,2,false,true)
+   const well=S.doses?.[i],quilt=c.createLinearGradient(0,y-12,0,y+1)
+   for(const [a,color] of (well?['#254553','#acdaca','#619d9d','#42818b','#1b364e']:['#563d58','#eedbce','#ba9fa7','#907991','#473653']).entries())quilt.addColorStop(a/4,color)
+   c.fillStyle=quilt;c.beginPath();c.roundRect(x-4,y-12,21,13,3);c.fill()
+   c.fillStyle='#3b23464a'
+   for(const j of [1,6,10]){c.beginPath();c.moveTo(x+j,y-1);c.lineTo(x+j+2,y-1);c.lineTo(x+j-1,y-9);c.fill()}
+   c.fillStyle='#fff2d4ae';c.fillRect(x-3,y-11,2,10)
   }
   for(let x of [194,280])glow(x,264,32+Math.cos(t*3)*2,'#ffa5577a')
  }
@@ -216,8 +220,8 @@ function convoy(){
   for(let off of [-3,3]){
    const p=trail[14+11*i+off]
    if(!p)continue
-   const guard=ValeArt.hero('jory',p[2],running?Math.floor(clock*5+i)%2:0,null,clock)
-   c.drawImage(guard,p[0]-6,p[1]-19,13,19)
+   const guard=ValeArt.hero('jory',p[2],Field.from?Math.floor(clock*5+i)%2:0,null,clock)
+   c.drawImage(guard,p[0]-8,p[1]-24,16,24)
   }
   c.save();c.translate(x,y)
   if(d<2)c.rotate(Math.PI/2)
@@ -238,21 +242,6 @@ function ok(x,y){
  if(floors[S.m])return floors[S.m].has(Math.round(y/4)*2048+Math.round(x/4)*4)
  
  return roads[S.m].some(p=>inside(x,y,p))
-}
-function route(x,y){
- const q=[[Math.round(S.x/4)*4,Math.round(S.y/4)*4,null]],seen=new Set()
- let best=q[0],min=Infinity
- for(let p of q){
- let [a,b]=p,d=dist(a,b,x,y)
- if(d<min){best=p;min=d;if(d<3)break}
- for(let i=-4;i<=4;i+=4)for(let j=-4;j<=4;j+=4){
- let key=(a+i)*512+b+j
- if(!seen.has(key)&&ok(a+i,b+j)){seen.add(key);q.push([a+i,b+j,p])}
- }
- }
- let r=[]
- while(best[2]){r.push(best.slice(0,2));best=best[2]}
- return r.reverse()
 }
 function btn(root,txt,f){let b=document.createElement('button');b.innerHTML=txt;b.onclick=f;root.append(b);return b}
 function talk(who,line){
@@ -318,20 +307,20 @@ function points(){
  return a
 }
 function hud(){
- locked=false;foot.onclick=null;foot.style.fontSize=Game.opts.big?'21px':'';Field.busy=false
+ refresh();locked=false;foot.onclick=null;foot.style.fontSize=Game.opts.big?'21px':'';Field.busy=false
  $('h2').textContent=S.m?places[S.m]:places[0]+' · '+compass(Watch.target(S.step))
  foot.innerHTML='<b>'+(S.done?'Prologue complete':'On foot')+'</b><p>'+journal()+'</p><small>'+(S.done?'The Gods of Summer · Fallow Harbor':'Tap to walk　·　Hold to steer　·　Menu for supplies')+'</small>'
  if(S.done)btn(foot,'Back to arcade',()=>location.href='../index.html')
  save()
 }
 function moveTo(m,x,y){
- S.m=m;S.x=x;S.y=y;trail=[];face=m===4?1:3;zoom=1;path=[];action=null
+ S.m=m;S.x=x;S.y=y;trail=[];S.dir=m===4?1:3;locate()
  $('h2').textContent=places[m]
 }
 function wait(ms){foot.innerHTML='';return sleep(ms)}
 
 async function encounter(id){
- locked=true;path=[];drag=null;action=null;running=false
+ locked=true;stop()
  if(id.startsWith('bed')){
  const i=Number(id[3])
  if(!S.doses[i]){
@@ -356,7 +345,7 @@ async function encounter(id){
  case 'laundry':S.laundry=true;await say('T|The washing’s still out. That’s where the water came up to.','C|It’s above my head.');break
  case 'bread':S.bread=true;addItem('potion');await say('T|The oven’s still warm.','Bakery|A first-aid box was bolted to the wall. Found a potion.');break
  case 'ward':
- moveTo(8,244,290);face=1
+ moveTo(8,244,290);Field.dir=1
  if(!S.visited){S.visited=true;await say('Voice|Over here! Mind the glass.')}
  break
  case 'orin':
@@ -418,7 +407,7 @@ async function encounter(id){
  await say('Orin|What’s that above us?','J|The sky.','Orin|Where does it end?')
  await wait(1300)
  await say('J|Here. Sit down with me. You don’t have to look up.','T|Sir. We pulled this out of the wound. I wrapped it in sailcloth.','C|How deep was it?','T|It went clean through to the street.','C|Take it to my quarters. I’ll be along in a minute.')
- S.seaward=true;face=0;await wait(2600)
+ S.seaward=true;Game.s.party=['mira'];Field.dir=0;await wait(2600)
  S.final=S.done=true;S.step=11;Game.s.party=['mira','kael','sera'];await wait(2500);break
 
  case 'porter':await say('Dockhand|The pay wagon? Under the tarpaulin. Your men have been standing in the rain for an hour.');break
@@ -451,11 +440,11 @@ async function encounter(id){
  }else if(S.m===3){
  S.step=6;moveTo(6,220,300);await wait(1100)
  await say('J|I can feel it in my feet.','T|His heart. He’s still alive.','C|Tie the rope off here. Leave it for the men coming after us.')
- }else if(S.m===4){moveTo(5,62,296);face=3;await wait(600)}
+ }else if(S.m===4){moveTo(5,62,296);Field.dir=3;await wait(600)}
  break
  case 'boat':await say('J|The name’s been scraped off. No one underneath.','T|Look up the beach. See where the keel dragged?');break
  case 'reveal':
- face=1;await say('J|Is that the cliff?','T|There was open water here this morning.')
+ Field.dir=1;await say('J|Is that the cliff?','T|There was open water here this morning.')
  await wait(850);S.see=true;thunder();await wait(2600)
  await say('T|Oh, merciful Father.','J|Leviathan.','C|Tallis, what happened to him?','T|I don’t know. I’ve seen him out beyond the islands in every storm since I was a girl. I’ve never seen him come in.','J|His eye moved. Sir, he’s looking at us.','C|Get the lantern up. We need to see how far he’s come ashore.')
  S.step=4;break
@@ -471,7 +460,7 @@ async function encounter(id){
  await say('T|All five across. The harbor guard have them.','Hal|Commander, you should see what’s round that bend before you go back. There’s blood running into the sea. Enough to turn the whole bay red.')
  break
  case 'horror':
- S.heard=true;face=1;thunder();await wait(1800)
+ S.heard=true;Field.dir=1;thunder();await wait(1800)
  await say('T|That’s a wound.','J|How could anything cut that deep?','T|Who would do this to him? Who would try to kill a god?','C|Look at the water.','J|They’re drinking it. God help us, they’re tearing pieces off him.','T|There! In the cut, just above the stream. I saw fingers.','C|Get those things away from him!')
  break
  case 'fight':
@@ -490,7 +479,7 @@ async function encounter(id){
  case 'rail':
 
  if(!S.checked&&!S.woman){await say('T|We need to check those people behind us first. One of them might still be alive.');break}
- S.stairTime=clock;face=3;await wait(1300)
+ S.stairTime=clock;Field.dir=3;await wait(1300)
  await say('J|Lieutenant? Come here.','T|What have you found?','J|I thought it was another row of teeth. Look at the edges.')
  await wait(850)
  await say('T|Those are stairs.','C|Stone steps? In here?','T|There’s a brass handrail. Somebody’s bolted it straight into the bone.')
@@ -501,7 +490,7 @@ async function encounter(id){
  S.stairTime=null
  S.door=true;S.step=7;break
  case 'look':
- face=1;signal=clock;S.view=true
+ Field.dir=1;signal=clock;S.view=true
  await wait(4900)
  await say('J|Oh…')
  await wait(1800)
@@ -537,69 +526,104 @@ async function battle(index){
  if(index===0&&S.m===3)await say('J|They’re scattering!','T|Quick, help me get him out.')
  return true
 }
-function walk(x,y,p=null){
- action=p;path=route(x,y)
- if(p&&dist(x,y)<23)encounter(p.id)
+// The art coordinates describe scenery only. Bake them into standard Field maps once.
+const maps={}
+function mapFor(m){
+ if(maps[m])return maps[m]
+ const rows=Array.from({length:20},(_,y)=>Array.from({length:30},(_,x)=>{
+  for(let i=2;i<16;i+=4)for(let j=2;j<16;j+=4)if(ok(x*16+i,y*16+j))return '.'
+  return '#'
+ }).join(''))
+ const map={id:'fallow'+m,name:places[m],depths:true,fallow:true,rows,leg:{'.':{walk:true,tile:'floor'},'#':{walk:false,tile:'void'}},objs:[],npcs:[],chests:{},links:{}}
+ return maps[m]=map
 }
-function target(e){
- let r=canvas.getBoundingClientRect()
- return [X+(e.clientX-r.left)*W/r.width,Y+(e.clientY-r.top)*H/r.height]
+function tile(x,y){
+ let best=Infinity,pos
+ Field.map.rows.forEach((r,b)=>{for(let a=0;a<r.length;a++){
+  if(r[a]!=='.')continue
+  const d=dist(a*16+8,b*16+8,x,y)
+  if(d<best){best=d;pos=[a,b]}
+ }})
+ return pos
+}
+function refresh(){
+ if(!S.m)return
+ Field.map.npcs=[]
+ Field.map.objs=points().map(p=>{
+  const [x,y]=tile(p.x,p.y)
+  if(p.id==='orin'){
+   Field.map.npcs.push({...p,x,y,spr:DB.CHARS.brann.spr,still:true,dir:0})
+   return null
+  }
+  return {...p,x,y}
+ }).filter(Boolean)
+}
+function locate(){
+ const map=Field.map=mapFor(S.m),[x,y]=tile(S.x,S.y)
+ const tr=[]
+ for(const [dx,dy] of [[-1,0],[1,0],[0,1],[0,-1]]){
+  if(!Field.blocked(x+dx,y+dy)&&!Field.blocked(x+dx*2,y+dy*2)){
+   tr.push([x+dx,y+dy,3],[x+dx*2,y+dy*2,3]);break
+  }
+ }
+ Object.assign(Field,{px:x,py:y,from:null,moveT:0,trail:tr,path:[],pending:null,badTap:null,dir:S.dir??3})
+ S.x=x*16+8;S.y=y*16+8
+ refresh()
+}
+function arrive(){
+ S.x=Field.px*16+8;S.y=Field.py*16+8;S.dir=Field.dir
+ if(S.evacuating&&S.m===7){
+  for(let i=1;i<=4;i++)trail.unshift([S.x+(Field.trail[0][0]-Field.px)*(4-i)*4,S.y+(Field.trail[0][1]-Field.py)*(4-i)*4,S.dir])
+  trail.length=Math.min(trail.length,80)
+ }
+ if(S.m===1&&!S.see&&S.x>=193)return 'reveal'
+ if(S.m===3&&!S.ashore&&!S.heard&&S.x>=103)return 'horror'
+ if(wander(16))return 'wild'
+ if(!Field.path.length&&!Field.pending)save()
+}
+let queued
+function stop(){
+ Field.path=[];Field.pending=null;drag=null
+}
+function controls(){
+ const townArrival=Field.arrive
+ Field.interact=p=>{queued=p.npc?.id||p.obj?.id}
+ Field.arrive=function(){
+  if(!S.m)return townArrival.call(this)
+  queued=arrive()
+ }
+ if(S.m)locate()
 }
 canvas.onpointerdown=e=>{
- if(locked||opening)return
- if(!S.m){drag={e,start:clock};canvas.setPointerCapture(e.pointerId);Watch.tap(e.offsetX,e.offsetY,false);return}
- let [a,b]=target(e),d=points().map(o=>[dist(o.x,o.y-(o.idle?12:3),a,b),o]).sort((u,v)=>u[0]-v[0])[0]
- if(d&&d[0]<24){walk(d[1].x,d[1].y,d[1]);return}
- drag={e,start:clock};canvas.setPointerCapture(e.pointerId);walk(a,b)
+ if(locked||opening||drag)return
+ drag={e,start:clock};canvas.setPointerCapture(e.pointerId)
+ Watch.tap(e.offsetX,e.offsetY,false)
 }
-canvas.onpointermove=e=>{if(drag){drag.e=e;if(!S.m&&clock-drag.start>.14&&!locked)Watch.tap(e.offsetX,e.offsetY,true)}}
-canvas.onpointerup=canvas.onpointercancel=()=>{if(drag&&clock-drag.start>.31)path=[];drag=null}
-let keys=new Set()
-addEventListener('keyup',e=>keys.delete(e.key))
-addEventListener('blur',()=>{keys.clear();drag=null})
+canvas.onpointermove=e=>{if(drag)drag.e=e}
+canvas.onpointerup=canvas.onpointercancel=()=>{
+ if(drag&&clock-drag.start>.31&&!Field.pending)Field.path=[]
+ drag=null
+}
+addEventListener('keyup',e=>{if(Field.keys)delete Field.keys[e.key]})
+addEventListener('blur',()=>{Field.keys={};drag=null})
 addEventListener('keydown',e=>{
- if(host.hidden||!S.m)return
- if(e.key.startsWith('Arrow')){e.preventDefault();keys.add(e.key)}
+ if(host.hidden||opening)return
+ if(e.key.startsWith('Arrow')&&!locked){e.preventDefault();Field.keys??={};Field.keys[e.key]=true}
  if(e.key==='Enter'||e.key===' '){
- if(dialogue){e.preventDefault();foot.click();return}
- if(!locked&&!modal.open){let p=points().find(p=>dist(p.x,p.y)<34);if(p)encounter(p.id)}
+  if(dialogue){e.preventDefault();foot.click();return}
+  if(!locked){
+   const p=[...Field.npcs(),...Field.map.objs].find(p=>Math.abs(p.x-Field.px)+Math.abs(p.y-Field.py)<=1)
+   if(p)encounter(p.id)
+  }
  }
 })
-function tick(dt){
- running=false
- if(locked||modal.open)return
- if(drag&&clock-drag.start>.31){
- let [x,y]=target(drag.e),d=dist(x,y)
- if(d>5){let a=S.x+6*(x-S.x)/d,b=S.y+6*(y-S.y)/d
- path=ok(a,b)?[[a,b]]:ok(a,S.y)?[[a,S.y]]:ok(S.x,b)?[[S.x,b]]:[]}
- }
- if(keys.size){
- let a=S.x+4*(keys.has('ArrowRight')-keys.has('ArrowLeft')),b=S.y+4*(keys.has('ArrowDown')-keys.has('ArrowUp'))
- if(ok(a,b))path=[[a,b]]
- }
- if(path.length){
- let [x,y]=path[0],d=dist(x,y),f=Math.min(1,dt*59/(d||1))
- if(!trail.length||dist(...trail[0])>=3){trail.unshift([S.x,S.y,face]);if(trail.length>80)trail.pop()}
- face=Math.abs(x-S.x)>Math.abs(y-S.y)?x>S.x?3:2:y>S.y?0:1
- S.x+=(x-S.x)*f;S.y+=(y-S.y)*f
- running=true
- if(f===1)path.shift()
- if(wander(f*d))return encounter('wild')
- if(S.m===1&&!S.see&&S.x>=193)return encounter('reveal')
- if(S.m===3&&!S.ashore&&!S.heard&&S.x>=103)return encounter('horror')
- if(!path.length||action&&dist(action.x,action.y)<19){
- if(action&&dist(action.x,action.y)<29)return encounter(action.id)
- action=null
- save()
- }
- }
-}
+
 function glow(x,y,r,col){
  let g=c.createRadialGradient(x,y,0,x,y,r);g.addColorStop(0,col);g.addColorStop(1,col.slice(0,7)+'00')
  c.fillStyle=g;c.fillRect(x-r,y-r,r*2,r*2)
 }
 function drawPerson(id,x,y,d=0,moving=false,fallen=false){
- let pose=moving?[1,0,2,0][Math.floor(clock*9)%4]:0,a=ValeArt.hero(id,d,pose,null,clock),size=(S.m===0?32:S.m===5?22:27)*(id==='brann'?.84:1)
+ let pose=moving?[1,0,2,0][Math.floor(clock*9)%4]:0,a=ValeArt.hero(id,d,pose,null,clock),size=24
  c.save();c.translate(Math.round(x),Math.round(y));c.imageSmoothingEnabled=false
  c.fillStyle='#07091696';c.beginPath();c.ellipse(0,0,9,2.6,0,0,7);c.fill()
  if(fallen){c.translate(12,-6);c.rotate(-1.37)}
@@ -619,28 +643,63 @@ function marker(x,y,col,exit=false){
  c.closePath();c.stroke();c.fill();c.restore()
 }
 const clamp=(n,a,b)=>Math.max(a,Math.min(b,n))
-function draw(){
- let m=S.m,t=clock,view=S.view?clamp((t-signal)/4,0,1):0
- let R=canvas.width/canvas.height
- let base=m===0?232:m===4?244:m===6?171:m===7?192:m===8?253:285
- if(opening)base=320
- if(m===5)base=172+view*148
- 
- if(S.stairTime)base=244-116*clamp((t-S.stairTime)/1.2,0,1)
- if(S.seaward)base=148
- if(S.final)base=300
- H=Math.min(base,480/R);W=H*R
- let center=opening?215:S.x,cy=opening?140:S.y-(m>=1&&m<=3?63:16)
- if(m===1&&!S.see)center=S.x-25
- 
- if(m===1&&S.see&&locked&&S.step===3){center=238;cy=137}
- if(m===3&&locked&&S.heard&&!S.crabs){center=180;cy=149}
- 
- if(m===5)cy=267-view*115
- if(S.stairTime){const k=clamp((t-S.stairTime)/1.2,0,1);center+=(398-center)*k;cy+=(67-cy)*k}
- if(S.seaward)cy=265
- X=clamp(center-W/2,0,480-W);Y=clamp(cy-H/2,0,320-H)
+// Reuse the dungeon background pass. Field draws all walking actors over it.
+const baseCam=Field.cam,baseVault=VaultArt.draw
+function view(){return S.view?clamp((clock-signal)/4,0,1):0}
+function shot(){
+ return locked&&(S.stairTime||S.seaward||S.final||S.m===5||S.m===1&&S.see&&S.step===3||S.m===3&&S.heard&&!S.crabs)
+}
+Field.cam=function(){
+ const cam=baseCam.call(this)
+ if(!this.map.fallow)return cam
+ const s=this.S,w=this.vw/s,h=this.vh/s
+ let x=cam.x/s,y=cam.y/s
+ if(shot()){
+  if(S.m===1){x=238-w/2;y=137-h/2}
+  if(S.m===3){x=180-w/2;y=149-h/2}
+  if(S.m===5){x=S.x-w/2;y=267-view()*115-h/2}
+  if(S.stairTime){const k=clamp((clock-S.stairTime)/1.2,0,1);x+=(398-w/2-x)*k;y+=(67-h/2-y)*k}
+  if(S.seaward)y=265-h/2
+ }
+ return {x:clamp(x,0,480-w)*s,y:clamp(y,0,320-h)*s}
+}
+VaultArt.draw=function(ctx,map,T,ox,oy,t){
+ if(!map.fallow)return baseVault.call(this,ctx,map,T,ox,oy,t)
+ X=ox/Field.S;Y=oy/Field.S;W=Field.vw/Field.S;H=Field.vh/Field.S
+ c.save();transform();paint(S.m,clock,view());c.restore()
+}
+function transform(){
  c.setTransform(canvas.width/W,0,0,canvas.height/H,-X*canvas.width/W,-Y*canvas.height/H)
+}
+function draw(dt){
+ const w=canvas.clientWidth,h=canvas.clientHeight
+ if(!w||!h)return
+ if(opening){
+  H=Math.min(320,480*h/w);W=H*w/h;X=(480-W)/2;Y=(320-H)/2
+  transform();paint(0,clock,0);return
+ }
+ if(drag&&!locked&&clock-drag.start>.31)Watch.tap(drag.e.offsetX,drag.e.offsetY,true)
+ // Scale is device-dependent only. Cinematic framing ends before input resumes.
+ Field.forceS=Math.max(2,Math.round(w/80)/2,h/320,w/480)
+ if(shot()){
+  const k=clamp((clock-S.stairTime)/1.2,0,1)
+  const height=S.final?300:S.seaward?148:S.stairTime?244-116*k:S.m===5?172+view()*148:285
+  Field.forceS=Math.max(h/height,w/480)
+ }
+ Watch.field(c,canvas,dt,S,locked)
+ if(S.m){
+  c.save();transform();overlay(S.m,clock);c.restore()
+ }else if(!locked){
+  const title=places[0]+' · '+compass(Watch.target(S.step))
+  if($('h2').textContent!==title)$('h2').textContent=title
+  const cam=Field.cam()
+  X=cam.x/Field.S;Y=cam.y/Field.S;W=w/Field.S;H=h/Field.S
+  c.save();transform();markers(0);c.restore()
+ }
+ if(queued){const id=queued;queued=null;encounter(id)}
+}
+function paint(m,t,view){
+
  c.imageSmoothingEnabled=true;c.drawImage(images[names[m]],0,0,480,320)
  if(m===1&&!S.see){
  let g=c.createLinearGradient(0,90,0,254);g.addColorStop(0,'#030917fc');g.addColorStop(.5,'#050c19ed');g.addColorStop(1,'#08112a40');c.fillStyle=g;c.fillRect(0,0,480,320)
@@ -664,7 +723,7 @@ function draw(){
  }
  if(m===3){
  for(let j=0;j<28;j++){c.fillStyle='#ff675773';c.fillRect(174+j%5*3,144+(j*7+t*28)%32,.6,3)}
- if(!S.body)drawPerson('sera',232,170,1,false,true)
+ if(!S.body)drawPerson('keeper',232,170,1,false,true)
  if(!S.crabs)Detail.shore(c,t)
  }
  if(m>=6)dungeonArt(m,t)
@@ -676,41 +735,29 @@ function draw(){
   for(let k=0;k<145;k++){c.fillStyle=k%5?'#8bb3be40':'#c5e0ee75';c.fillRect(70+(k*47+t*6)%340,205+(k*13.7)%66,3+k%12,.7)}
   c.restore()
  }
- if(m===4){drawPerson('brann',244,212,0,false,true);drawPerson('sera',128,114,0,false,true);glow(384,49,27,'#ff9f3977')}
+ if(m===4){drawPerson('vendor',244,212,0,false,true);drawPerson('keeper',128,114,0,false,true);glow(384,49,27,'#ff9f3977')}
  if(m===5&&view<1){let f=c.createLinearGradient(0,110,0,281);f.addColorStop(0,'#020a16');f.addColorStop(.82,'#031022df');f.addColorStop(1,'#04102400');c.globalAlpha=1-view;c.fillStyle=f;c.fillRect(0,0,480,286);c.globalAlpha=1}
  if(m===5&&S.lamp&&Math.sin(t*5)>.15){glow(270,177,17,'#ffc14ef0');c.fillStyle='#fff';c.fillRect(269,176,2,2)}
  if(S.line&&m===2||m===2&&S.pulling){
  c.strokeStyle='#ffd595';c.lineWidth=1;c.beginPath();c.moveTo(33,214);c.lineTo(93,161);c.stroke()
- if(S.pulling){let u=92-S.pulling*17,v=166+S.pulling*14;drawPerson('brann',u,v,0,false,true)}
+ if(S.pulling){let u=92-S.pulling*17,v=166+S.pulling*14;drawPerson('fish',u,v,0,false,true)}
  }
- let actors=[]
- if(m===0){
- for(let o of points())if(o.idle)actors.push([o.idle,o.x+(o.id==='mara'&&locked?Math.max(0,167-(t-signal)*110):0),o.y,o.id==='soup'?3:0])
- actors.push(['sera',310+Math.sin(t*.52)*33,128,Math.cos(t*.52)>0?3:2,true],['brann',391,152,1],['mira',140+Math.cos(t*.32)*13,115,0,true])
+ if(m===2&&!S.line&&!S.pulling){drawPerson('fish',90,165);drawPerson('porter',70,171)}
+ if(!opening)convoy()
+}
+function markers(m){
+ const goal=objectiveId()||[S.step===0?'pilot':S.step===1?'soup':'east',S.see?'east':null,S.line?'east':'fin',S.crabs?S.body?'east':'body':'fight',S.door?'east':S.checked||S.woman?'rail':'dead'][m]
+ for(const p of [...Field.npcs(),...Field.map.objs]){
+  if(!m&&p.id==='east'&&S.step<3)continue
+  const x=p.x*16+8,y=p.y*16-(p.spr?12:0),key=p.id===goal
+  if(key&&(x<X+5||x>X+W-5||y<Y+5||y>Y+H-5)){
+   const a=clamp(x,X+11,X+W-11),b=clamp(y,Y+12,Y+H-12)
+   c.save();c.translate(a,b);c.rotate(Math.atan2(y-b,x-a));glow(0,0,12,'#110f1be0');c.fillStyle='#ffe190';c.font='bold 17px sans-serif';c.fillText('›',-4,5);c.restore()
+  }else marker(x,y,key?'#ffdb74':'#b0f7ff',p.id==='east')
  }
- if(m===2&&!S.line&&!S.pulling)actors.push(['brann',90,165,0],['sera',70,171,3])
- if(!opening){
- convoy()
- const people=S.seaward?['captain']:Game.s.party.map(id=>({mira:'captain',sera:'jory',kael:'tallis',brann:'brann'})[id])
- for(let j=people.length-1;j>=0;j--){
- let p=j&&trail[j*6-1],x=p?p[0]:S.x-j*14,y=p?p[1]:S.y+j*3,d=p?p[2]:face
- if(j&&!p&&!ok(x,y)){x=S.x+j*12;y=S.y}
- if(m===5&&S.view){x=S.x-j*17;y=S.y-3*j;d=1}
- 
- if(!(m===8&&people[j]==='brann'&&!S.evacuating))actors.push([people[j],x,y,d,running])
- }
- }
- actors.sort((a,b)=>a[2]-b[2]);for(let a of actors)drawPerson(...a)
- if(!locked){
- let goal=objectiveId()||[null,S.see?'east':null,S.line?'east':'fin',S.crabs?S.body?'east':'body':'fight',S.door?'east':S.checked||S.woman?'rail':'dead',S.done?null:'look'][m]
- let p=points().find(o=>o.id===goal)
- if(p&&(p.x<X+5||p.x>X+W-5||p.y<Y+5||p.y>Y+H-5)){
- let a=clamp(p.x,X+11,X+W-11),b=clamp(p.y,Y+12,Y+H-12)
- c.save();c.translate(a,b);c.rotate(Math.atan2(p.y-b,p.x-a));glow(0,0,12,'#110f1be0');c.fillStyle='#ffe190';c.font='bold 17px sans-serif';c.fillText('›',-4,5);c.restore()
- }
- c.fillStyle='#fff1b689';path.forEach(([x,y],i)=>{if(i%3===0)c.fillRect(x,y,2,2)})
- for(let p of points())marker(p.x,p.y-(p.idle?37:p.id==='east'?0:12),p.id===goal||p.id==='east'||p.id==='pilot'&&!S.step||p.id==='soup'&&S.step===1?'#ffdb74':'#b0f7ff',p.id==='east')
- }
+}
+function overlay(m,t){
+ if(!locked)markers(m)
  if(m<4&&!S.final){
  c.strokeStyle='#cdeaff49';c.lineWidth=.48;c.beginPath()
  for(let i=0;i<(m?340:135);i++){let x=(i*97.14+480-t*41%480)%480,y=(i*71.8+t*(145+i%45))%320
@@ -722,12 +769,7 @@ function draw(){
 }
 function frame(ms){
  let dt=Math.min(.06,(ms-last)/1000);last=ms;clock=ms/1000
- if(!host.hidden){
- if(!opening&&!S.m){
-  Watch.town(c,canvas,dt,S,locked)
-  if(!locked){let v=places[0]+' · '+compass(Watch.target(S.step));if($('h2').textContent!==v)$('h2').textContent=v}
- }else{tick(dt);draw()}
- }
+ if(!host.hidden)draw(dt)
  requestAnimationFrame(frame)
 }
 function resize(){
@@ -736,14 +778,14 @@ function resize(){
 }
 function begin(state){
  audio();opening=false;$('aside').hidden=true;$('header').hidden=foot.hidden=false;S=state||init();resize()
- Watch.start(S,encounter)
+ Watch.start(S,id=>{queued=id});controls()
  if(S.done&&!S.final){S.heard=S.body=S.crabs=S.see=true;S.done=false;S.view=true;S.step=8;Game.s.party=['mira','kael'];moveTo(5,244,295)}
  if(S.view)signal=-10
  hud()
 }
 async function boot(){
  S=init()
- await Promise.all([...names,'faces','foes','soldiers','reef'].map(async k=>{
+ await Promise.all([...names,'faces','foes','soldiers','reef','folk'].map(async k=>{
  let a=images[k]=new Image();a.src='../hollow-bell/'+(k==='foes'?'art/':'fallow/')+k+'.webp';await a.decode()
  }))
  Detail.install(images);Watch.portraitSheet(images.faces);let root=$('#buttons'),state=read();root.innerHTML=''

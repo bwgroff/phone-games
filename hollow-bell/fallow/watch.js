@@ -9,7 +9,7 @@ const Watch=(()=>{
  guide=()=>{}
  const sprite=spec=>Object.keys(roles).find(k=>DB.CHARS[k].spr===spec)
  const original=GFX.person
- GFX.person=(s,d,f)=>sprite(s)?ValeArt.hero(roles[sprite(s)][2],d,f,null,Field.t):original(s,d,f)
+ GFX.person=(s,d,f)=>s?.folk?ValeArt.hero(s.folk,d,f,null,Field.t):s===DB.CHARS.brann.spr?ValeArt.hero("brann",d,f,null,Field.t):sprite(s)?ValeArt.hero(roles[sprite(s)][2],d,f,null,Field.t):original(s,d,f)
  GFX.battler=(s,p,f)=>ValeArt.hero(roles[sprite(s)]?.[2]||"brann",2,f,p,Battle.B?.t)
  for(const [id,[name,role]] of Object.entries(roles))Object.assign(DB.CHARS[id],{name,role})
  schools.mira=['Orders','Rain · Holdfast · Haste']
@@ -79,7 +79,7 @@ const Watch=(()=>{
   npc('bell',27,13,'#583a83');npc('mara',10,21,'#6e7daf')
   m.npcs.at(-1).if='alarm'
   npc('porter',19,18,'#b48752');npc('keeper',8,27,'#4d8266');npc('vendor',12,9,'#785675')
-  for(const n of m.npcs)n.still=true
+  for(const n of m.npcs){n.still=true;n.spr={folk:n.id}}
   m.objs=[{x:29,y:14,id:'east'}]
   Field.tileLore=()=>null
   Field.interact=p=>act(p.npc?.id||p.obj?.id)
@@ -94,49 +94,46 @@ const Watch=(()=>{
   Game.mode='field'
  }
  function target(step){return step===0?[32,24]:step===1?[7,20]:[29,14]}
- function town(c,canvas,dt,s,locked){
+ function field(c,canvas,dt,s,locked){
   const w=canvas.clientWidth,h=canvas.clientHeight
   if(!w||!h)return
   Game.s.flags.alarm=s.step>=3;Field.busy=locked
   c.setTransform(canvas.width/w,0,0,canvas.height/h,0,0);c.imageSmoothingEnabled=false
   drawField.call(Field,c,w,h,dt)
-  c.fillStyle='rgba(5,14,50,.44)';c.fillRect(0,0,w,h)
+  if(s.m)return
+  c.fillStyle='rgba(5,14,50,.28)';c.fillRect(0,0,w,h)
   const night=c.createLinearGradient(0,0,0,h)
-  night.addColorStop(0,'#07132888');night.addColorStop(.45,'#13274510');night.addColorStop(1,'#04113060')
+  night.addColorStop(0,'#07132888');night.addColorStop(.45,'#13274510');night.addColorStop(1,'#04113036')
   c.fillStyle=night;c.fillRect(0,0,w,h)
-  const T=Field.S*16,cam=Field.cam(),[gx,gy]=target(s.step)
+  const T=Field.S*16,cam=Field.cam()
   for(const [x,y] of [[6,19],[15,12],[28,12],[7,20],[17,5],[31,20],[14,22],[4,24]]){
    let a=(x+.5)*T-cam.x,b=y*T-cam.y
    const g=c.createRadialGradient(a,b,1,a,b,T*2)
-   g.addColorStop(0,'#ffbd5080');g.addColorStop(1,'#ff902400')
+   g.addColorStop(0,'#ffbd5048');g.addColorStop(1,'#ff902400')
    c.fillStyle=g;c.fillRect(a-2*T,b-2*T,T*4,T*4)
   }
   // Lanterns follow the quay even under camera movement.
   for(const [x,y] of [[21,19],[29,20],[31,23],[8,20],[14,14],[24,14]]){
+   if([[Field.rx,Field.ry],...Field.trail.slice(0,2)].some(([a,b])=>Math.abs(x-a)<.75&&Math.abs(y-b)<1))continue
    const u=(x+.52)*T-cam.x,v=(y+.14)*T-cam.y
    const g=c.createRadialGradient(u,v,0,u,v,T*1.5)
-   g.addColorStop(0,'#ffad38ad');g.addColorStop(1,'#ff800000')
+   g.addColorStop(0,'#ffad3877');g.addColorStop(1,'#ff800000')
    c.fillStyle=g;c.fillRect(u-2*T,v-2*T,T*4,T*4)
    c.fillStyle='#291b28';c.fillRect(u-2,v,4,T*.59);c.fillRect(u-6,v-10,12,15)
    c.fillStyle='#ffd483';c.fillRect(u-4,v-8,8,10);c.fillStyle='#fff4bf';c.fillRect(u-2,v-6,4,7)
   }
   for(let j=0;j<115;j++){c.fillStyle='#aadcff42';c.fillRect((j*59+w-Field.t*36%w)%w,(j*89+Field.t*290)%h,1,7)}
-  if(locked)return
-  for(const {x,y} of [...Field.npcs(),...mExit(s)]){
-   const key=x===gx&&y===gy
-   let a=(x+.5)*T-cam.x,b=(y-.75)*T-cam.y+Math.sin(Field.t*3)*3
-   c.save();c.translate(a,b);c.rotate(.785);c.fillStyle=key?'#ffd668':'#8be1ff';c.fillRect(-5,-5,10,10);c.strokeStyle='#152334';c.strokeRect(-5,-5,10,10);c.restore()
-  }
  }
- function mExit(s){return s.step>=3?Field.map.objs:[]}
  function tap(x,y,steer){
   if(steer)return Field.steer(x,y)
   const t=Field.S*16,cam=Field.cam()
-  const o=[...Field.npcs(),...Field.map.objs].find(n=>Math.abs(x+cam.x-(n.x+.5)*t)<t*.55&&y+cam.y>(n.y-1.1)*t&&y+cam.y<(n.y+1)*t)
+  const o=[...Field.npcs(),...Field.map.objs].find(n=>Math.abs(x+cam.x-(n.x+.5)*t)<t*.65&&y+cam.y>(n.y-1.1)*t&&y+cam.y<(n.y+1)*t)
   if(o)return fieldTap.call(Field,(o.x+.5)*t-cam.x,(o.y+.5)*t-cam.y)
   return fieldTap.call(Field,x,y)
  }
 
+ // The rescue has fixed medical supplies. The campaign unlocks the Still later.
+ brewStep=()=>{}
  Menu.fieldBrews=null
  Battle.gameOver=async function(){
   const snap=this.B.snapshot
@@ -188,6 +185,6 @@ const Watch=(()=>{
   Battle.B=null;Game.mode='field';UI.clear();AUD.stop();AUD.ambient(null)
   document.getElementById('harbor').hidden=false
  }
- return {faces:watchFaces,start,town,tap,target,menu,show,hide,fight,portraitSheet}
+ return {faces:watchFaces,start,field,tap,target,menu,show,hide,fight,portraitSheet}
 })()
 
