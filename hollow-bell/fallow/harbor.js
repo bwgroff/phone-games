@@ -18,6 +18,10 @@ function tone(f,d,v=.06,type='sine',delay=0,to=f){
  o.connect(g);g.connect(main);o.start(n);o.stop(n+d+.02)
 }
 function audio(){
+ // This title replaces Main.title. Unlock the same score player on the
+ // opening tap, dropping its pending title song so the field keeps its own music.
+ AUD.stop()
+ music.activate()
  if(ac){ac.resume();return}
  try{ac=new AudioContext();ac.resume();main=ac.createGain();main.connect(ac.destination)
  const buf=ac.createBuffer(1,ac.sampleRate*4,ac.sampleRate),data=buf.getChannelData(0)
@@ -449,11 +453,7 @@ function millArt(t){
 async function ratFight(id){
  const index={west:4,eastPack:5,scouts:6,nest:S.wheel||S.scouts?7:8}[id]
  if(id==='nest'&&!S.wheel&&!S.scouts&&await choice('The nest','Two more are watching the lower bridge. Take on all three?',['Fight','Back away']))return
- save()
- Watch.show(canvas,images)
- let result
- try{result=await Watch.fight(index)}finally{Watch.hide(S);resize()}
- if(result!=='win'){await say('Rook|We can get back to the stairs. Let’s catch our breath.');return}
+ if(await runBattle(index)!=='win'){await say('Rook|We can get back to the stairs. Let’s catch our breath.');return}
  if(id==='nest'){
   S.bell=true;tone(880,1)
   await say('Linn|There’s the bell! It was caught on her whiskers.','Rook|Is the ribbon any good?','Linn|If you don’t mind teeth marks.')
@@ -845,14 +845,20 @@ async function rescue(){
  }
  S.pulling=0
 }
-async function battle(index){
+async function runBattle(index){
  save()
+ const fieldVolume=main?.gain.value
  if(main)main.gain.value=0
- Watch.show(canvas,images)
- let result
- try{result=await Watch.fight(index,false,S.m>=4)}
- finally{Watch.hide(S);resize();if(main)main.gain.value=1}
- if(result!=='win'){
+ try{
+  Watch.show(canvas,images)
+  return await Watch.fight(index,false,S.m>=4)
+ }finally{
+  if(main)main.gain.value=fieldVolume
+  Watch.hide(S);resize()
+ }
+}
+async function battle(index){
+ if(await runBattle(index)!=='win'){
   await say('T|Back! Give us room to regroup. We can try again when you’re ready.');return
  }
  if(!index&&S.m===3)S.crabs=true
