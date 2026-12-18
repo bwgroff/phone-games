@@ -1361,8 +1361,11 @@ const duelModes=[
 ]
 function trial(u,t,id,drill=0){
  const [title,how,prize]=trials[id],light=id==='prism',duel=id==='duel'
+ const quick=Battle.B?.opts?.practice&&Game.mode==='battle'
  return new Promise(resolve=>{
- const cover=UI.el('div','trialCover','')
+ const panel=quick?$('#bcmd'):null
+ if(panel){panel.replaceChildren();panel.scrollTop=0}
+ const cover=UI.el('div',quick?'inlineTrial':'trialCover','',panel)
  const box=UI.el('div','win trial','',cover)
  const face=GFX.monster(t.E.tpl,t.E.pal,96)
  UI.el('div','matchup','<img src="'+portrait(u.id)+'"><span>'+u.name+'  ×  '+esc(t.name)+'</span><img src="'+face.toDataURL()+'">',box)
@@ -1388,7 +1391,7 @@ function trial(u,t,id,drill=0){
   AUD.sfx(ok?'ok':'miss');if(ok)buzz(14)
   if(light){
    if(!ok){score.textContent='Miss · streak banked';return finish()}
-   score.textContent=prismScore(hits)
+   score.textContent=quick?'◆ × '+hits:prismScore(hits)
    return next()
   }
   score.textContent='◆ '.repeat(hits)+'× '.repeat(round-hits)+'◇ '.repeat(3-round)
@@ -1410,6 +1413,7 @@ function trial(u,t,id,drill=0){
    const hue=random(360),answer=random(9),delta=Math.max(22,80-10*hits)
    for(let i=0;i<9;i++){
     const btn=UI.el('button','',symbols?(i===answer?'X':'O'):'',arena)
+    btn.dataset.clue=i===answer?'X':'O'
     btn.style.setProperty('--gem',((hue+(i===answer?delta:0))%360)+'deg')
     btn.setAttribute('aria-label','Gem '+(i+1)+(symbols?(i===answer?' X':' O'):''))
     btn.onclick=()=>{if(valid())mark(i===answer)}
@@ -1451,7 +1455,7 @@ function trial(u,t,id,drill=0){
    arena.className='arena25 clock25'
    needle=UI.el('div','dial25','<i></i>',arena).firstChild
    phase=0
-   UI.el('button','','Stop',arena).onclick=()=>{if(valid())mark(phase>=.43&&phase<=.57)}
+   UI.el('button','',quick?'◼':'Stop',arena).onclick=()=>{if(valid())mark(phase>=.43&&phase<=.57)}
   }
  }
  function tick(now){
@@ -1460,6 +1464,7 @@ function trial(u,t,id,drill=0){
   bar.style.width=Math.min(100,100*left/duration)+'%'
   if(active&&!duel&&!light){
    phase=((2600-left)/[1900,1600,1300][round])%1
+   if(quick)arena.lastChild.style.background=phase>=.43&&phase<=.57?'#ffcf68':'#233644'
    needle.style.transform='rotate('+(360*phase-180)+'deg)'
   }
   if(left<=0){if(light)return finish();if(active)mark(false)}
@@ -1469,8 +1474,28 @@ function trial(u,t,id,drill=0){
   mode=i;tip.hidden=true;tip.style.display='none';box.classList.add('playing')
   prompt.textContent=light?'Tap the odd gem':'Stop in the gold arc'
   if(duel)heading.textContent=i<2?heading.textContent+' · '+duelModes[i][0]:heading.textContent
-  score.textContent=light?'3 blind · 6 pierce':'◇ ◇ ◇'
+  score.textContent=light?(quick?'◆ × 0':'3 blind · 6 pierce'):'◇ ◇ ◇'
   duration=5000;end=performance.now()+duration;next();frame=requestAnimationFrame(tick)
+ }
+ if(quick){
+  if(light){
+   const clues=UI.el('button','','○ ◇',box)
+   clues.setAttribute('aria-label','Toggle shape clues')
+   clues.onclick=()=>{
+    symbols=!symbols
+    clues.textContent=symbols?'◉ ◆':'○ ◇'
+    for(const btn of arena.children)btn.textContent=symbols?btn.dataset.clue:''
+   }
+  }
+  if(duel)heading.textContent=drill?skillList(u.id).find(r=>r[3]===duelIds[drill])[0]:'Duel'
+  box.classList.add('playing')
+  tip.style.display='none'
+  prompt.hidden=true
+  arena.style.opacity='.4'
+  score.textContent=''
+  bar.style.background='#ffe8ae'
+  setTimeout(()=>{if(open){bar.style.background='';start(duel?drill:0)}},320)
+  return
  }
  if(light)UI.el('button','', 'Show shape clues',arena).onclick=e=>{symbols=!symbols;e.currentTarget.textContent=symbols?'Shape clues on':'Show shape clues'}
  if(duel){
@@ -1606,7 +1631,9 @@ async function perform(u,id,auto){
  const help=['guard','mend','haste','windup'].includes(id)
  const list=Battle.alive(help?'p':'e').filter(p=>id!=='windup'||p!==u)
  if(!list.length||u.mp<cost)return null
- const t=auto||await new Promise(resolve=>{
+ const single=b.opts?.practice&&!help&&list.length===1&&!auto
+ if(single)Battle.clearCmd()
+ const t=auto||(single&&list[0])||await new Promise(resolve=>{
  const w=$('#bcmd');w.replaceChildren();UI.el('div','tactic',name+' · '+desc,w)
  const done=t=>{b.picking=null;Battle.clearCmd();resolve(t)}
  b.picking={kind:help?'ally':'enemy',list,cb:done}

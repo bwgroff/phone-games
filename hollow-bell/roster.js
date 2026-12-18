@@ -372,12 +372,24 @@ const CampaignRoster=(()=>{
      if(n>=0&&n!==beat){
       beat=n
       if(n<3){AUD.note(4);pad.textContent='● '.repeat(n+1)}
-      else{tip.textContent='Keep the beat';pad.textContent='Tap'}
+      else if(!Battle.B.opts?.practice){tip.textContent='Keep the beat';pad.textContent='Tap'}
      }
-     if(t>=2.5)pad.textContent='Tap'
+     if(Battle.B.opts?.practice){
+      if(t>=2.5){
+       tip.textContent='♫  '+[3,4,5].map(i=>taps.has(i)?'◆':t>i+.25?'×':'◇').join(' ')
+       pad.textContent='◎'
+       pad.style.borderColor='#ffce71'
+       pad.style.background=Math.abs(t-Math.round(t))<.25?'#845625':'#233644'
+      }else if(n>=0)pad.style.opacity=String(1-(t-n)*.65)
+      if(t>=2.5)pad.style.opacity='1'
+     }else if(t>=2.5)pad.textContent='Tap'
      frame=requestAnimationFrame(step)
     }
     frame=requestAnimationFrame(step)
+   }
+   if(Battle.B.opts?.practice){
+    tip.textContent='♫  ◇ ◇ ◇'
+    pad.textContent='♫';pad.style.fontSize='27px';pad.click()
    }
   })
  }

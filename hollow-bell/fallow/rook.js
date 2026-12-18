@@ -22,25 +22,25 @@ const SwordLab=(()=>{
  ],
  [
  art('Riposte',3,'Until your next turn, halve physical hits and strike back for 125% each.'),
- art('Challenge',4,'100% damage. Draw the next two single-target attacks from this foe.','s'),
+ art('Challenge',4,'100% damage. Draw the next two single-target attacks from this foe.','p'),
  [art('Reflexes',0,'25% chance to return an uncountered physical hit for 100%.'),art('Composure',0,'Each counter restores 4 MP and brings your turn 15% closer.')],
- art('Reversal',6,'150% damage plus the HP lost since your last action.','t'),
+ art('Reversal',6,'150% damage plus the HP lost since your last action.','p'),
  [art('Mass Provocation',8,'Draw one single-target attack from each foe and enter Riposte.'),
  art('Vendetta',6,'Counter every physical attack this foe lands on you for 175% for 4 enemy turns.')],
- art('Blade Catch',9,'Match both cell and stroke to cancel a charging physical technique and deal its power back.','b'),
+ art('Blade Catch',9,'Parry at impact to cancel a charging physical technique and deal its power back.','p'),
  [art('Opportunist',0,'40% chance to counter twice.'),art('Swordbreaker',0,'Counters cut physical attack by 25% for 3 turns.')],
- art('Perfect Counter',15,'Until your turn, match each incoming physical stroke. Gold negates it and returns 400%. Early matches halve it and return 125%.','t')
+ art('Perfect Counter',15,'Until your turn, tap as each physical hit lands. A perfect parry negates it and returns 400%. Early parries halve it and return 125%.','p')
  ],
  [
- art('Rush',3,'125% damage. Build 2 Momentum instead of 1.','s'),
- art('Cleave',5,'85% damage to all foes.','cc'),
+ art('Rush',3,'125% damage. Build 2 Momentum instead of 1.','aa'),
+ art('Cleave',5,'85% damage to all foes.','aaa'),
  [art('Bloodlust',0,'Gain 2 extra Momentum per kill on your turn.'),art('Relentless',0,'Keep Momentum on Defend and Item turns.')],
- art('Flurry',7,'Four faster and faster strokes. Each correct hit deals 65%. First miss ends the chain.','aaaa'),
- [art('Reckless Charge',8,'325% damage. Take 50% more damage until your next turn.','sst'),
- art('Pursuit',6,'180% damage. On a kill, attack another foe. Up to 3 targets.','cs')],
- art('Whirlwind',10,'Spend all Momentum. Deal 130% + 25% per stack to every foe.','csc'),
+ art('Flurry',7,'Alternate four accelerating cuts. Each hit deals 65%. First miss ends the chain.','aaaa'),
+ [art('Reckless Charge',8,'Tap 10 times in 2 seconds for 325% damage. Take 50% more damage until your next turn.','rrrrrrrrrr'),
+ art('Pursuit',6,'180% damage. On a kill, attack another foe. Up to 3 targets.','aaa')],
+ art('Whirlwind',10,'Spend all Momentum. Deal 130% + 25% per stack to every foe.','aaaa'),
  [art('Frenzy',0,'Start an attack at full Momentum for a 25% chance of an extra Strike.'),art('Second Wind',0,'Start a turn at full Momentum to recover 8% HP and 3 MP.')],
- art('Thousand Cuts',16,'Spend all Momentum for 3 strokes plus 1 per stack. Each hit deals 100%. First miss ends the chain.','aaaaaaaa')
+ art('Thousand Cuts',16,'Swipe along each falling slash at the gold line. Spend all Momentum for 3 cuts plus 1 per stack. 100% each. First miss ends the chain.','ffffffff')
  ]].map(p=>p.map(x=>[x].flat()))
  const presets=[[8,4,0],[0,8,4],[4,0,8],[6,6,0],[4,4,4],[0,0,0]]
  const initial=()=>({limit:12,tab:0,ranks:[8,4,0],forks:{},solo:false,form:0})
@@ -72,7 +72,7 @@ const SwordLab=(()=>{
    '<div class="row"><label>Points <input type="range" min="0" max="15" value="'+s.limit+'"></label><span>'+spent(s)+' / '+s.limit+' spent</span></div>'+
    '<div class="row"><select aria-label="Opponents">'+forms.map((f,n)=>'<option '+(s.form===n?'selected':'')+'>'+f+'</option>').join('')+'</select><label style="white-space:nowrap"><input type="checkbox" '+(s.solo?'checked':'')+'> Solo</label></div>'+
    '<nav><strong>'+left+' left · '+(s.solo?'Solo':'Party')+' vs '+forms[s.form]+'</strong>'+schools.map((name,n)=>'<button data-tab="'+n+'" class="'+(n===i?'lit':'')+'">'+name+'<br>'+s.ranks[n]+' / 8</button>').join('')+'</nav>'+
-   '<p>'+['Break defenses and interrupt charges.','Read the enemy. Stances take effect immediately.','Momentum cap '+cap(s)+' · Gain 1 on an attacking turn, lose 1 on other turns. Each adds 8% physical damage. Caps rise at ranks 1, 3, 5, 7 and 8.'][i]+'</p>'+
+   '<p>'+['Break defenses and interrupt charges.','Tap when the shrinking ring meets the gold guard. Stances take effect immediately.','Alternate left and right cuts by swiping or tapping the arrows. Momentum cap '+cap(s)+' · Gain 1 on an attacking turn, lose 1 on other turns. Each adds 8% physical damage. Caps rise at ranks 1, 3, 5, 7 and 8.'][i]+'</p>'+
    '<p>Damage is relative to Strike. Misses weaken attacks and shorten effects. Bosses recover one turn sooner. Drill any technique for free.</p>'+
    (i===0?card(duel,-1):'')+paths[i].map((row,j)=>'<aside>'+row.map((k,n)=>card(k,j,n)).join('')+'</aside>').join('')
   const [preset,budget,form,solo]=el.querySelectorAll('select,input')
@@ -93,7 +93,12 @@ const SwordLab=(()=>{
 
  function drill(s,key,m,practice=false){
   const a=skills[key],pattern=a.pattern.slice(0,key==='thousandcuts'?3+m:undefined)
-  const generate=()=>[...pattern].map(x=>({mode:x==='?'?pick(['s','c','b','t']):x,line:Math.floor(Math.random()*3),pos:Math.floor(Math.random()*9)}))
+  const parry=pattern[0]==='p',chain=pattern[0]==='a'
+  const stream=pattern[0]==='f',mash=pattern[0]==='r'
+  const generate=()=>[...pattern].map(x=>{
+   if(parry||chain||mash)return {mode:x}
+   return {mode:x==='?'?pick(['s','c','b','t']):x,line:Math.floor(Math.random()*3),pos:Math.floor(Math.random()*9)}
+  })
   let seq
   const total=pattern.length,perfect={hits:total,total,early:false}
   if(!total)return perfect
@@ -101,20 +106,101 @@ const SwordLab=(()=>{
   if(!practice&&(Battle.B.auto||Game.auto||Game.opts?.assist))
    return {...perfect,hits:Math.max(1,Math.round(total*2/3)),early:key==='perfectcounter'}
   const overlay=document.createElement('div'),root=overlay.attachShadow({mode:'open'})
-  overlay.className='trialCover';overlay.style.cssText='position:fixed;z-index:99999;overflow:auto'
-  document.body.append(overlay)
-  const labels={s:'Match stroke',c:'Tap the lit cell',t:'Wait for gold, then match stroke',b:'Tap cell, then stroke',m:'Repeat from memory',a:'Match stroke • speed up'}
+  if(practice){
+   overlay.className='trialCover'
+   overlay.style.cssText='position:fixed;z-index:99999;overflow:auto'
+   document.body.append(overlay)
+  }else{
+   const cmd=document.getElementById('bcmd')
+   overlay.className='inBattle'
+   cmd.replaceChildren(overlay);cmd.scrollTop=0
+  }
+  const labels={f:'Swipe parallel to the slash as it crosses the gold line, in either direction.',r:'Tap rapidly to fill the meter.',p:'Tap as the rings meet',s:'Match stroke',c:'Tap the lit cell',t:'Wait for gold, then match stroke',b:'Tap cell, then stroke',m:'Repeat from memory',a:'Swipe or tap alternating sides. Start either way.'}
   const lines=['/','—','\\']
-  root.innerHTML='<style>:host{position:fixed;inset:0;z-index:99999;display:grid;place-items:center;background:#050e1af7;color:#fff1cf;text-align:center;font:16px system-ui;touch-action:manipulation;overflow:auto}main{width:min(90vw,370px);padding:12px 0}h2{font:26px Georgia;margin:6px}button{background:#193246;color:#ffde98;border:1px solid #74929d;border-radius:7px;min-height:46px;min-width:82px;font:inherit;touch-action:manipulation}article{display:grid;width:min(79vw,40dvh,320px);aspect-ratio:1;margin:12px auto;gap:4px;grid-template-columns:repeat(3,1fr)}article button{position:relative;min-width:0;min-height:0;background:#0b1b2b;border-color:#283c51}i{position:absolute;left:14%;width:72%;top:49%;height:3px;background:#38556b}i:first-child{transform:rotate(-45deg)}i:last-child{transform:rotate(45deg)}.hot{background:#ffe8ae;box-shadow:0 0 10px gold;height:5px}.cell{background:#275062;border-color:#9ef3ec}nav{display:flex;gap:6px;margin-bottom:14px}nav button{flex:1;font-size:32px;height:10dvh}nav button:disabled{opacity:.35}section{background:#162b40;height:7px;margin:14px 0}div{height:100%;background:#80d8d1}strong{color:#8ddcd7}p{line-height:1.45}</style><main><h2>'+a.name+'</h2><p>'+a.text+'</p><strong></strong><section><div></div></section><article>'+('<button><i></i><i></i><i></i></button>').repeat(9)+'</article><nav>'+lines.map(l=>'<button>'+l+'</button>').join('')+'</nav><button id="go">Begin</button> <button id="back">'+(practice?'Close':'Skip')+'</button></main>'
+  const cues=`
+   #ring,#cuts,#lane,#power{display:none}
+   main:is(.stream,.mash) :is(article,nav),:host(.inBattle) main:is(.stream,.mash) nav{display:none}
+   main.stream #lane,main.mash #power{display:block;position:relative;overflow:hidden;width:100%;height:min(42dvh,320px);padding:0;touch-action:none;user-select:none;box-sizing:border-box;margin:12px auto;background:linear-gradient(90deg,#0d2032,#28475c,#0d2032);border-radius:8px}
+   #lane:before{content:"";position:absolute;top:72%;left:4%;right:4%;height:34px;transform:translateY(-50%);background:linear-gradient(transparent,#ffcf613d 47%,#ffda78 48% 52%,#ffcf613d 53%,transparent);border-block:1px solid #a27f49}
+   #lane span{position:absolute;left:50%;top:-50%;width:30px;height:30px;transform:translate(-50%,-50%);border:1px solid #6592a7;border-radius:50%;background:#10283c;color:#c6f5ff;pointer-events:none}
+   #lane span:after{content:"";position:absolute;top:13px;left:2px;right:2px;height:4px;background:currentColor;transform:rotate(var(--angle));border-radius:4px}
+   #lane span.now{color:#302112;background:#ffdb84;box-shadow:0 0 14px #ffc860}
+   #power b{position:absolute;bottom:0;left:0;right:0;height:0;background:linear-gradient(#ffdf83,#d56730);box-shadow:0 -3px 8px #ffda78}
+   #power span{position:absolute;inset:0;display:grid;place-items:center;font:54px system-ui;text-shadow:0 2px 6px #101620;color:white}
+   #power:active span{transform:scale(.83)}
+   #power.full b{background:#ffcf69}
+   :host(.inBattle) main:is(.stream,.mash){grid-template-columns:1fr;grid-template-rows:21px 11px minmax(0,1fr)}
+   :host(.inBattle) main.stream #lane,:host(.inBattle) main.mash #power{grid-area:3/1;height:100%;margin:0}
+   :host(.inBattle) main.stream{grid-template-rows:20px 0 minmax(0,1fr)}
+   main.stream section{display:none}
+   #ring,#cuts{display:none}
+   main.parry article,main.chain article,main.parry nav,main.chain nav{display:none}
+   main.parry #ring{display:grid;place-items:center;position:relative;width:min(78vw,42dvh,320px);aspect-ratio:1;margin:18px auto;border-radius:50%;background:radial-gradient(#28465b,#0d2032 70%);border:1px solid #42647a;padding:0}
+   #ring svg{width:100%;position:absolute;inset:0}
+   #ring[data-ready=yes]{box-shadow:0 0 24px #f8cf66aa;background:#674823}
+   main.chain #cuts{display:flex;gap:9px;touch-action:none;user-select:none;margin:18px auto}
+   #cuts button{flex:1;height:min(32dvh,235px);border:2px solid #ffc978;font:54px system-ui;touch-action:none;background:linear-gradient(#27435b,#122638)}
+   #cuts button.spent{opacity:.35;border-color:#59718a;transform:scale(.94)}
+   strong{display:block;min-height:24px;font-size:18px}
+   main.play strong{font:22px monospace;letter-spacing:3px;color:#ffe1a2}
+   main.play nav button{opacity:.24;color:#a3b9c8}
+   main.cellInput article button,main.strokeInput nav button{border:2px solid #ffce71;background:#233948;opacity:1;color:#fff1c0;box-shadow:0 3px #966534}
+   main.cellInput article .cell{background:#ffc867;box-shadow:inset 0 0 0 4px #fff2c7}
+   main.cellInput article .cell i{background:#594428}
+   main.cellInput article .cell .hot{background:#131f30;box-shadow:none}
+   main.strokeInput .cell{border-color:#466276;background:#142535}
+   main.strokeInput .cell i:not(.hot){opacity:.32}
+   main.play section{position:relative;height:10px;border-radius:5px;margin:10px 0 16px}
+   main.timing section{background:linear-gradient(to right,#283f55 63%,#e6a944 63%);outline:1px solid #8297a5}
+   main.timing section div{position:absolute;top:-5px;height:20px;width:4px!important;background:white!important;box-shadow:0 0 4px black}
+   main.timing:not(.strike) nav button{border-color:#547185;color:#91a8b5;opacity:.75}
+   main.strike nav button{background:#ffce71;color:#182234;box-shadow:0 0 14px #ffcc6877}
+   main.watch .cell{border-color:#8ad6c8}
+   main.watch strong{color:#8ad6c8}
+   main.play article button:disabled{opacity:1}
+   :host(.inBattle){position:relative;inset:auto;display:block;overflow:hidden;container-type:size;background:transparent;width:100%;height:100%;z-index:auto}
+   :host(.inBattle) main{box-sizing:border-box;display:grid;grid-template-columns:min(100cqh,51cqw) 1fr;grid-template-rows:22px 12px minmax(0,1fr);column-gap:10px;width:100%;height:100%;padding:0}
+   :host(.inBattle) h2{display:none}
+   :host(.inBattle) main.play strong{grid-area:1/2;font-size:clamp(13px,4cqw,18px);letter-spacing:1px;white-space:nowrap;min-height:0}
+   :host(.inBattle) main.play section{grid-area:2/2;margin:0 3px;height:7px}
+   :host(.inBattle) main article{grid-area:1/1/4/2;margin:auto;width:100%;height:auto;gap:4px}
+   :host(.inBattle) nav{grid-area:3/2;display:grid;grid-template-rows:repeat(3,minmax(0,1fr));margin:3px 0;gap:5px}
+   :host(.inBattle) nav button{min-height:0;height:auto;line-height:1;font-size:26px;padding:0}
+   :host(.inBattle) main:is(.parry,.chain) nav{display:none}
+   :host(.inBattle) main.parry #ring{grid-area:1/1/4/2;width:100%;margin:auto;justify-self:center}
+   :host(.inBattle) main.parry strong{align-self:center;grid-area:1/2/4/3;font-size:28px}
+   :host(.inBattle) main.parry section{display:none}
+   :host(.inBattle) main.chain{grid-template-columns:1fr}
+   :host(.inBattle) main.play:is(.chain,.mash,.stream) :is(strong,section){grid-column:1}
+   :host(.inBattle) main.chain #cuts{grid-area:3/1;margin:5px 0}
+   :host(.inBattle) #cuts button{height:100%;min-height:0}
+
+  `
+  root.innerHTML='<style>:host{position:fixed;inset:0;z-index:99999;display:grid;place-items:center;background:#050e1af7;color:#fff1cf;text-align:center;font:16px system-ui;touch-action:manipulation;overflow:auto}main{width:min(90vw,370px);padding:12px 0}h2{font:26px Georgia;margin:6px}button{background:#193246;color:#ffde98;border:1px solid #74929d;border-radius:7px;min-height:46px;min-width:82px;font:inherit;touch-action:manipulation}article{display:grid;width:min(79vw,40dvh,320px);aspect-ratio:1;margin:12px auto;gap:4px;grid-template-columns:repeat(3,1fr)}article button{position:relative;min-width:0;min-height:0;background:#0b1b2b;border-color:#283c51}i{position:absolute;left:14%;width:72%;top:49%;height:3px;background:#38556b}i:first-child{transform:rotate(-45deg)}i:last-child{transform:rotate(45deg)}.hot{background:#ffe8ae;box-shadow:0 0 10px gold;height:5px}.cell{background:#275062;border-color:#9ef3ec}nav{display:flex;gap:6px;margin-bottom:14px}nav button{flex:1;font-size:32px;height:10dvh}nav button:disabled{opacity:.35}section{background:#162b40;height:7px;margin:14px 0}div{height:100%;background:#80d8d1}strong{color:#8ddcd7}p{line-height:1.45}'+cues+'</style><main><h2>'+a.name+'</h2><p>'+a.text+'</p><strong></strong><section><div></div></section><aside id="lane" aria-label="Swipe along the slashes at the gold line">'+('<span></span>').repeat(8)+'</aside><button id="power" aria-label="Tap rapidly"><b></b><span>ϟ</span></button><button id="ring"  aria-label="Parry"><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="43" fill="none" stroke="#edbd6b" stroke-width="10" opacity=".4"/><circle cx="100" cy="100" r="43" fill="none" stroke="#ffdf84" stroke-width="2"/><path d="M100 74 L121 82 V99 Q121 116 100 129 Q79 116 79 99 V82 Z" fill="#456780" stroke="#fff3cd" stroke-width="3"/><path fill="#a2cbd7" d="M100 80 V121 Q85 110 85 98 V86Z"/><circle id="incoming" cx="100" cy="100" r="94" fill="none" stroke="#e4ffff" stroke-width="4"/></svg></button><aside id="cuts"><button aria-label="Cut left">←</button><button aria-label="Cut right">→</button></aside><article>'+('<button><i></i><i></i><i></i></button>').repeat(9)+'</article><nav>'+lines.map(l=>'<button>'+l+'</button>').join('')+'</nav><button id="go">Begin</button> <button id="back">'+(practice?'Close':'Skip')+'</button></main>'
   const q=x=>root.querySelector(x),cells=[...root.querySelectorAll('article button')],buttons=[...root.querySelectorAll('nav button')],tip=q('strong'),bar=q('div')
   const memory=pattern[0]==='m'
   tip.textContent=memory?'Watch 3 strokes, then repeat.':pattern[0]==='?'?'Follow the changing instruction.':[...new Set([...pattern].map(x=>labels[x]))].join(' → ')
   return new Promise(resolve=>{
    let index=0,hits=0,early=false,active=false,frame,timer,start,limit,mode
+   const board=q('main'),results=[]
+   const ring=q('#ring'),incoming=q('#incoming'),cuts=q('#cuts'),pads=[...root.querySelectorAll('#cuts button')]
+   const kind=chain?'chain':parry?'parry':stream?'stream':mash?'mash':''
+   board.className=kind
+   let last=-1,drag=null
+   function progress(){
+    tip.textContent=Array.from({length:total},(_,i)=>results[i]||(i===index?'◆':'◇')).join('')
+   }
+   function controls(inputType){
+    board.className='play '+kind+' '+inputType
+    cells.forEach(c=>c.disabled=inputType!=='cellInput')
+    buttons.forEach(b=>b.disabled=!inputType.startsWith('strokeInput'))
+    bar.style.left=''
+   }
    function close(){active=false;clearTimeout(timer);cancelAnimationFrame(frame);overlay.remove();resolve({hits,total,early})}
    function finish(){
     active=false;cancelAnimationFrame(frame)
-    tip.textContent=hits+' / '+total+(early?' · Early':hits===total?' · Perfect':'')
+    controls('')
+    tip.textContent=hits+' / '+total+(early?' ◷':hits===total?' ★':'')
     if(practice){q('#go').hidden=false;q('#go').textContent='Again'}
     else timer=setTimeout(close,420)
    }
@@ -127,37 +213,164 @@ const SwordLab=(()=>{
    function score(ok){
     active=false;cancelAnimationFrame(frame)
     if(ok)hits++
-    tip.textContent=ok?'Hit':'Miss'
+    results.push(ok?'✓':'×');progress()
+    controls('')
+    bar.style.width='100%'
     AUD.sfx(ok?'ok':'miss')
     bar.style.background=ok?'#8ce0bd':'#fa8271'
     draw(null)
+    if(parry)ring.dataset.ready='no'
     if(++index===total||(!ok&&mode==='a'))finish()
+    else if(chain)next()
     else timer=setTimeout(next,145)
+   }
+   // Both games use one uninterrupted clock. Successful cuts never pause the stream.
+   const lane=q('#lane'),power=q('#power'),notes=[...root.querySelectorAll('#lane span')]
+   const speed=has(s,'steadyhand')?1.25:1
+   const elapsed=()=>(performance.now()-start)/speed
+   function endRun(){
+    active=false;drag=null
+    if(stream&&hits<total)notes[hits].style.background='#ad3646'
+    bar.style.background=hits===total?'#ffcf69':'#ed886c'
+    finish()
+   }
+   function runFrame(){
+    if(!active)return
+    const time=elapsed()
+    if(mash){
+     bar.style.width=Math.max(0,100-time/20)+'%'
+     if(time>=2000)return endRun()
+    }else{
+     if(time>seq[hits].beat+150)return endRun()
+     for(let i=hits;i<total;i++){
+      const delta=seq[i].beat-time
+      notes[i].style.top=(72-delta*.088)+'%'
+      notes[i].className=Math.abs(delta)<=150?'now':''
+     }
+    }
+    frame=requestAnimationFrame(runFrame)
+   }
+   function beginRun(){
+    controls('');progress();start=performance.now();active=true
+    if(mash){
+     q('#power b').style.height='0%';power.className=''
+    }else{
+     let beat=1000
+     for(let i=0;i<total;i++){
+      if(i)beat+=660-i*44
+      seq[i].beat=beat
+      notes[i].hidden=false;notes[i].style.background=''
+      notes[i].style.setProperty('--angle',((seq[i].line-1)*45)+'deg')
+     }
+    }
+    runFrame()
+   }
+   if(mash){
+    function tap(){
+     if(!active)return
+     if(elapsed()>=2000)return endRun()
+     hits++;index=hits;results.push('◆');progress()
+     q('#power b').style.height=(hits*10)+'%'
+     AUD.sfx('cursor')
+     if(hits===total){power.className='full';AUD.sfx('ok');endRun()}
+    }
+    power.onpointerdown=e=>{if(e.isPrimary){e.preventDefault();tap()}}
+    power.onclick=e=>{if(e.detail===0)tap()}
+   }
+   if(stream){
+    lane.onpointerdown=e=>{
+     if(!active||drag)return
+     drag={id:e.pointerId,x:e.clientX,y:e.clientY}
+     lane.setPointerCapture(e.pointerId)
+    }
+    function slice(e){
+     if(!active||drag?.id!==e.pointerId)return
+     const dx=e.clientX-drag.x,dy=e.clientY-drag.y
+     if(Math.hypot(dx,dy)<22)return
+     drag=null
+     const note=seq[hits],angle=Math.atan2(dy,dx)-(note.line-1)*Math.PI/4
+     if(Math.abs(note.beat-elapsed())>150||Math.abs(Math.cos(angle))<Math.cos(Math.PI/8)){
+      AUD.sfx('miss');return endRun()
+     }
+     notes[hits].hidden=true
+     hits++;index=hits;results.push('✓');progress()
+     AUD.sfx('ok')
+     if(hits===total)endRun()
+    }
+    lane.onpointermove=slice
+    lane.onpointerup=e=>{slice(e);drag=null}
+    lane.onpointercancel=()=>{drag=null}
    }
    function tick(){
     const f=(performance.now()-start)/limit
     if(f>=1)return score(false)
-    bar.style.width=(1-f)*100+'%'
-    const gold=mode==='t'&&f>=.63
-    bar.style.background=gold?'#ffd05c':'#80d8d1'
-    tip.style.color=gold?'#ffd05c':''
-    tip.textContent=(index+1)+' / '+total+' · '+(gold?'Strike now!':labels[mode])
+    if(parry){
+     const ready=f>=.72&&f<=.96
+     incoming.setAttribute('r',94-61*f)
+     incoming.setAttribute('stroke',ready?'#ffdc76':'#e4ffff')
+     ring.dataset.ready=ready?'yes':'no'
+    }else if(mode==='t'){
+     bar.style.left=f*100+'%'
+     board.className='play timing strokeInput'+(f>=.63?' strike':'')
+    }else{
+     bar.style.width=(1-f)*100+'%'
+     bar.style.background='#80d8d1'
+    }
     frame=requestAnimationFrame(tick)
    }
    function next(){
     const step=seq[index];mode=step.mode
-    draw(memory?null:step)
-    buttons.forEach(b=>b.disabled=mode==='c'||mode==='b')
+    if(!chain&&!parry){
+     draw(memory?null:step)
+     controls(mode==='c'||mode==='b'?'cellInput':'strokeInput')
+    }else controls('')
+    progress()
     active=true;start=performance.now()
-    limit=(mode==='a'?1100-88*index:mode==='b'?1650:mode==='t'?1250:1100)*(has(s,'steadyhand')?1.25:1)
+    limit=(parry?({challenge:1450,reversal:1300,bladecatch:1150,perfectcounter:1050}[key]+Math.random()*180):chain?(index===0?1150:Math.max(350,820-index*65)):mode==='b'?1650:mode==='t'?1250:1100)*(has(s,'steadyhand')?1.25:1)
     tick()
    }
-   function input(cell,n){
+   if(parry)(practice?ring:board).onclick=()=>{
     if(!active)return
+    const f=(performance.now()-start)/limit
+    early=key==='perfectcounter'&&f>=.45&&f<.72
+    score(early||f>=.72&&f<=.96)
+   }
+   function cut(side){
+    if(!active)return
+    if(side===last||performance.now()-start>=limit)return score(false)
+    last=side
+    pads.forEach((b,i)=>b.className=i===side?'spent':'')
+    score(true)
+   }
+   if(chain){
+    pads.forEach((b,i)=>b.onclick=e=>{if(e.detail===0)cut(i)})
+    cuts.onpointerdown=e=>{
+     if(!active||drag)return
+     drag={id:e.pointerId,x:e.clientX,side:pads.indexOf(e.target),moved:false}
+     cuts.setPointerCapture(e.pointerId)
+    }
+    cuts.onpointermove=e=>{
+     if(!active||drag?.id!==e.pointerId)return
+     const dx=e.clientX-drag.x
+     if(Math.abs(dx)<32||drag.moved&&Number(dx>0)===last){
+      if(drag.moved&&(last===1?dx>0:dx<0))drag.x=e.clientX
+      return
+     }
+     drag.moved=true;drag.x=e.clientX;cut(Number(dx>0))
+    }
+    cuts.onpointerup=e=>{
+     if(drag?.id!==e.pointerId)return
+     if(!drag.moved&&drag.side>=0)cut(drag.side)
+     drag=null
+    }
+    cuts.onpointercancel=()=>{drag=null}
+   }
+   function input(cell,n){
+    if(!active||chain||parry||stream||mash)return
     const step=seq[index],f=(performance.now()-start)/limit
     if(f>=1)return score(false)
     if(cell!==(mode==='b'||mode==='c'))return
-    if(cell&&mode==='b'&&step.pos===n){mode='s';buttons.forEach(b=>b.disabled=false);return}
+    if(cell&&mode==='b'&&step.pos===n){mode='s';controls('strokeInput');return}
     if(mode==='t'&&f<.63){
      if(key!=='perfectcounter')return score(false)
      early=true
@@ -166,21 +379,36 @@ const SwordLab=(()=>{
    }
    cells.forEach((c,i)=>{c.ariaLabel='Cell '+(i+1);c.onclick=()=>input(true,i)})
    buttons.forEach((b,i)=>b.onclick=()=>input(false,i))
-   q('#back').onclick=close
-   q('#go').onclick=()=>{
+   function begin(){
+    last=-1;drag=null;pads.forEach(b=>b.className='')
+    bar.style.background='#80d8d1'
     seq=generate()
     q('#go').hidden=true;q('p').hidden=true
     if(!practice)q('#back').hidden=true
-    index=hits=0;early=false
+    index=hits=results.length=0;early=false
+    if(stream||mash)return beginRun()
     if(!memory)return next()
+    controls('watch')
+    bar.style.width='100%';bar.style.background='#8ad6c8'
     function flash(i){
      if(i===total)return next()
-     tip.textContent='Remember '+(i+1)+' / '+total
+     tip.innerHTML='<svg width="32" height="20" viewBox="0 0 32 20" aria-label="Watch"><path d="M1 10 Q16 -7 31 10 Q16 27 1 10Z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="16" cy="10" r="5" fill="currentColor"/></svg> '+'◆'.repeat(i+1)+'◇'.repeat(total-i-1)
      draw(seq[i]);timer=setTimeout(()=>{draw(null);timer=setTimeout(()=>flash(i+1),175)},550)
     }
     flash(0)
    }
-   if(!practice&&key==='perfectcounter')q('#go').click()
+   if(practice){
+    q('#back').onclick=close
+    q('#go').onclick=begin
+   }else{
+    // Display the actual input surface during the cue. No prompt time is spent here.
+    q('#go').hidden=q('#back').hidden=q('p').hidden=true
+    controls('');progress()
+    bar.style.background='#ffe8ae'
+    if(!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
+     (parry?ring:chain?cuts:stream?lane:mash?power:q('article')).animate?.([{opacity:.45},{opacity:1}],{duration:320})
+    timer=setTimeout(begin,320)
+   }
   })
  }
 
@@ -244,7 +472,7 @@ const SwordLab=(()=>{
   b.clearCmd()
   const guard=k==='perfectcounter'
   const {hits:h,total:n}=guard?{hits:0,total:0}:await drill(s,k,m)
-  const full=h===n,q=n ? .5+.5*h/n : 1
+  const full=h===n,q=k==='recklesscharge' ? .25+.75*h/n : n ? .5+.5*h/n : 1
   u.mp-=a.mp
   if(n&&full&&has(s,'perfectionist'))restore(u,a.mp)
   await b.say(a.name+(n?' · '+h+'/'+n:''),370)
@@ -318,7 +546,7 @@ const SwordLab=(()=>{
   else{
    if(!['riposte','massprovocation','perfectcounter','cleave','whirlwind'].includes(k)){
     const choices=foes.filter(f=>k!=='bladecatch'||charged(f))
-    t=auto||await Battle.sub(skills[k].name,choices.map(f=>({label:f.name,info:targetInfo(s,f),value:f})))
+    t=auto||(choices.length===1&&choices[0])||await Battle.sub(skills[k].name,choices.map(f=>({label:f.name,info:targetInfo(s,f),value:f})))
     if(!t)return null
    }
    rank=await perform(u,k,t)

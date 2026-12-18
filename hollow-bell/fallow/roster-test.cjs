@@ -123,11 +123,12 @@ async function test(assert){
   const native={document,performance,requestAnimationFrame:global.requestAnimationFrame,cancelAnimationFrame:global.cancelAnimationFrame,setTimeout,clearTimeout}
   const random=Math.random
   let now=0,next,frame
-  const element=()=>({style:{},children:[{},{},{}],click(){this.onclick()}})
-  const nodes={},cells=Array.from({length:9},element),buttons=Array.from({length:3},element)
-  const root={querySelector:x=>nodes[x]??=element(),querySelectorAll:x=>x.startsWith('article')?cells:buttons}
+  const element=()=>({style:{setProperty(){}},dataset:{},setAttribute(){},setPointerCapture(){},children:[{},{},{}],click(){this.onclick()}})
+  const nodes={},cells=Array.from({length:9},element),buttons=Array.from({length:3},element),pads=[element(),element()],notes=Array.from({length:8},element)
+  const root={querySelector:x=>nodes[x]??=element(),querySelectorAll:x=>x.startsWith('article')?cells:x==='#cuts button'?pads:x==='#lane span'?notes:buttons}
   try{
-   global.document={body:{append(){}},createElement:()=>({style:{},attachShadow:()=>root,remove(){}})}
+   const cmd={replaceChildren(child){this.child=child}}
+   global.document={getElementById:id=>id==='bcmd'?cmd:null,body:{append(){}},createElement:()=>({style:{},attachShadow:()=>root,remove(){}})}
    global.performance={now:()=>now}
    global.requestAnimationFrame=cb=>{frame=cb}
    global.cancelAnimationFrame=()=>{}
@@ -140,6 +141,19 @@ async function test(assert){
     if(a.id==='deathblow')for(let i=0;i<6;i++)next()
     for(let i=0;i<a.pattern.length;i++){
      const mode=a.pattern[i]
+     if(mode==='f'){
+      now+=i?660-i*44:1000;frame()
+      assert.equal(notes[i].className,'now')
+      nodes['#lane'].onpointerdown({pointerId:1,clientX:50,clientY:50})
+      nodes['#lane'].onpointerup({pointerId:1,clientX:20,clientY:20})
+      continue
+     }
+     if(mode==='r'){now+=160;nodes['#power'].onpointerdown({isPrimary:true,preventDefault(){}});continue}
+     if(mode==='p'){
+      now+=({challenge:1450,reversal:1300,bladecatch:1150,perfectcounter:1050}[a.id]+178)*.84
+      frame();assert.equal(nodes['#ring'].dataset.ready,'yes');nodes['#ring'].click();continue
+     }
+     if(mode==='a'){pads[i%2].onclick({detail:0});continue}
      if(mode==='c'||mode==='b')cells[8].click()
      if(mode==='t'||mode==='?'){now+=950;frame()}
      if(mode!=='c')buttons[2].click()
@@ -149,9 +163,39 @@ async function test(assert){
     assert.equal((await promise).hits,a.pattern.length,a.id)
    }
    const miss=S.drill(S.initial(),'flurry',0,true)
-   nodes['#go'].click();buttons[0].click()
-   assert.equal(nodes.strong.textContent,'0 / 4')
-   nodes['#back'].click();assert.equal((await miss).hits,0)
+   nodes['#go'].click();pads[0].onclick({detail:0});pads[0].onclick({detail:0})
+   assert.equal(nodes.strong.textContent,'1 / 4')
+   nodes['#back'].click();assert.equal((await miss).hits,1)
+   const swipe=S.drill(S.initial(),'flurry',0,true)
+   nodes['#go'].click()
+   const cuts=nodes['#cuts']
+   cuts.onpointerdown({pointerId:1,clientX:80,target:pads[0]})
+   for(const x of [150,160,95,161,83])cuts.onpointermove({pointerId:1,clientX:x})
+   cuts.onpointerup({pointerId:1});nodes['#back'].click()
+   assert.equal((await swipe).hits,4)
+   for(const [time,dy] of [[1000,0],[500,30],[1160,30]]){
+    const run=S.drill(S.initial(),'thousandcuts',0,true)
+    nodes['#go'].click();now+=time;frame()
+    nodes['#lane'].onpointerdown({pointerId:1,clientX:0,clientY:0})
+    nodes['#lane'].onpointerup({pointerId:1,clientX:30,clientY:dy})
+    assert.equal(nodes.strong.textContent,'0 / 3')
+    nodes['#back'].click();assert.equal((await run).hits,0)
+   }
+   const power=S.drill(S.initial(),'recklesscharge',0,true)
+   nodes['#go'].click();now+=2001;frame()
+   assert.equal(nodes.strong.textContent,'0 / 10')
+   nodes['#back'].click();await power
+   const previous=Battle.B
+   Battle.B={fast:false,auto:false}
+   const live=S.drill(S.initial(),'pierce',0)
+   assert.equal(cmd.child.className,'inBattle')
+   assert.ok(nodes['#go'].hidden&&nodes['#back'].hidden)
+   cells[0].click()
+   now+=320;next()
+   assert.equal(cells[8].disabled,false)
+   cells[8].click();next()
+   assert.equal((await live).hits,1)
+   Battle.B=previous
   }finally{Object.assign(global,native);Math.random=random}
  }
  S.choose(build,2,0,0)
