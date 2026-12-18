@@ -104,3 +104,14 @@ The lab uses the chapter battle loop with temporary builds, selectable levels an
 
 Test with node roster-test.cjs and node lab-test.cjs from this directory. Do not tune equipment or assign enemy-specific parry patterns in this experiment.
 
+
+### Second lab pass
+
+The lab offers Rook, Linn, Commander, Nell, Orin and Berserker. Counter and Onslaught each share one definition across two heroes. Parry feints come from the ability, independent of the enemy. The Berserker currently uses the Tallis sprite as a stand-in. The lab uses a two-person strike for Together. The campaign keeps its own pairing rules.
+
+Choose Practice dummy under a character for a solo session. Choose the dummy in Enemy group to bring the whole party. The target stays selectable but its next action is at infinity. It never attacks. HP resets at lethal damage, status timers tick each party cycle and resources refill after every action. Use the standalone Drill buttons for reactive counters that need an incoming attack. Exit lab fight returns to your configuration.
+
+Orin brews from simulated travel distance before and between fights. A 64-step Cinder Bomb at the default 30 steps per fight averages less than half a bomb per interval, before upgrades. Equipment, town inventory, actual campaign walking and new story grants are outside this lab.
+
+Run node balance-lab.cjs for the seeded comparison. The 900 runs cover the 20 three-person groups with three build rotations, three encounters and five combinations of party level and input accuracy. The trek uses four claw packs with three potions total. Automatic play uses simple priorities, including healing, interrupting and damage. It cannot measure human reaction speed or tactical mastery. Scores model drill quality, with discrete sword hits rounded probabilistically. Compare single-boss and multi-wave outcomes separately. At level 8 with 70% simulated accuracy the baseline is 54 of 60 boss wins and 47 of 60 completed treks. These are tuning observations, not required win rates.
+

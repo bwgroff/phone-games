@@ -151,7 +151,7 @@ async function test(assert){
      if(mode==='r'){now+=160;nodes['#power'].onpointerdown({isPrimary:true,preventDefault(){}});continue}
      if(mode==='p'){
       now+=({challenge:1450,reversal:1300,bladecatch:1150,perfectcounter:1050}[a.id]+178)*.84
-      frame();assert.equal(nodes['#ring'].dataset.ready,'yes');nodes['#ring'].click();continue
+      frame();assert.equal(nodes['#ring'].dataset.ready,'yes');nodes['#ring'].click();if(i<a.pattern.length-1)next();continue
      }
      if(mode==='a'){pads[i%2].onclick({detail:0});continue}
      if(mode==='c'||mode==='b')cells[8].click()
@@ -185,6 +185,14 @@ async function test(assert){
    nodes['#go'].click();now+=2001;frame()
    assert.equal(nodes.strong.textContent,'0 / 10')
    nodes['#back'].click();await power
+   Math.random=()=>0
+   const fake=S.drill(S.initial(),'perfectcounter',0,true)
+   nodes['#go'].click();now+=640;frame()
+   assert.equal(nodes['#ring'].dataset.ready,'feint')
+   now+=500;frame();next()
+   for(let i=0;i<2;i++){now+=860;frame();nodes['#ring'].click();if(!i)next()}
+   nodes['#back'].click();assert.equal((await fake).hits,3)
+   Math.random=()=>.99
    const previous=Battle.B
    Battle.B={fast:false,auto:false}
    const live=S.drill(S.initial(),'pierce',0)

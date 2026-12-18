@@ -3,13 +3,15 @@ const CombatLab=(()=>{
  const D=Disciplines,H=D.heroes,slots=['kael','sera','mira','brann']
  const formations=[
   ['Mixed patrol','crab','breakshell','eel'],['Claw pack','crab','crab','crab'],
-  ['Armored boss','breakshell'],['Spellcasters','eel','eel'],['Cider cellar','brown','grey','black'],['The Bell Thief','black','white']
+  ['Armored boss','breakshell'],['Spellcasters','eel','eel'],['Cider cellar','brown','grey','black'],['The Bell Thief','black','white'],['Practice dummy','crab']
  ]
+ const dummyIndex=formations.length-1
  function config(){
-  return {team:['duelist','lightweaver','guardian'],builds:Object.fromEntries(Object.keys(H).map(id=>[id,D.build(id)])),level:8,enemyLevel:8,waves:1,form:0,health:100,stock:3,boost:1,grade:1}
+  return {team:['duelist','lightweaver','guardian'],builds:Object.fromEntries(Object.keys(H).map(id=>[id,D.build(id)])),level:8,steps:30,initialSteps:195,enemyLevel:8,waves:1,form:0,health:100,stock:3,boost:1,grade:.7}
  }
  function label(u){
   const s=D.state(u)
+  if(D.lab().dummy)return 'Last hit sequence '+D.lab().last+' · Total '+D.lab().damage
   return [H[s.hero].resource?.(u),D.status(u),u.stance].filter(Boolean).join(' · ')||H[s.hero].name+' · Lv '+u.c.lv
  }
  async function pair(u){
@@ -25,7 +27,7 @@ const CombatLab=(()=>{
   return 1
  }
  function prepare(c){
-  Watch.start({pine:true},()=>{})
+  if(!Battle.B?.fast||!D.lab())Watch.start({pine:true},()=>{})
   newGame()
   Game.s.party=slots.slice(0,c.team.length);Game.s.roster={}
   Game.s.inv=c.stock?{potion:c.stock,ether:Math.ceil(c.stock/2),feather:1}:{}
@@ -36,7 +38,7 @@ const CombatLab=(()=>{
    Game.s.roster[slot]=makeChar(slot,c.level)
    members[slot]=c.builds[id]
   })
-  return {members,grade:c.grade,label,pair,level:c.level,health:c.health,carry:{},history:[],casts:{},damage:0}
+  return {members,grade:c.grade,label,pair,level:c.level,health:c.health,steps:c.steps,initialSteps:c.initialSteps,carry:{},history:[],casts:{},damage:0}
  }
  function encounter(c,lab,sim,wave){
   const form=formations[c.form].slice(1),profile={},n=c.team.length
@@ -44,16 +46,26 @@ const CombatLab=(()=>{
   for(const k of form){
    const boss=['breakshell','white'].includes(k)
    const e=profile[k]={...DB.ENEMIES[k],boss,xp:0,ap:0,gold:0,drop:null,counter:false}
-   const base=boss?(form.length===1?1270:710):form.length===2?360:230
-   e.hp=Math.round(base*(.22+.25*n)*f)
-   e.str=Math.round((boss?26:19)*(.55+.15*n)*f)
-   e.mag=Math.round(18*(.55+.15*n)*f)
-   e.spd=boss?22:19;e.def=boss?45:16;e.mdef=boss?30:15
-   if(k==='eel')e.skills=[['beam',3],['steam',1]]
-   if(k==='breakshell')e.skills=[['pincer',3],['attack',2]]
+   const base=boss?(form.length===1?2100:620):form.length===2?350:315
+   e.hp=Math.round(base*([0,.34,.67,.97,1.3][n])*f)
+   e.str=Math.round((boss?(form.length===1?54:36):37)*([0,.51,.77,1,1.12][n])*f)
+   e.mag=Math.round((boss?31:23)*([0,.51,.77,1,1.12][n])*f)
+   e.spd=boss?33:24;e.def=boss?45:16;e.mdef=boss?30:15
+   if(k==='eel')e.skills=[["beam",3],['steam',1]]
+   if(k==='breakshell')e.skills=[["pincer",2],["cleave",4],["attack",1],["breaker",1]]
    if(k==='white')e.skills=[['attack',2],['breaker',2]]
   }
+  if(c.form===dummyIndex){
+   Object.assign(profile.crab,{name:'Practice dummy',tpl:'sparring',hp:Math.round(1200/DB.TUNE.hp),def:16,mdef:16,weak:[],resist:[],absorb:[],immune:[],skills:[]})
+   lab.dummy=true;lab.last=0;lab.pack={...Game.s.inv}
+  }
   return {form,opts:{lab,practice:true,sim,preempt:true,noflee:true,enemyProfile:profile,backdrop:c.form>=4?'cave':'monastery',wave}}
+ }
+ const buildUI=Battle.buildUI
+ Battle.buildUI=function(){
+  if(D.lab()?.dummy)this.B.foes[0].next=Infinity
+  buildUI.call(this)
+  if(D.lab()?.dummy)document.getElementById('autoBtn')?.remove()
  }
  const loop=Battle.loop
  Battle.loop=function(){
@@ -63,9 +75,66 @@ const CombatLab=(()=>{
    const prev=lab.carry[u.id]
    if(prev)Object.assign(u,prev)
    else u.hp=Math.ceil(u.mhp*lab.health/100)
+   H[D.state(u).hero].walk?.(u,prev?lab.steps:lab.initialSteps)
    u.next=this.wait(u)*.18
   }
+  if(lab?.dummy){
+   this.B.foes[0].next=Infinity
+   this.B.auto=false
+   document.getElementById('autoBtn')?.remove()
+   for(const u of this.B.party)H[D.state(u).hero].walk?.(u,1000)
+  }
   return loop.call(this)
+ }
+ // A target remains damageable and selectable but has no scheduled action.
+ const damage=Battle.dmg,turn=Battle.partyTurn
+ Battle.dmg=function(t,d,col){
+  const l=D.lab()
+  if(!l?.dummy||t.side!=='e')return damage.call(this,t,d,col)
+  l.damage+=d
+  if(t.hp>d)return damage.call(this,t,d,col)
+  this.num(t,d,col||'#fff')
+  Object.assign(t,{hp:t.mhp,st:{},aura:null,disarm:0,bound:0,broken:0,mark:0,mute:0})
+ }
+ Battle.partyTurn=async function(u){
+  const l=D.lab()
+  if(!l?.dummy)return turn.call(this,u)
+  const before=l.damage
+  const rank=await turn.call(this,u)
+  l.last=l.damage-before
+  if(this.B.turns%this.B.party.length===0){
+   const target=this.B.foes[0]
+   for(const k of Object.keys(target.st))if(--target.st[k]<=0)delete target.st[k]
+   for(const k of ['mute','bound','disarm','broken','mark'])if(target[k])target[k]--
+  }
+  for(const p of this.B.party){p.mp=p.mmp;H[D.state(p).hero].walk?.(p,1000)}
+  Game.s.inv={...l.pack}
+  if(this.B.fast&&this.B.turns>=12)this.B.result='practice'
+  if(!this.B.fast&&this.B.turns>=599)this.B.turns=1
+  return rank
+ }
+ const monster=GFX.monster
+ let dummyArt
+ GFX.monster=function(tpl,...args){
+  if(tpl!=='sparring')return monster.call(this,tpl,...args)
+  if(dummyArt)return dummyArt
+  const [cv,g]=GFX.canvas(56,56)
+  const rect=(x,y,w,h,color)=>{g.fillStyle=color;g.fillRect(x,y,w,h)}
+  const ink='#23192a',wood='#865135',gold='#e6b468'
+  for(let i=0;i<14;i++)for(const dir of [-1,1]){
+   rect(26+dir*i,40+i,5,3,ink);rect(27+dir*i,40+i,3,2,wood)
+  }
+  rect(24,7,9,47,ink);rect(25,7,6,46,wood);rect(26,8,2,42,gold)
+  rect(4,22,48,7,ink);rect(5,23,46,4,wood);rect(5,23,46,1,gold)
+  for(let i=0;i<3;i++){rect(7+i*2,22,1,6,gold);rect(44+i*2,22,1,6,gold)}
+  for(let y=-18;y<=18;y++)for(let x=-18;x<=18;x++){
+   const r=Math.hypot(x,y),n=((x*41+y*13+7000)%11)
+   if(r>18)continue
+   const c=r>16?ink:r>14?wood:r>11?gold:r>8?'#a73c39':r>5?'#f6d596':r>2?'#b13737':'#ffe687'
+   rect(28+x,23+y,1,1,c)
+   if(n<3||y>9)rect(28+x,23+y,1,1,'#24152f35')
+  }
+  dummyArt=cv;return cv
  }
  const draw=GFX.battler
  GFX.battler=function(s,p,f){
@@ -99,6 +168,7 @@ const CombatLab=(()=>{
  }
  async function run(c,sim=true,ready){
   const l=prepare(c)
+  if(!sim)l.grade=.7
   if(ready)ready()
   for(let wave=1;wave<=c.waves;wave++){
    const {form,opts}=encounter(c,l,sim,wave)
@@ -106,11 +176,11 @@ const CombatLab=(()=>{
    const b=Battle.B
    for(const u of b.party){
     l.carry[u.id]={hp:u.hp,mp:u.mp,ko:u.ko}
-    if(u.stock)l.carry[u.id].stock=u.stock
+    if(u.stock)Object.assign(l.carry[u.id],{stock:u.stock,progress:u.progress})
    }
    const hp=Math.round(100*b.party.reduce((n,u)=>n+u.hp,0)/b.party.reduce((n,u)=>n+u.mhp,0))
    l.history.push({wave,result,hp,turns:b.turns,potions:Game.s.inv.potion||0,mp:b.party.reduce((a,u)=>a+u.mp,0)})
-   if(result!=='win')break
+   if(result!=='win'||l.dummy)break
   }
   return l
  }
@@ -169,10 +239,13 @@ const CombatLab=(()=>{
    root.innerHTML='<style>'+styles+'</style><main><header><h1>Combat lab</h1><a href="?">‹ Title</a></header>'+result+
     '<h3>Party · '+team.length+' / 4</h3><div class="cast">'+Object.values(H).map(x=>'<button data-hero="'+x.id+'" aria-pressed="'+(id===x.id)+'"><span>'+(team.indexOf(x.id)+1||'–')+'</span><canvas width="96" height="144"></canvas>'+x.name+'</button>').join('')+'</div>'+
     '<div class="row" style="margin-top:9px"><button data-act="join" '+(inside?team.length===1?'disabled':'':team.length===4?'disabled':'')+'>'+(inside?'Remove':'Add')+' '+h.name+'</button><button data-act="lead" '+(team[0]===id||!inside?'disabled':'')+'>Lead</button><button data-act="solo">Solo</button><button data-act="reset">Reset</button></div>'+
+    '<button style="width:100%;margin-top:9px" data-act="dummy">Practice dummy · '+h.name+' solo</button>'+
     '<details '+(expanded?'open':'')+'><summary>'+formations[c.form][0]+' · Lv '+c.enemyLevel+' · '+c.waves+' fight'+(c.waves===1?'':'s')+'</summary><div class="controls">'+
     select('form','Enemy group',formations.map((_,i)=>i),formations.map(x=>x[0]))+select('waves','Consecutive fights',[1,2,3,4,5,6,8,10])+
     select('level','Party level',levels)+select('enemyLevel','Enemy level',levels)+select('health','Starting HP %',[25,50,75,100])+select('stock','Potions',[0,1,2,3,5,10])+
-    select('boost','Enemy strength',[.7,1,1.3,1.6],['70%','100%','130%','160%'])+'</div><small>HP, MP and supplies carry between fights. The first party member leads. No chapter saves change.</small></details>'+
+    select('initialSteps','Steps before battle',[0,40,65,120,195,400])+select('steps','Steps between fights',[0,15,30,45,65,90,150])+
+    select('boost','Enemy strength',[.7,1,1.3,1.6],['70%','100%','130%','160%'])+
+    select('grade','Simulated accuracy',[.35,.7,1],['35%','70%','100%'])+'</div><button style="width:100%;margin:9px auto" data-act="simulate" '+(c.form===dummyIndex?'disabled':'')+'>Simulate 20 runs</button><small>HP, MP and supplies carry between fights. The first party member leads. No chapter saves change.</small></details>'+
     '<h3>'+h.name+' · Innate</h3><p>'+h.innate+'</p><h3>Techniques · '+D.spent(s)+' / '+s.limit+' points</h3>'+
     '<div class="row"><select aria-label="Preset" id="preset"><option disabled selected>Load build…</option>'+[...h.branches,'Balanced','Two branches','Clear'].map((x,j)=>'<option value="'+j+'">'+x+' · '+[[8,4,0],[0,8,4],[4,0,8],[4,4,4],[6,6,0],[0,0,0]][j].join('/')+'</option>').join('')+'</select><input aria-label="Budget" id="limit" type="range" min="0" max="15" value="'+s.limit+'"></div>'+
     '<small>Learn from the top down. One point per row, one choice per fork. Refund removes that row and all below it. Lowering the budget trims the deepest branch.</small>'+
@@ -181,7 +254,7 @@ const CombatLab=(()=>{
     (i===0?h.free.map(k=>'<article>'+card(k,-1)+'</article>').join(''):'')+
     D.rows(s,i).map((row,j)=>'<article>'+row.map((k,n)=>card(k,j,n)).join('')+'</article>').join('')+
     '<h3>Other previews</h3><a href="?trees=musician&classic=1">Original practice room and supporting cast →</a></main>'+
-    '<footer><small>'+team.map(k=>H[k].name).join(' · ')+'<br>'+formations[c.form][0]+' × '+c.waves+'</small><button data-act="fight">Fight</button></footer>'
+    '<footer><small>'+team.map(k=>H[k].name).join(' · ')+'<br>'+formations[c.form][0]+(c.form===dummyIndex?'':' × '+c.waves)+'</small><button data-act="fight">Fight</button></footer>'
    for(const canvas of root.querySelectorAll('canvas')){
     const hero=H[canvas.parentElement.dataset.hero]
     canvas.getContext('2d').drawImage(ValeArt.hero(hero.sprite,0,0,null,0),0,0,96,144)
@@ -192,7 +265,7 @@ const CombatLab=(()=>{
    for(const select of root.querySelectorAll('[data-field]'))select.onchange=()=>{c[select.dataset.field]=+select.value;expanded=true;render()}
    panel.scrollTop=top
   }
-  root.onclick=e=>{
+  root.addEventListener('click',e=>{
    const b=e.target.closest('button')
    if(!b||busy)return
    const d=b.dataset,s=c.builds[id]
@@ -208,11 +281,31 @@ const CombatLab=(()=>{
    if(d.act==='lead')c.team=[id,...c.team.filter(k=>k!==id)]
    if(d.act==='solo')c.team=[id]
    if(d.act==='reset'){c=config();id='duelist';result=''}
+   if(d.act==='dummy')return fight({...c,team:[id],form:dummyIndex,waves:1})
    if(d.act==='fight')return fight()
+   if(d.act==='simulate')return simulate()
    render()
-   if(d.tab!=null)q('nav').scrollIntoView({block:'start'})
+   if(d.tab!=null){const nav=q('nav');panel.scrollTop+=nav.getBoundingClientRect().top}
+  })
+  async function simulate(){
+   busy=true
+   const settings=JSON.parse(JSON.stringify(c))
+   const button=q('[data-act="simulate"]')
+   const last=[]
+   try{
+    for(let i=0;i<20;i++){
+     button.textContent='Simulating '+(i+1)+' / 20'
+     if(i%4===0)await new Promise(r=>requestAnimationFrame(r))
+     const l=await run(settings)
+     last.push(l.history.at(-1))
+    }
+    const average=k=>Math.round(10*last.reduce((a,v)=>a+v[k],0)/20)/10
+    const wins=last.filter(v=>v.result==='win').length
+    result='<div class="results">'+wins+' / 20 complete · '+Math.round(settings.grade*100)+'% input accuracy<small>'+settings.team.map(k=>H[k].name).join(' · ')+' vs '+formations[settings.form][0]+' × '+settings.waves+'</small><small>Average remaining · '+average('hp')+'% HP · '+average('mp')+' MP · '+average('potions')+' potions</small><small>Automatic tactics. Includes losses.</small></div>'
+   }catch(err){console.error(err);result=esc(err.message)}
+   finally{Battle.B=null;busy=false;render();panel.scrollTop=0}
   }
-  async function fight(){
+  async function fight(settings=c){
    if(busy)return
    busy=true
    try{sessionStorage.setItem(key,JSON.stringify({c,id}))}catch{}
@@ -223,13 +316,14 @@ const CombatLab=(()=>{
    document.body.append(exit)
    try{
     music.activate();AUD.unlock();Game.autoBattle=false
-    const l=await run(c,false,()=>Watch.show(images.street,images))
+    const l=await run(settings,false,()=>Watch.show(images.street,images))
     result='<div class="results">'+l.history.map(r=>'<small>'+r.wave+' · '+(r.result==='win'?'Victory':'Defeat')+' · '+r.turns+' turns · '+r.hp+'% HP · '+r.mp+' MP · '+r.potions+' potions</small>').join('')+'</div>'
    }catch(err){console.error(err);result=esc(err.message)}
    finally{exit.remove();Watch.hide({});host.hidden=true;panel.style.display='block';busy=false;render();panel.scrollTop=0}
   }
-  if(quick)fight();else render()
+  if(params.has('dummy'))fight({...c,team:[id],form:dummyIndex,waves:1})
+  else if(quick)fight();else render()
  }
- return {config,prepare,encounter,run,open,formations}
+ return {config,prepare,encounter,run,open,formations,dummyIndex}
 })()
 

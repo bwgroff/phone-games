@@ -43,7 +43,10 @@ const Disciplines=(()=>{
  const ally=()=>Battle.alive('p'),enemy=()=>Battle.alive('e')
  const mp=(u,v)=>u.mp=Math.min(u.mmp,u.mp+v)
  const heal=(t,h)=>Battle.heal(t,Math.round(h))
- const shift=(t,v)=>t.next=Math.max(Battle.B.actor?.next||0,t.next+Battle.wait(t)*v)
+ const shift=(t,v)=>{
+  if(t===Battle.B.actor&&v<0)t.quick=Math.max(t.quick||0,-v)
+  else t.next=Math.max(Battle.B.actor?.next||0,t.next+Battle.wait(t)*v)
+ }
  const buff=(t,k,n)=>t.st[k]=Math.max(t.st[k]||0,n+1)
  const scale=(o,n)=>{if(o.phys)o.phys*=n;else if(o.mag)o.mag*=n}
  const shield=(t,n)=>t.barrier=Math.min(t.mhp,Math.round((t.barrier||0)+n))

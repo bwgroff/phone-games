@@ -27,9 +27,9 @@ const SwordLab=(()=>{
  art('Reversal',6,'150% damage plus the HP lost since your last action.','p'),
  [art('Mass Provocation',8,'Draw one single-target attack from each foe and enter Riposte.'),
  art('Vendetta',6,'Counter every physical attack this foe lands on you for 175% for 4 enemy turns.')],
- art('Blade Catch',9,'Parry at impact to cancel a charging physical technique and deal its power back.','p'),
+ art('Blade Catch',9,'Parry two rings to cancel a physical charge and deal its power back.','pp'),
  [art('Opportunist',0,'40% chance to counter twice.'),art('Swordbreaker',0,'Counters cut physical attack by 25% for 3 turns.')],
- art('Perfect Counter',15,'Until your turn, tap as each physical hit lands. A perfect parry negates it and returns 400%. Early parries halve it and return 125%.','p')
+ art('Perfect Counter',15,'Three rings per hit. Ignore red broken rings. 3 clean beats negate and return 400%. Two or early parries halve and return 125%.','ppp')
  ],
  [
  art('Rush',3,'125% damage. Build 2 Momentum instead of 1.','aa'),
@@ -91,7 +91,10 @@ const SwordLab=(()=>{
   let seq
   const total=pattern.length,perfect={hits:total,total,early:false}
   if(!total)return perfect
-  if(!practice&&Battle.B.fast)return perfect
+  if(!practice&&Battle.B.fast){
+   const grade=Battle.B.opts?.lab?.grade??1
+   return {...perfect,hits:Math.floor(total*grade+Math.random())}
+  }
   if(!practice&&(Battle.B.auto||Game.auto||Game.opts?.assist))
    return {...perfect,hits:Math.max(1,Math.round(total*2/3)),early:key==='perfectcounter'}
   const overlay=document.createElement('div'),root=overlay.attachShadow({mode:'open'})
@@ -126,6 +129,9 @@ const SwordLab=(()=>{
    main.parry article,main.chain article,main.parry nav,main.chain nav{display:none}
    main.parry #ring{display:grid;place-items:center;position:relative;width:min(78vw,42dvh,320px);aspect-ratio:1;margin:18px auto;border-radius:50%;background:radial-gradient(#28465b,#0d2032 70%);border:1px solid #42647a;padding:0}
    #ring svg{width:100%;position:absolute;inset:0}
+   #ring[data-ready=feint]{background:#4d1d2d}
+   #ring[data-ready=feint]:after{content:"×";font:700 55px system-ui;color:#ff8a78;z-index:1;text-shadow:0 2px 4px black}
+   #ring[data-ready=feint] #incoming{stroke-dasharray:12 10}
    #ring[data-ready=yes]{box-shadow:0 0 24px #f8cf66aa;background:#674823}
    main.chain #cuts{display:flex;gap:9px;touch-action:none;user-select:none;margin:18px auto}
    #cuts button{flex:1;height:min(32dvh,235px);border:2px solid #ffc978;font:54px system-ui;touch-action:none;background:linear-gradient(#27435b,#122638)}
@@ -292,12 +298,13 @@ const SwordLab=(()=>{
    }
    function tick(){
     const f=(performance.now()-start)/limit
-    if(f>=1)return score(false)
+    if(f>=1)return score(!!seq[index].fake)
     if(parry){
+     const feint=seq[index].fake&&f>=.49
      const ready=f>=.72&&f<=.96
      incoming.setAttribute('r',94-61*f)
-     incoming.setAttribute('stroke',ready?'#ffdc76':'#e4ffff')
-     ring.dataset.ready=ready?'yes':'no'
+     incoming.setAttribute('stroke',feint?'#ff705f':ready?'#ffdc76':'#e4ffff')
+     ring.dataset.ready=feint?'feint':ready?'yes':'no'
     }else if(mode==='t'){
      bar.style.left=f*100+'%'
      board.className='play timing strokeInput'+(f>=.63?' strike':'')
@@ -321,8 +328,10 @@ const SwordLab=(()=>{
    if(parry)(practice?ring:board).onclick=()=>{
     if(!active)return
     const f=(performance.now()-start)/limit
-    early=key==='perfectcounter'&&f>=.45&&f<.72
-    score(early||f>=.72&&f<=.96)
+    if(seq[index].fake)return score(false)
+    const soft=key==='perfectcounter'&&f>=.45&&f<.72
+    early||=soft
+    score(soft||f>=.72&&f<=.96)
    }
    function cut(side){
     if(!active)return
@@ -372,6 +381,7 @@ const SwordLab=(()=>{
     last=-1;drag=null;pads.forEach(b=>b.className='')
     bar.style.background='#80d8d1'
     seq=generate()
+    if(key==='perfectcounter'&&Math.random()<.72)seq[Math.floor(Math.random()*total)].fake=true
     q('#go').hidden=true;q('p').hidden=true
     if(!practice)q('#back').hidden=true
     index=hits=results.length=0;early=false
@@ -538,7 +548,11 @@ const SwordLab=(()=>{
   }
   const before=foes.reduce((n,f)=>n+f.hp,0)
   let rank
-  if(k==='pair'&&D.lab())rank=await D.lab().pair(u)
+  const shared=k==='bag'&&D.lab()&&D.ally().find(p=>D.owns(p,'stable')&&p.stock?.balm)
+  if(shared){
+   const choice=await D.heroes.alchemist.share(u,shared)
+   rank=choice==='bag'?await old.doCmd.call(Battle,u,k,auto):choice
+  }else if(k==='pair'&&D.lab())rank=await D.lab().pair(u)
   else if(skills[k]?.use)rank=await D.execute(u,skills[k],auto)
   else if(['attack','defend','bag','pair'].includes(k))rank=await old.doCmd.call(Battle,u,k,auto)
   else{
@@ -560,12 +574,20 @@ const SwordLab=(()=>{
   u.mom=u.ko||['whirlwind','thousandcuts'].includes(k)?0:Math.max(0,Math.min(cap(s),(u.mom||0)+delta))
   u.lost=0
   if(D.lab())D.emit('end',u,k,attack)
+  if(u.quick){rank*=1-u.quick;u.quick=0}
   if(u.footwork){u.footwork=false;return rank*.88}
   return rank
  }
  Battle.doCmd=function(u,cmd,auto){return trained(u)?action(u,cmd,auto):old.doCmd.call(this,u,cmd,auto)}
  Battle.autoAct=function(u){
   if(!trained(u))return old.autoAct.call(this,u)
+  if(D.lab()){
+   const weak=D.ally().sort((a,b)=>a.hp/a.mhp-b.hp/b.mhp)[0]
+   const down=this.B.party.find(p=>p.ko)
+   if(down&&Game.s.inv.feather)return this.useItem(u,'feather',down)
+   if(weak.hp<weak.mhp*.25&&Game.s.inv.potion)return this.useItem(u,'potion',weak)
+   if(u.mp<4&&Game.s.inv.ether&&state(u).hero!=='alchemist')return this.useItem(u,'ether',u)
+  }
   const choice=D.lab()&&D.auto(u)
   if(choice)return action(u,...choice)
   const fs=this.alive('e'),f=fs.find(charged)||fs[0]
@@ -575,6 +597,7 @@ const SwordLab=(()=>{
 
 
  Battle.turnStart=function(u){
+  if(D.lab()&&u.side==="e"&&u.st.bleed>1){this.dmg(u,Math.ceil(u.mhp*(u.E.boss?.025:.07)));if(u.ko)return true}
   if(trained(u)){
    if(D.lab())D.turn(u)
    u.stance=null;u.reckless=false
@@ -631,8 +654,8 @@ const SwordLab=(()=>{
   let counter=0,negate=false
   if(r.stance==='perfect'){
    const result=await drill(s,'perfectcounter',0)
-   if(result.hits){
-    negate=!result.early
+   if(result.hits>=2){
+    negate=result.hits===result.total&&!result.early
     counter=negate?4:1.25;o.phys*=.5
     if(negate&&has(s,'perfectionist')&&!r.refunded){restore(r,15);r.refunded=true}
    }
