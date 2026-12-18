@@ -142,7 +142,7 @@ async function test(assert){
     for(let i=0;i<a.pattern.length;i++){
      const mode=a.pattern[i]
      if(mode==='f'){
-      now+=i?960-i*24:1300;frame()
+      now+=(i?960-i*24:1300)/1.5;frame()
       assert.equal(notes[i].className,'now')
       nodes['#lane'].onpointerdown({pointerId:1,clientX:50,clientY:50})
       nodes['#lane'].onpointerup({pointerId:1,clientX:20,clientY:20})
@@ -150,7 +150,7 @@ async function test(assert){
      }
      if(mode==='r'){now+=160;nodes['#power'].onpointerdown({isPrimary:true,preventDefault(){}});continue}
      if(mode==='p'){
-      now+=({challenge:1450,reversal:1300,bladecatch:1150,perfectcounter:1050}[a.id]+178)*.84
+      now+=({challenge:1450,reversal:1300,bladecatch:1150,perfectcounter:1400}[a.id]+178)*.84
       frame();assert.equal(nodes['#ring'].dataset.ready,'yes');nodes['#ring'].click();if(i<a.pattern.length-1)next();continue
      }
      if(mode==='a'){pads[i%2].onclick({detail:0});continue}
@@ -179,7 +179,7 @@ async function test(assert){
     const run=S.drill(S.initial(),'thousandcuts',0,true)
     nodes['#go'].click()
     for(let i=0;i<3;i++){
-     now+=[980,1256,1232][i];frame()
+     now+=[980,1256,1232][i]/1.5;frame()
      assert.equal(buttons[i].className,'now')
      buttons[wrong&&i===1?0:i].onpointerdown({isPrimary:true,preventDefault(){}})
     }
@@ -188,7 +188,7 @@ async function test(assert){
    Math.random=()=>.99
    for(const [time,dy] of [[1300,0],[500,30],[1660,30]]){
     const run=S.drill(S.initial(),'thousandcuts',0,true)
-    nodes['#go'].click();now+=time;frame()
+    nodes['#go'].click();now+=time/1.5;frame()
     nodes['#lane'].onpointerdown({pointerId:1,clientX:0,clientY:0})
     nodes['#lane'].onpointerup({pointerId:1,clientX:30,clientY:dy})
     now+=4000;frame();assert.equal(nodes.strong.textContent,'0 / 3')
@@ -200,10 +200,12 @@ async function test(assert){
    nodes['#back'].click();await power
    Math.random=()=>0
    const fake=S.drill(S.initial(),'perfectcounter',0,true)
-   nodes['#go'].click();now+=640;frame()
+   nodes['#go'].click();now+=215;frame()
    assert.equal(nodes['#ring'].dataset.ready,'feint')
-   now+=500;frame();next()
-   for(let i=0;i<2;i++){now+=860;frame();nodes['#ring'].click();if(!i)next()}
+   now+=700;frame()
+   assert.equal(nodes['#ring'].dataset.ready,'feint')
+   now+=490;frame();next()
+   for(let i=0;i<2;i++){now+=i?1390:915;frame();assert.equal(nodes['#ring'].dataset.ready,'yes');nodes['#ring'].click();if(!i)next()}
    nodes['#back'].click();assert.equal((await fake).hits,3)
    Math.random=()=>.99
    const previous=Battle.B

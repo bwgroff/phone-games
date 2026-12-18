@@ -29,7 +29,7 @@ const SwordLab=(()=>{
  art('Vendetta',6,'Counter every physical attack this foe lands on you for 175% for 4 enemy turns.')],
  art('Blade Catch',9,'Parry two rings to cancel a physical charge and deal its power back.','pp'),
  [art('Opportunist',0,'40% chance to counter twice.'),art('Swordbreaker',0,'Counters cut physical attack by 25% for 3 turns.')],
- art('Perfect Counter',15,'Three rings per hit. Ignore red broken rings. 3 clean beats negate and return 400%. Two or early parries halve and return 125%.','ppp')
+ art('Perfect Counter',15,'Tap gold rings. Let red crosses pass. 3 clean beats negate and return 400%. Two or early parries halve and return 125%.','ppp')
  ],
  [
  art('Rush',3,'125% damage. Build 2 Momentum instead of 1.','aa'),
@@ -130,7 +130,7 @@ const SwordLab=(()=>{
    main.parry #ring{display:grid;place-items:center;position:relative;width:min(78vw,42dvh,320px);aspect-ratio:1;margin:18px auto;border-radius:50%;background:radial-gradient(#28465b,#0d2032 70%);border:1px solid #42647a;padding:0}
    #ring svg{width:100%;position:absolute;inset:0}
    #ring[data-ready=feint]{background:#4d1d2d}
-   #ring[data-ready=feint]:after{content:"×";font:700 55px system-ui;color:#ff8a78;z-index:1;text-shadow:0 2px 4px black}
+   #ring[data-ready=feint]:after{position:absolute;content:"×";font:700 55px system-ui;color:#ff8a78;z-index:1;text-shadow:0 2px 4px black}
    #ring[data-ready=feint] #incoming{stroke-dasharray:12 10}
    #ring[data-ready=yes]{box-shadow:0 0 24px #f8cf66aa;background:#674823}
    main.chain #cuts{display:flex;gap:9px;touch-action:none;user-select:none;margin:18px auto}
@@ -236,8 +236,8 @@ const SwordLab=(()=>{
    }
    // Both games use one uninterrupted clock. Successful cuts never pause the stream.
    const lane=q('#lane'),power=q('#power'),notes=[...root.querySelectorAll('#lane span')]
-   const speed=has(s,'steadyhand')?1.25:1
-   const elapsed=()=>(performance.now()-start)/speed
+   const speed=(stream?1.5:1)/(has(s,'steadyhand')?1.25:1)
+   const elapsed=()=>(performance.now()-start)*speed
    function endRun(){
     active=false;drag=null
     if(stream)buttons.forEach(b=>b.className='')
@@ -324,12 +324,15 @@ const SwordLab=(()=>{
     lane.onpointerup=e=>{slice(e);drag=null}
     lane.onpointercancel=()=>{drag=null}
    }
+   const perfectGuard=key==='perfectcounter'
+   const goldStart=perfectGuard ? .65:.72
+   const inGold=f=>f>=goldStart&&(perfectGuard?f<1:f<=.96)
    function tick(){
     const f=(performance.now()-start)/limit
     if(f>=1)return score(!!seq[index].fake)
     if(parry){
-     const feint=seq[index].fake&&f>=.49
-     const ready=f>=.72&&f<=.96
+     const feint=seq[index].fake&&f>=.15
+     const ready=inGold(f)
      incoming.setAttribute('r',94-61*f)
      incoming.setAttribute('stroke',feint?'#ff705f':ready?'#ffdc76':'#e4ffff')
      ring.dataset.ready=feint?'feint':ready?'yes':'no'
@@ -350,16 +353,16 @@ const SwordLab=(()=>{
     }else controls('')
     progress()
     active=true;start=performance.now()
-    limit=(parry?({challenge:1450,reversal:1300,bladecatch:1150,perfectcounter:1050}[key]+Math.random()*180):chain?(index===0?1150:Math.max(350,820-index*65)):mode==='b'?1650:mode==='t'?1250:1100)*(has(s,'steadyhand')?1.25:1)
+    limit=(parry?({challenge:1450,reversal:1300,bladecatch:1150,perfectcounter:1400}[key]+Math.random()*180):chain?(index===0?1150:Math.max(350,820-index*65)):mode==='b'?1650:mode==='t'?1250:1100)*(has(s,'steadyhand')?1.25:1)
     tick()
    }
    if(parry)(practice?ring:board).onclick=()=>{
     if(!active)return
     const f=(performance.now()-start)/limit
     if(seq[index].fake)return score(false)
-    const soft=key==='perfectcounter'&&f>=.45&&f<.72
+    const soft=perfectGuard&&f>=.45&&f<goldStart
     early||=soft
-    score(soft||f>=.72&&f<=.96)
+    score(soft||inGold(f))
    }
    function cut(side){
     if(!active)return
