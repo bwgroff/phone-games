@@ -95,3 +95,12 @@ Use games/fallow.html?trees=duelist. Rook starts with Duel plus 12 points. Each 
 Keep the numbered sword paths and drills in rook.js isolated from campaign training until the story lessons are ready. In particular, Tallis also occupies the kael slot in the prelude. Only set the sword option when Rook is actually present in practice. The title demo uses the Precision preset. Simulations use perfect sword inputs, while Auto and Assist approximate two hits in three. Check the timings by hand on a phone before drawing balance conclusions.
 
 Reserve idea only — avoid matching. For instance, match the stroke but choose any cell except the lit one. Leave this out of the current drill pool.
+
+## Combat lab
+
+Open Combat lab or use games/fallow.html?trees=lightweaver. Each hero has three named disciplines and one innate ability. Disciplines owns the catalog, point rules, target checks, shared events and stat initialization. Register a tree once. Reuse its name on another hero to share all eight ranks and drills. Keep personal interactions in hero-specific events. A party slot supplies animation coordinates only. Use Disciplines.state(unit) for class and build decisions, never the slot name.
+
+The lab uses the chapter battle loop with temporary builds, selectable levels and up to ten fights. One member leads and up to three others can join. Party HP, MP and inventory persist between waves. Timed exercises use the command panel. Standalone drills start on request. The classic practice room remains available for the supporting cast. Story lessons and saves stay separate until a campaign explicitly adopts the new builds.
+
+Test with node roster-test.cjs and node lab-test.cjs from this directory. Do not tune equipment or assign enemy-specific parry patterns in this experiment.
+

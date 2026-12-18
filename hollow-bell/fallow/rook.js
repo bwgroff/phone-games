@@ -1,7 +1,7 @@
 // Rook's sparring school. State belongs to the practice session only.
 const SwordLab=(()=>{
  const schools=['Precision','Counter','Onslaught']
- const skills={}
+ const D=Disciplines,{skills,spent,known,has,cap,choose}=D
  function art(name,mp,text,pattern=''){
   const id=name.toLowerCase().replaceAll(' ','')
   skills[id]={id,name,mp,text,pattern}
@@ -44,19 +44,8 @@ const SwordLab=(()=>{
  ]].map(p=>p.map(x=>[x].flat()))
  const presets=[[8,4,0],[0,8,4],[4,0,8],[6,6,0],[4,4,4],[0,0,0]]
  const initial=()=>({limit:12,tab:0,ranks:[8,4,0],forks:{},solo:false,form:0})
- const spent=s=>s.ranks.reduce((a,b)=>a+b)
- const cap=s=>[0,1,1,2,2,3,3,4,5][s.ranks[2]]
- const known=(s,i)=>[...(i===0?[duel]:[]),...paths[i].slice(0,s.ranks[i]).map((row,j)=>row[s.forks[i+'-'+j]||0])]
- const has=(s,k)=>schools.some((_,i)=>known(s,i).includes(k))
- function choose(s,i,j,n){
-  const key=i+'-'+j
-  if(j>s.ranks[i]||!paths[i][j]?.[n])return
-  if(j===s.ranks[i]){
-   if(spent(s)>=s.limit)return
-   s.ranks[i]++
-  }else if((s.forks[key]||0)===n){s.ranks[i]=j;return}
-  s.forks[key]=n
- }
+ schools.forEach((name,i)=>D.tree(name,paths[i]))
+ D.hero('duelist','Rook','rook',schools,'Footwork · A perfect sword drill brings your next turn 12% closer.',[510,40,83,48,29,21,24],[duel])
  const forms=['Mixed patrol','Physical pack','Armored boss','Spellcasters']
  function editor(el,s,render){
   const i=s.tab,left=s.limit-spent(s)
@@ -427,8 +416,9 @@ const SwordLab=(()=>{
   const form=[['crab','breakshell','eel'],['crab','crab','crab'],['breakshell'],['eel','eel']][s.form]
   return Battle.start(form,{...opts,sword:s})
  }
- const old={...Battle},state=()=>Battle.B?.opts?.sword
- const rook=u=>state()&&u.side==='p'&&u.id==='kael'
+ const old={...Battle},state=D.state
+ const trained=u=>!!state(u)
+ const active=()=>D.lab()||Battle.B?.opts?.sword
  const charged=f=>f.charge&&DB.ESKILL[f.charge.sk].phys
  const restore=(u,n)=>u.mp=Math.min(u.mmp,u.mp+n)
  const duration=(f,n)=>Math.max(1,n-(f.E.boss?1:0))
@@ -444,18 +434,19 @@ const SwordLab=(()=>{
   return hints.join(' · ')
  }
  Battle.menu=function(u){
-  if(!rook(u))return old.menu.call(this,u)
-  const s=state(),b=this.B,w=$('#bcmd'),danger=this.alive('e').find(f=>f.charge)
+  if(!trained(u))return old.menu.call(this,u)
+  const s=state(u),b=this.B,w=$('#bcmd'),danger=this.alive('e').find(f=>f.charge)
   w.replaceChildren();w.style.overflowY='auto';w.scrollTop=0
   const head=UI.el('div','commandTop',null,w)
   UI.el('strong','',u.name+' · '+u.mp+' MP',head)
   if(cap(s))UI.el('span','','Momentum '+(u.mom||0)+' / '+cap(s),head)
+  if(D.lab()&&!danger)UI.el('div','tactic',D.lab().label(u),w)
   if(danger)UI.el('div','alarm',danger.name+' · '+DB.ESKILL[danger.charge.sk].name+' in '+danger.charge.t,w)
   const g=UI.el('div','skills',null,w)
   g.style.gridTemplateColumns='repeat(3,minmax(0,1fr))'
-  const rows=schools.flatMap((n,i)=>known(s,i).length?[[n,'school'+i]]:[])
+  const rows=D.branches(s).flatMap((n,i)=>known(s,i).length?[[n,'school'+i]]:[])
   rows.push(['Strike +3 MP','attack'],['Defend','defend'],['Item','bag'])
-  if(CampaignRoster.cooperative(u).length)rows.push(['Together','pair'])
+  if(D.lab()?D.ally().length>1:CampaignRoster.cooperative(u).length)rows.push(['Together','pair'])
   return new Promise(done=>{
    b.cmdResolve=done
    for(const [label,key] of rows){
@@ -467,20 +458,21 @@ const SwordLab=(()=>{
   })
  }
  async function perform(u,k,t){
-  const s=state(),a=skills[k],b=Battle,m=u.mom||0
+  const s=state(u),a=skills[k],b=Battle,m=u.mom||0
   if(!a?.mp||!has(s,k)||u.mp<a.mp||k==='bladecatch'&&!charged(t))return null
   b.clearCmd()
   const guard=k==='perfectcounter'
   const {hits:h,total:n}=guard?{hits:0,total:0}:await drill(s,k,m)
   const full=h===n,q=k==='recklesscharge' ? .25+.75*h/n : n ? .5+.5*h/n : 1
   u.mp-=a.mp
+  if(n&&full&&s.hero==='duelist')u.footwork=true
   if(n&&full&&has(s,'perfectionist'))restore(u,a.mp)
   await b.say(a.name+(n?' · '+h+'/'+n:''),370)
   const hit=(p,f=t,extra={})=>b.strike(u,f,{phys:p,...extra})
   if(k==='riposte'||guard||k==='massprovocation'){
    u.refunded=false;u.stance=guard?'perfect':'riposte'
-   if(k==='massprovocation')for(const f of b.alive('e'))f.draw=Math.max(1,f.draw||0)
-  }else if(k==='vendetta')t.mark=4
+   if(k==='massprovocation')for(const f of b.alive('e')){f.draw=Math.max(1,f.draw||0);f.provoker=u}
+  }else if(k==='vendetta'){t.mark=4;t.avenger=u}
   else{
    await b.lunge(u)
    if(k==='duel'||k==='deathblow'){
@@ -515,7 +507,7 @@ const SwordLab=(()=>{
     if(k==='recklesscharge')u.reckless=true
     if(h){
      const turns=duration(t,Math.ceil(3*h/n))
-     if(k==='challenge')t.draw=2
+     if(k==='challenge'){t.draw=2;t.provoker=u}
      if(k==='disarm')t.disarm=turns
      if(k==='expose')t.st.rend=turns+1
      if(k==='tendonstrike')t.bound=turns
@@ -530,11 +522,15 @@ const SwordLab=(()=>{
   return 1
  }
  async function action(u,cmd,auto){
-  const s=state(),foes=Battle.alive('e')
+  const s=state(u),foes=Battle.alive('e')
   let k=cmd,t
   if(cmd.startsWith('school')){
    const i=+cmd.at(-1)
-   k=await Battle.sub(schools[i]+' · '+u.mp+' MP',known(s,i).map(x=>skills[x]).filter(a=>a.mp).map(a=>{
+   k=await Battle.sub(D.branches(s)[i]+' · '+u.mp+' MP',known(s,i).map(x=>skills[x]).filter(a=>a.mp).map(a=>{
+    if(a.use){
+     const why=D.blocked(u,a)
+     return {value:a.id,label:a.name,right:a.price?.(u)||D.cost(u,a)+' MP',info:(why?why+' · ':'')+a.text,disabled:!!why}
+    }
     const blocked=a.id==='bladecatch'&&!foes.some(charged)
     return {value:a.id,label:a.name,right:a.mp+' MP',info:blocked?'Wait for a physical charge.':a.text,disabled:blocked||u.mp<a.mp}
    }))
@@ -542,7 +538,9 @@ const SwordLab=(()=>{
   }
   const before=foes.reduce((n,f)=>n+f.hp,0)
   let rank
-  if(['attack','defend','bag','pair'].includes(k))rank=await old.doCmd.call(Battle,u,k,auto)
+  if(k==='pair'&&D.lab())rank=await D.lab().pair(u)
+  else if(skills[k]?.use)rank=await D.execute(u,skills[k],auto)
+  else if(['attack','defend','bag','pair'].includes(k))rank=await old.doCmd.call(Battle,u,k,auto)
   else{
    if(!['riposte','massprovocation','perfectcounter','cleave','whirlwind'].includes(k)){
     const choices=foes.filter(f=>k!=='bladecatch'||charged(f))
@@ -561,33 +559,39 @@ const SwordLab=(()=>{
    has(s,'relentless')&&['defend','bag'].includes(k)?0:-1
   u.mom=u.ko||['whirlwind','thousandcuts'].includes(k)?0:Math.max(0,Math.min(cap(s),(u.mom||0)+delta))
   u.lost=0
+  if(D.lab())D.emit('end',u,k,attack)
+  if(u.footwork){u.footwork=false;return rank*.88}
   return rank
  }
- Battle.doCmd=function(u,cmd,auto){return rook(u)?action(u,cmd,auto):old.doCmd.call(this,u,cmd,auto)}
+ Battle.doCmd=function(u,cmd,auto){return trained(u)?action(u,cmd,auto):old.doCmd.call(this,u,cmd,auto)}
  Battle.autoAct=function(u){
-  if(!rook(u))return old.autoAct.call(this,u)
+  if(!trained(u))return old.autoAct.call(this,u)
+  const choice=D.lab()&&D.auto(u)
+  if(choice)return action(u,...choice)
   const fs=this.alive('e'),f=fs.find(charged)||fs[0]
-  const k=['bladecatch','thousandcuts','flawlessedge','cleave','duel','rush'].find(x=>has(state(),x)&&skills[x].mp<=u.mp&&(x!=='bladecatch'||charged(f)))
+  const k=['bladecatch','thousandcuts','flawlessedge','cleave','duel','rush'].find(x=>has(state(u),x)&&skills[x].mp<=u.mp&&(x!=='bladecatch'||charged(f)))
   return action(u,k||'attack',f)
  }
 
 
  Battle.turnStart=function(u){
-  if(rook(u)){
+  if(trained(u)){
+   if(D.lab())D.turn(u)
    u.stance=null;u.reckless=false
-   if(has(state(),'secondwind')&&u.mom===cap(state())){
+   if(has(state(u),'secondwind')&&u.mom===cap(state(u))){
     this.heal(u,Math.round(.08*u.mhp));restore(u,3)
    }
   }
   return old.turnStart.call(this,u)
  }
  Battle.dmg=function(u,d,col){
-  if(rook(u))u.lost=(u.lost||0)+Math.min(d,u.hp)
+  if(D.lab()&&trained(u))d=D.damage(u,d)
+  if(trained(u))u.lost=(u.lost||0)+Math.min(d,u.hp)
   old.dmg.call(this,u,d,col)
-  if(rook(u)&&u.ko){u.mom=0;u.stance=null;u.lost=0;u.reckless=false}
+  if(trained(u)&&u.ko){u.mom=0;u.stance=null;u.lost=0;u.reckless=false}
  }
  Battle.foeTurn=async function(f){
-  if(!state())return old.foeTurn.call(this,f)
+  if(!active())return old.foeTurn.call(this,f)
   const original=f.E,ok=k=>k==='attack'||!(DB.ESKILL[k]?.phys?f.bound:f.mute)
   const list=f.E.skills.filter(([k])=>ok(k))
   if(f.charge&&!ok(f.charge.sk))f.charge=null
@@ -599,25 +603,29 @@ const SwordLab=(()=>{
   }
  }
  Battle.foeSkill=async function(f,k){
-  if(!state())return old.foeSkill.call(this,f,k)
+  if(!active())return old.foeSkill.call(this,f,k)
   f.area=DB.ESKILL[k]?.all
   try{return await old.foeSkill.call(this,f,k)}finally{delete f.area}
  }
  Battle.strike=async function(u,v,o){
-  const s=state()
-  if(!s||!v||v.ko)return old.strike.call(this,u,v,o)
-  if(rook(u)&&o.phys){
+  let s=state(u)
+  if(!active()||!v||v.ko)return old.strike.call(this,u,v,o)
+  o={...o}
+  if(D.lab()&&trained(u))D.attack(u,v,o)
+  if(trained(u)&&o.phys){
    let mult=1+.08*(u.mom||0)
    if(has(s,'anatomist')&&(v.st.rend||v.disarm||v.broken))mult*=1.35
    if(o.half&&!v.st.rend)mult*=(100+2.5*v.def)/(100+1.25*v.def)
    return old.strike.call(this,u,v,{...o,phys:o.phys*mult})
   }
   if(u.side!=='e')return old.strike.call(this,u,v,o)
-  const r=this.alive('p').find(rook)
-  if(r&&u.draw&&!u.area&&!o.counter){v=r;u.draw--}
+  if(u.provoker&&!u.provoker.ko&&u.draw&&!u.area&&!o.counter){v=u.provoker;u.draw--}
+  if(D.lab())v=D.protect(u,v,o)
+  if(!v){await this.say('Afterimage!',240);return {dmg:0}}
+  const r=v;s=state(r)
   o={...o}
   if(o.phys)o.phys*=u.disarm ? .6 : u.broken ? .75 : 1
-  if(v!==r)return old.strike.call(this,u,v,o)
+  if(!s)return old.strike.call(this,u,v,o)
   if(r.reckless){if(o.phys)o.phys*=1.5;else if(o.mag)o.mag*=1.5}
   if(!o.phys||o.counter)return old.strike.call(this,u,v,o)
   let counter=0,negate=false
@@ -630,7 +638,7 @@ const SwordLab=(()=>{
    }
   }else{
    if(r.stance==='riposte'){o.phys*=.5;counter=1.25}
-   if(u.mark)counter=1.75
+   if(u.mark&&u.avenger===r)counter=1.75
    if(!counter&&has(s,'reflexes')&&Math.random()<.25)counter=1
   }
   const result=negate?{dmg:0}:await old.strike.call(this,u,v,o)

@@ -105,6 +105,7 @@ const BattleLab=(()=>{
  `
  function open(host,images,quick=false){
   const params=new URLSearchParams(location.search)
+  if(!params.has('classic')&&(!params.has('trees')||Disciplines.heroes[params.get('trees')]))return CombatLab.open(host,images,quick)
   let role=Object.hasOwn(people,params.get('trees'))?params.get('trees'):'duelist'
   const builds=initial(),sword=SwordLab.initial()
   builds.duelist={active:['duel'],passive:null}

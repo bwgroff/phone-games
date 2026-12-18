@@ -1548,7 +1548,7 @@ async function boot(){
  const practice=document.createElement('nav')
  root.append(practice)
  btn(practice,'Demo battle',()=>BattleLab.open(host,images,true))
- btn(practice,'Tech trees',()=>BattleLab.open(host,images))
+ btn(practice,'Combat lab',()=>BattleLab.open(host,images))
  btn(root,'Map & art review',()=>location.href='?review=1')
  resize();new ResizeObserver(resize).observe(canvas);requestAnimationFrame(frame)
 }
