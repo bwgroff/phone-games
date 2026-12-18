@@ -198,17 +198,21 @@ async function test(assert){
    nodes['#go'].click();now+=2001;frame()
    assert.equal(nodes.strong.textContent,'0 / 10')
    nodes['#back'].click();await power
-   Math.random=()=>0
-   const fake=S.drill(S.initial(),'perfectcounter',0,true)
-   nodes['#go'].click();now+=435;frame()
-   assert.equal(nodes['#ring'].dataset.ready,'no')
-   now+=5;frame()
-   assert.equal(nodes['#ring'].dataset.ready,'feint')
-   now+=470;frame()
-   assert.equal(nodes['#ring'].dataset.ready,'feint')
-   now+=495;frame();next()
-   for(let i=0;i<2;i++){now+=i?1390:915;frame();assert.equal(nodes['#ring'].dataset.ready,'yes');nodes['#ring'].click();if(!i)next()}
-   nodes['#back'].click();assert.equal((await fake).hits,3)
+   for(const jitter of [0,.5,.999]){
+    let rolls=0
+    Math.random=()=>rolls++<2?0:jitter
+    const fake=S.drill(S.initial(),'perfectcounter',0,true)
+    const duration=1400+jitter*180
+    nodes['#go'].click();now+=duration*.65-351;frame()
+    assert.equal(nodes['#ring'].dataset.ready,'no')
+    now+=1;frame()
+    assert.equal(nodes['#ring'].dataset.ready,'feint')
+    now+=350;frame()
+    assert.equal(nodes['#ring'].dataset.ready,'feint')
+    now+=duration*.35+1;frame();next()
+    for(let i=0;i<2;i++){now+=duration*(i ? .99 : .66);frame();assert.equal(nodes['#ring'].dataset.ready,'yes');nodes['#ring'].click();if(!i)next()}
+    nodes['#back'].click();assert.equal((await fake).hits,3)
+   }
    Math.random=()=>.99
    const previous=Battle.B
    Battle.B={fast:false,auto:false}

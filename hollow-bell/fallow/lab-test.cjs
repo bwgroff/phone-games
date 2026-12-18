@@ -17,6 +17,11 @@ const code=scripts.map(f=>{
 async function test(assert){
  const L=CombatLab,D=Disciplines
  let seed=29451;Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+ const catalog=L.catalog()
+ const linked=catalog.flatMap(g=>[...g.skills])
+ assert.ok(catalog.every(g=>g.title&&g.heroes.size))
+ assert.deepEqual(linked.sort(),Object.keys(D.skills).filter(k=>D.skills[k].pattern||D.skills[k].drill).sort())
+ console.log(catalog.length+' drills across '+linked.length+' skills')
  const ids=Object.keys(D.heroes)
  assert.equal(Exercises.accuracy(360,0),1)
  assert.ok(Exercises.accuracy(359,1)>.95)

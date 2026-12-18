@@ -200,6 +200,7 @@ const CombatLab=(()=>{
  canvas{display:block;margin:0 auto;width:46px;height:69px;image-rendering:pixelated}
  .cast span{position:absolute;top:4px;left:6px;color:#ffdc98;font:13px system-ui}
  .controls,article{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+ #drills button{text-align:left}#drills small{display:block;margin-top:4px;line-height:1.35}
  .controls label{font-size:13px;color:#c3d9dd}.controls select{font-size:15px}
  section,details{padding:11px;border-radius:9px;border:1px solid #405667;background:#0e1c2cee;margin:10px 0}
  summary{cursor:pointer;color:#ffdb9e;min-height:34px;line-height:32px}
@@ -215,6 +216,26 @@ const CombatLab=(()=>{
  .results{border-left:3px solid #efc487;padding:8px 10px;background:#1a3540}
  .row button{font-size:13px}input{width:100%;accent-color:#f5cf8a}
  `
+ // Group identical drills once, but keep every sword sequence and tempo playable.
+ function catalog(){
+  const names={wheel:'Match the hue',gradient:'Sort the gradient',odd:'Find the odd shade',dial:'Stop the hand'}
+  const sword={sss:'Match strokes',ss:'Match strokes',c:'Find the cell',ccc:'Find the cells',bsb:'Cells and strokes',ctt:'Timed strokes',mmm:'Recall three strokes','??????':'Mixed prompts',p:'One ring',pp:'Two rings',ppp:'Three rings with feints',aa:'Alternate twice',aaa:'Alternate three times',aaaa:'Alternate four times',rrrrrrrrrr:'Rapid taps',ffffffff:'Falling slashes'}
+  const groups=new Map()
+  for(const h of Object.values(H)){
+   for(const [i,branch] of h.branches.entries()){
+    for(const id of [...(i?[]:h.free),...D.trees[branch].flat()]){
+     const a=D.skills[id]
+     if(!a.drill&&!a.pattern)continue
+     const key=a.drill||id
+     const title=a.drill?Exercises.tasks[key].title||names[key]:sword[a.pattern]
+     if(!groups.has(key))groups.set(key,{id,title,skills:new Set(),heroes:new Set(),branch})
+     const group=groups.get(key)
+     group.skills.add(id);group.heroes.add(h.name)
+    }
+   }
+  }
+  return [...groups.values()]
+ }
  function open(host,images,quick=false){
   const params=new URLSearchParams(location.search),key='fallow-lab-2'
   let c=config(),id=H[params.get('trees')]?params.get('trees'):'duelist',result='',busy=false,expanded=false
@@ -227,19 +248,27 @@ const CombatLab=(()=>{
   function select(key,title,values,labels){
    return '<label>'+title+'<select data-field="'+key+'">'+values.map((v,i)=>'<option value="'+v+'" '+(c[key]===v?'selected':'')+'>'+(labels?.[i]??v)+'</option>').join('')+'</select></label>'
   }
+  const drills=catalog()
   function drillShelf(){
-   const blocks=[]
-   for(const h of Object.values(H)){
-    const seen=new Set(),buttons=[]
-    for(const branch of h.branches)for(const id of D.trees[branch].flat()){
-     const a=D.skills[id],title=Exercises.tasks[a.drill]?.title
-     if(!title||seen.has(a.drill))continue
-     seen.add(a.drill)
-     buttons.push('<button data-drill="'+id+'">'+title+'<small>'+branch+' · '+a.name+'</small></button>')
-    }
-    if(buttons.length)blocks.push('<h3>'+h.name+'</h3><div class="controls">'+buttons.join('')+'</div>')
+   const blocks=new Map()
+   for(const group of drills){
+    const {id,title,heroes,skills,branch}=group
+    const sword=D.skills[id].pattern
+    const label=[...heroes].join(' & ')+(sword?' · '+branch:'')
+    if(!blocks.has(label))blocks.set(label,[])
+    const list=[...skills].map(k=>D.skills[k].name).join(' · ')
+    blocks.get(label).push('<button data-drill="'+id+'">'+(sword?list:title)+'<small>'+(sword?title:list)+'</small></button>')
    }
-   return '<details id="drills" '+(params.has('drills')?'open':'')+'><summary>New drills · 12</summary><small>Try any exercise without spending points.</small>'+blocks.join('')+'</details>'
+   return '<details id="drills" '+(params.has('drills')?'open':'')+'><summary>Practice · '+drills.length+' drills</summary><small>Try any drill without spending points. Skills listed together share an exercise.</small>'+
+    [...blocks].map(([label,buttons])=>'<h3>'+label+'</h3><div class="controls">'+buttons.join('')+'</div>').join('')+'</details>'
+  }
+  function practice(k){
+   const group=drills.find(g=>g.skills.has(k))
+   if(!group)return
+   const a=D.skills[k]
+   if(a.drill)return D.drills[a.drill](true)
+   const owner=Object.values(H).find(h=>h.branches.includes(group.branch)&&h.id===id)
+   return SwordLab.drill(owner?c.builds[id]:c.builds.duelist,k,5,true)
   }
   function render(){
    const top=panel.scrollTop,s=c.builds[id],h=H[id],i=s.tab,team=c.team,inside=team.includes(id)
@@ -285,8 +314,7 @@ const CombatLab=(()=>{
    const d=b.dataset,s=c.builds[id]
    if(d.drill){
     AUD.unlock()
-    const a=D.skills[d.drill]
-    return a.drill?D.drills[a.drill](true):SwordLab.drill(s,d.drill,5,true)
+    return practice(d.drill)
    }
    if(d.hero)id=d.hero
    if(d.tab!=null)s.tab=+d.tab
@@ -339,11 +367,9 @@ const CombatLab=(()=>{
   else if(quick)fight()
   else{
    render()
-   const drill=params.get('drill')
-   if(drill==='prism')D.drills[D.skills.prism.drill](true)
-   else if(['thousandcuts','perfectcounter'].includes(drill))SwordLab.drill(c.builds[id],drill,5,true)
+   if(params.has('drill'))practice(params.get('drill'))
   }
  }
- return {config,prepare,encounter,run,open,formations,dummyIndex}
+ return {catalog,config,prepare,encounter,run,open,formations,dummyIndex}
 })()
 
