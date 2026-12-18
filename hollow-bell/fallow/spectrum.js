@@ -60,7 +60,8 @@ const Exercises=(()=>{
  main>button{padding:14px 22px}output:not(:empty){position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#071929ee;padding:8px 15px;border-radius:8px;font:24px Georgia;pointer-events:none}
  .odd nav{width:min(100cqh,85cqw);aspect-ratio:1;display:grid;gap:4px;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr)}
  .odd b{width:44px}.odd button{box-shadow:inset 0 0 0 3px #0c253633}
- .gradient button{width:17%;height:75%;border:2px solid #fff5}.gradient button:disabled{height:56%;color:#122339}.gradient button.sel{outline:3px solid #ffdc83;transform:translateY(-7px)}
+ .gradient button{touch-action:none;-webkit-touch-callout:none;cursor:grab;width:17%;height:75%;border:2px solid #fff5}.gradient button:disabled{height:56%;color:#122339}.gradient button.sel{outline:3px solid #ffdc83;transform:translateY(-7px)}
+ .gradient .dragging{position:relative;z-index:2;opacity:.8;cursor:grabbing;box-shadow:0 5px 12px #0008}.gradient .destination{outline:3px dashed #ffdc83;outline-offset:1px}
  .wheel nav{width:min(96cqh,56cqw);aspect-ratio:1;border-radius:50%;position:relative;background:conic-gradient(red,yellow,lime,cyan,blue,magenta,red)}
  .wheel nav b{position:absolute;inset:23%;border-radius:50%;border:4px solid #122339}
  .wheel aside{width:26%;height:56%;border-radius:12px;border:2px solid white}.wheel span{position:absolute;left:50%;top:50%;height:39%;width:0;transform-origin:top}.wheel span:after{content:"";position:absolute;bottom:-6px;left:-7px;border-radius:50%;width:11px;height:11px;border:2px solid white;box-shadow:0 0 4px black}
@@ -78,24 +79,82 @@ const Exercises=(()=>{
   }
   round();return f=>{if(f>=1)done(n/8)}
  })
- register('gradient','Swap two colors at a time to make a smooth gradient between the fixed ends.',4600,(el,done)=>{
-  const h=random(360),d=random(2)?23:-23,order=pick([[0,2,3,1,4],[0,3,1,2,4],[0,2,1,3,4],[0,1,3,2,4]]).slice()
-  let first=null
-  const quality=()=>order.slice(1,4).reduce((n,x,i)=>n+Number(x===i+1),0)/3
-  function show(){
-   el.innerHTML='<button></button>'.repeat(5)
-   el.querySelectorAll('button').forEach((b,i)=>{
-    b.disabled=i===0||i===4;b.style.background=color(h+d*order[i]);b.ariaLabel='Color '+(i+1)
-    if(b.disabled)b.textContent='◆'
-    b.onclick=()=>{
-     if(first==null){first=i;b.className='sel';return}
-     ;[order[first],order[i]]=[order[i],order[first]];first=null;show()
-     if(quality()===1)done(1)
-    }
+ register('gradient','Drag one middle card onto another, or tap two cards. Make a smooth gradient between the pinned ends.',4600,(el,done,time)=>{
+  const h=random(360),d=random(2)?23:-23
+  const order=pick([[0,2,3,1,4],[0,3,1,2,4],[0,2,1,3,4],[0,1,3,2,4]]).slice()
+  el.innerHTML='<button type="button"></button>'.repeat(5)
+  const cards=[...el.querySelectorAll('button')]
+  let first=null,drag=null,ended=false
+  const quality=()=>order.slice(1,4).filter((x,i)=>x===i+1).length/3
+  function paint(){
+   cards.forEach((b,i)=>{
+    b.style.background=color(h+d*order[i])
+    b.style.transform=''
+    b.className=i===first?'sel':''
+    if(!b.disabled)b.setAttribute('aria-pressed',String(i===first))
    })
   }
-  show();return f=>{if(f>=1)done(quality())}
+  function finish(){
+   if(ended)return
+   ended=true;first=null;drag=null;paint()
+   cards.forEach(b=>b.onclick=b.onpointerdown=b.onpointermove=b.onpointerup=null)
+   done(quality())
+  }
+  function swap(i,j){
+   first=null
+   const v=order[i];order[i]=order[j];order[j]=v
+   paint()
+   AUD.sfx('ok')
+   if(quality()===1)finish()
+  }
+  function tap(i){
+   if(ended)return
+   if(time()>=1)return finish()
+   if(first!==null&&first!==i)return swap(first,i)
+   first=first===i?null:i
+   paint()
+  }
+  function cancel(e){
+   if(drag?.id!==e.pointerId)return
+   drag=null;paint()
+  }
+  cards.forEach((b,i)=>{
+   b.disabled=i===0||i===4
+   b.ariaLabel=(b.disabled?'Pinned color ':'Color ')+(i+1)
+   if(b.disabled){b.textContent='◆';return}
+   b.onclick=e=>{if(e.detail===0&&!drag)tap(i)}
+   b.onpointerdown=e=>{
+    if(ended||drag||e.button!==0)return
+    e.preventDefault()
+    drag={id:e.pointerId,x:e.clientX,y:e.clientY,boxes:cards.map(c=>c.getBoundingClientRect()),moved:false}
+    b.setPointerCapture(e.pointerId)
+   }
+   function move(e){
+    if(drag?.id!==e.pointerId)return
+    const dx=e.clientX-drag.x,dy=e.clientY-drag.y
+    if(!drag.moved&&Math.hypot(dx,dy)<10)return
+    drag.moved=true
+    const j=drag.boxes.findIndex((r,n)=>n>0&&n<4&&n!==i&&e.clientX>=r.left-3&&e.clientX<=r.right+3&&e.clientY>=r.top-12&&e.clientY<=r.bottom+12)
+    cards.forEach((c,n)=>c.className=n===i?'dragging':n===j?'destination':'')
+    b.style.transform='translate('+dx+'px,'+dy+'px) scale(.9)'
+    return j
+   }
+   b.onpointermove=move
+   b.onpointercancel=b.onlostpointercapture=cancel
+   b.onpointerup=e=>{
+    if(drag?.id!==e.pointerId)return
+    const j=move(e),moved=drag.moved
+    drag=null
+    if(time()>=1)return finish()
+    if(!moved)return tap(i)
+    if(j>0)return swap(i,j)
+    paint()
+   }
+  })
+  paint()
+  return f=>{if(f>=1)finish()}
  })
+
  register('wheel','Drag on the wheel until the center matches the swatch, then release.',3000,(el,done)=>{
   const h=random(360)
   el.innerHTML='<aside></aside><nav><b></b><span></span></nav>'

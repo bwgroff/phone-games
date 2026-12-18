@@ -21,6 +21,52 @@ async function test(assert){
  assert.equal(Exercises.accuracy(360,0),1)
  assert.ok(Exercises.accuracy(359,1)>.95)
  assert.equal(Exercises.accuracy(20,160),0)
+ // Drive both overlays with synthetic mobile pointer sequences, including release over another card.
+ {
+  const native={document,performance,setTimeout,clearTimeout,requestAnimationFrame:global.requestAnimationFrame,cancelAnimationFrame:global.cancelAnimationFrame}
+  const rng=Math.random,previous=Battle.B
+  try{
+   Battle.B={opts:{},fast:false}
+   let timer,frame,now=0
+   global.performance={now:()=>now}
+   global.setTimeout=f=>{timer=f}
+   global.requestAnimationFrame=f=>{frame=f}
+   global.clearTimeout=global.cancelAnimationFrame=()=>{}
+   const solutions=[[[1,3],[2,3]],[[1,2],[2,3]],[[1,2]],[[2,3]]]
+   for(const practice of [false,true])for(const drag of [false,true])for(const [layout,solution] of solutions.entries()){
+    const cards=Array.from({length:5},(_,i)=>({style:{},setPointerCapture(){},setAttribute(){},getBoundingClientRect:()=>({left:i*60,right:i*60+54,top:20,bottom:120})}))
+    const zone={style:{},replaceChildren(){},querySelectorAll:()=>cards}
+    const nodes={article:zone,i:{style:{}},output:{},'#back':{},'#go':{}}
+    const panel={replaceChildren(){}}
+    global.document={body:{append(){}},querySelector:()=>panel,createElement:()=>({style:{},attachShadow:()=>({querySelector:k=>nodes[k]}),remove(){}})}
+    Math.random=()=>(layout+.5)/4
+    const result=Exercises.play('gradient',practice)
+    if(practice)nodes['#go'].onclick()
+    else timer()
+    const evt=i=>({pointerId:7,button:0,clientX:i*60+25,clientY:60,preventDefault(){}})
+    const tap=i=>{cards[i].onpointerdown(evt(i));cards[i].onpointerup(evt(i));cards[i].onclick?.({detail:1})}
+    const slide=(i,j,cancel=false)=>{
+     const b=cards[i]
+     b.onpointerdown(evt(i));b.onpointermove(evt(j))
+     if(cancel)b.onpointercancel(evt(j))
+     else b.onpointerup(evt(j))
+    }
+    const colors=()=>cards.map(b=>b.style.background)
+    const initial=colors()
+    slide(2,1,true);slide(1,0);tap(2);tap(2)
+    assert.deepEqual(colors(),initial)
+    for(const [i,j] of solution){
+     now+=210
+     if(drag)slide(i,j)
+     else{tap(i);assert.equal(cards[i].className,'sel');tap(j)}
+    }
+    assert.equal(nodes.output.textContent,'100%')
+    assert.equal(colors()[0],initial[0]);assert.equal(colors()[4],initial[4])
+    if(practice){nodes['#back'].onclick();await result}
+    else{timer();assert.equal(await result,1)}
+   }
+  }finally{Object.assign(global,native);Math.random=rng;Battle.B=previous}
+ }
  let count=0
  for(const id of ids){
   const c=L.config()
