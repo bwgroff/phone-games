@@ -200,11 +200,13 @@ async function test(assert){
    nodes['#back'].click();await power
    Math.random=()=>0
    const fake=S.drill(S.initial(),'perfectcounter',0,true)
-   nodes['#go'].click();now+=215;frame()
+   nodes['#go'].click();now+=435;frame()
+   assert.equal(nodes['#ring'].dataset.ready,'no')
+   now+=5;frame()
    assert.equal(nodes['#ring'].dataset.ready,'feint')
-   now+=700;frame()
+   now+=470;frame()
    assert.equal(nodes['#ring'].dataset.ready,'feint')
-   now+=490;frame();next()
+   now+=495;frame();next()
    for(let i=0;i<2;i++){now+=i?1390:915;frame();assert.equal(nodes['#ring'].dataset.ready,'yes');nodes['#ring'].click();if(!i)next()}
    nodes['#back'].click();assert.equal((await fake).hits,3)
    Math.random=()=>.99

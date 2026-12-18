@@ -340,7 +340,8 @@ const CombatLab=(()=>{
   else{
    render()
    const drill=params.get('drill')
-   if(['thousandcuts','perfectcounter'].includes(drill))SwordLab.drill(c.builds[id],drill,5,true)
+   if(drill==='prism')D.drills[D.skills.prism.drill](true)
+   else if(['thousandcuts','perfectcounter'].includes(drill))SwordLab.drill(c.builds[id],drill,5,true)
   }
  }
  return {config,prepare,encounter,run,open,formations,dummyIndex}

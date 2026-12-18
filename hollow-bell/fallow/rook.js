@@ -331,7 +331,7 @@ const SwordLab=(()=>{
     const f=(performance.now()-start)/limit
     if(f>=1)return score(!!seq[index].fake)
     if(parry){
-     const feint=seq[index].fake&&f>=.15
+     const feint=seq[index].fake&&f>=.314
      const ready=inGold(f)
      incoming.setAttribute('r',94-61*f)
      incoming.setAttribute('stroke',feint?'#ff705f':ready?'#ffdc76':'#e4ffff')

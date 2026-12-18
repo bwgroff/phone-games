@@ -110,19 +110,54 @@
    })
   }}
  })
- game('lensAim','Bend light','Drag the prism up or down. Release when the beam strikes the center of the gold target.',2650,({path,target,done})=>{
-  const goal=rand(2)?29+rand(20):99+rand(20)
-  let y=74,aimed=false
-  const beam=()=>74+(y-74)*1.56
-  const score=()=>aimed?near(beam()-goal,8,46):0
-  const move=(_,v)=>{aimed=true;y=clamp(v,32,116)}
-  return {score,down:move,move,up(x,v){move(x,v);done(score())},draw(){
-   target(295,goal,22)
-   path([[8,74],[140,y]],ice,4)
-   for(const [d,c] of [[-7,'#f989b1'],[7,'#74a9ff'],[0,score()===1?teal:gold]])path([[140,y],[295,beam()+d]],c,d?2:4)
-   const tri=[[118,y+17],[140,y-21],[162,y+17],[118,y+17]]
-   path(tri,'#5086a7',0,true);path(tri,ice,3)
-   path([[132,y-31],[140,y-39],[148,y-31]],gold);path([[132,y+27],[140,y+35],[148,y+27]],gold)
+ game('lensAim','Bend light','Drag up or down to aim. Move left to spread the rainbow or right to narrow it. Line up all three colors until the rings fill.',5000,({path,ring,gem,arrow,done})=>{
+  // A fixed angular dispersion in slope space. All three targets share a
+  // reachable solution, even at the widest spacing and the edge of the field.
+  const wall=300,gap=20+rand(27),center=74+(rand(2)?1:-1)*(10+rand(50-gap))
+  const colors=['#ff554c','#54ff86','#649bff']
+  let x=gap<33?82:203,y=center<74?91:57,active=false,lock=0
+  const aim=()=>74+(y-74)*1.5
+  const spread=()=>.2*(wall-x)
+  const error=i=>aim()-center+(i-1)*(spread()-gap)
+  const matches=()=>colors.filter((_,i)=>Math.abs(error(i))<=7).length
+  const score=()=>active?matches()/3:0
+  function move(px,py){
+   active=true;x=clamp(px,43,229);y=clamp(py,37,111)
+   if(matches()<3)lock=0
+  }
+  return {score,down:move,move,draw(t,dt){
+   const mid=aim(),fan=spread(),slope=(mid-y)/(wall-x)
+   const tip=wall+31
+   const end=v=>mid+31*slope+v*(tip-x)*.2
+   // Overlap adjacent spectral bands so the expanding fan has no dark seams.
+   for(let j=0;j<144;j++){
+    const v=j/64-1.125,h=clamp((v+1)/2)*232
+    path([[x,y],[tip,end(v)],[tip,end(v+.032)]],'hsl('+h+',95%,58%)',0,true)
+   }
+   for(const [i,c] of colors.entries()){
+    const fy=mid+(i-1)*fan
+    path([[x,y],[wall,fy]],c,3)
+    path([[x,y],[wall,fy]],'#ffffff82',1)
+   }
+   path([[0,y],[x,y]],'#b6eeff40',12);path([[0,y],[x,y]],'#eaffff',4)
+   const a=Math.atan(slope)
+   const vertices=[-Math.PI/2,Math.PI/6,5*Math.PI/6].map(v=>[x+24*Math.cos(v+a),y+24*Math.sin(v+a)])
+   const tri=[...vertices,vertices[0]]
+   path(tri,'#315178',0,true)
+   vertices.forEach(([u,v],i)=>path([[u,v],[x,y],tri[i+1]],['#bdefff','#4887a6','#7f9dd5'][i],0,true))
+   path(tri,'#e4fbff',2);gem(x,y,5,'#ffffff')
+   for(let k=0;k<4;k++)arrow(x+31*Math.cos(k*tau/4),y+31*Math.sin(k*tau/4),k*tau/4,ice)
+   lock=score()===1?Math.min(1,lock+dt/.055):0
+   colors.forEach((c,i)=>{
+    const ty=center+(i-1)*gap,hit=Math.abs(error(i))<=7
+    ring(wall,ty,10,navy,0);ring(wall,ty,8,c,2.5)
+    if(hit){
+     ring(wall,ty,7,c,0)
+     path([[wall-4,ty],[wall-1,ty+3],[wall+4,ty-3]],navy,2)
+     if(lock)ring(wall,ty,10,'#fff',2,-tau/4,tau*(lock-.25))
+    }else gem(wall,ty,3,c)
+   })
+   if(lock===1)done(1)
   }}
  })
  game('echo','Find the original','Follow the gold diamond as the three copies trade places. Tap it after the shuffle.',3900,({ring,gem,done})=>{

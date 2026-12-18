@@ -20,7 +20,7 @@
  const blind=(u,t)=>buff(t,'blind',owns(u,'veil')?3:2)
  const image=(t,n=1)=>t.images=Math.min(3,(t.images||0)+n)
  const lit=(u,t)=>buff(t,'lit',3)
- const prism=attack('Prism',4,'Up to 8 gems. Three blind the foe. Six pierce magic defense.',1.9,'odd',(u,t,q)=>{if(q>=.375)blind(u,t)})
+ const prism=attack('Prism',4,'Align the spectrum. Two colors blind the foe. All three pierce magic defense.',1.9,'lensAim',(u,t,q)=>{if(q>=.375)blind(u,t)})
  tree('Radiance',[
  attack('Glimmer',3,'Light damage. Mark for 3 turns so spells deal 30% more.',1.25,'wheel',lit),
  A('Warmth',5,'Heal one ally for 22–40% HP.','ally',(u,t,q)=>heal(t,t.mhp*(.22+.18*q)),'gradient'),
