@@ -142,7 +142,7 @@ async function test(assert){
     for(let i=0;i<a.pattern.length;i++){
      const mode=a.pattern[i]
      if(mode==='f'){
-      now+=i?660-i*44:1000;frame()
+      now+=i?960-i*24:1300;frame()
       assert.equal(notes[i].className,'now')
       nodes['#lane'].onpointerdown({pointerId:1,clientX:50,clientY:50})
       nodes['#lane'].onpointerup({pointerId:1,clientX:20,clientY:20})
@@ -173,12 +173,25 @@ async function test(assert){
    for(const x of [150,160,95,161,83])cuts.onpointermove({pointerId:1,clientX:x})
    cuts.onpointerup({pointerId:1});nodes['#back'].click()
    assert.equal((await swipe).hits,4)
-   for(const [time,dy] of [[1000,0],[500,30],[1160,30]]){
+   for(const wrong of [false,true]){
+    const rng=[0,0,.45,0,.9,0]
+    Math.random=()=>rng.shift()??.99
+    const run=S.drill(S.initial(),'thousandcuts',0,true)
+    nodes['#go'].click()
+    for(let i=0;i<3;i++){
+     now+=[980,1256,1232][i];frame()
+     assert.equal(buttons[i].className,'now')
+     buttons[wrong&&i===1?0:i].onpointerdown({isPrimary:true,preventDefault(){}})
+    }
+    nodes['#back'].click();assert.equal((await run).hits,wrong?2:3)
+   }
+   Math.random=()=>.99
+   for(const [time,dy] of [[1300,0],[500,30],[1660,30]]){
     const run=S.drill(S.initial(),'thousandcuts',0,true)
     nodes['#go'].click();now+=time;frame()
     nodes['#lane'].onpointerdown({pointerId:1,clientX:0,clientY:0})
     nodes['#lane'].onpointerup({pointerId:1,clientX:30,clientY:dy})
-    assert.equal(nodes.strong.textContent,'0 / 3')
+    now+=4000;frame();assert.equal(nodes.strong.textContent,'0 / 3')
     nodes['#back'].click();assert.equal((await run).hits,0)
    }
    const power=S.drill(S.initial(),'recklesscharge',0,true)

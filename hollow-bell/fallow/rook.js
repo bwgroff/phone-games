@@ -40,7 +40,7 @@ const SwordLab=(()=>{
  art('Pursuit',6,'180% damage. On a kill, attack another foe. Up to 3 targets.','aaa')],
  art('Whirlwind',10,'Spend all Momentum. Deal 130% + 25% per stack to every foe.','aaaa'),
  [art('Frenzy',0,'Start an attack at full Momentum for a 25% chance of an extra Strike.'),art('Second Wind',0,'Start a turn at full Momentum to recover 8% HP and 3 MP.')],
- art('Thousand Cuts',16,'Swipe along each falling slash at the gold line. Spend all Momentum for 3 cuts plus 1 per stack. 100% each. First miss ends the chain.','ffffffff')
+ art('Thousand Cuts',16,'Spend all Momentum for 3 cuts plus 1 per stack. Each hit deals 100% damage. A miss costs one cut.','ffffffff')
  ]].map(p=>p.map(x=>[x].flat()))
  const presets=[[8,4,0],[0,8,4],[4,0,8],[6,6,0],[4,4,4],[0,0,0]]
  const initial=()=>({limit:12,tab:0,ranks:[8,4,0],forks:{},solo:false,form:0})
@@ -107,7 +107,7 @@ const SwordLab=(()=>{
    overlay.className='inBattle'
    cmd.replaceChildren(overlay);cmd.scrollTop=0
   }
-  const labels={f:'Swipe parallel to the slash as it crosses the gold line, in either direction.',r:'Tap rapidly to fill the meter.',p:'Tap as the rings meet',s:'Match stroke',c:'Tap the lit cell',t:'Wait for gold, then match stroke',b:'Tap cell, then stroke',m:'Repeat from memory',a:'Swipe or tap alternating sides. Start either way.'}
+  const labels={f:'Tap each gold button. Or swipe along the slash anywhere in the lane, in either direction.',r:'Tap rapidly to fill the meter.',p:'Tap as the rings meet',s:'Match stroke',c:'Tap the lit cell',t:'Wait for gold, then match stroke',b:'Tap cell, then stroke',m:'Repeat from memory',a:'Swipe or tap alternating sides. Start either way.'}
   const lines=['/','—','\\']
   const cues=`
    #ring,#cuts,#lane,#power{display:none}
@@ -169,9 +169,24 @@ const SwordLab=(()=>{
    :host(.inBattle) main.play:is(.chain,.mash,.stream) :is(strong,section){grid-column:1}
    :host(.inBattle) main.chain #cuts{grid-area:3/1;margin:5px 0}
    :host(.inBattle) #cuts button{height:100%;min-height:0}
+   main.stream.stream nav{display:flex;gap:0}
+   main.stream.stream nav button{opacity:1;color:#ffe6ae;min-width:0;margin:0 2px;touch-action:none;font-weight:bold}
+   main.stream.stream nav button.now{color:#251c0c;background:#ffda75;border-color:white;box-shadow:0 0 12px #ffb63099}
+   main.stream #lane{background:linear-gradient(90deg,#112a3c 33.2%,#284357 33.2% 66.8%,#112a3c 66.8%);margin-bottom:5px}
+   #lane:before{height:22%;top:69%;left:0;right:0}
+   #lane em{position:absolute;left:16.667%;transform:translate(-50%,-50%);border-radius:50%;width:34px;font:bold 27px/34px system-ui;animation:fall 2s infinite linear}
+   main.stream:not(.play) nav button:first-child{animation:guide 2s infinite linear}
+   main.play #lane em{display:none}
+   @keyframes fall{0%{top:-10%}54%{top:58%;background:#193246;color:white}55%,80%{opacity:1;background:#ffda75;color:#241d10}85%,100%{opacity:0;top:78%}}
+   @keyframes guide{54%,86%{background:#193246;color:#ffe6ae}55%,85%{background:#ffda75;color:#241d10;box-shadow:0 0 14px gold}}
+   @media(prefers-reduced-motion:reduce){#lane em,main.stream:not(.play) nav button:first-child{animation:none;top:69%;background:#ffda75;color:#241d10}}
+   :host(.inBattle) main.play.stream{grid-template-columns:1fr;grid-template-rows:20px minmax(0,1fr) clamp(42px,30cqh,65px)}
+   :host(.inBattle) main.play.stream #lane{grid-area:2/1;margin:0}
+   :host(.inBattle) main.play.stream nav{grid-area:3/1;display:flex;margin:3px 0 0}
+
 
   `
-  root.innerHTML='<style>:host{position:fixed;inset:0;z-index:99999;display:grid;place-items:center;background:#050e1af7;color:#fff1cf;text-align:center;font:16px system-ui;touch-action:manipulation;overflow:auto}main{width:min(90vw,370px);padding:12px 0}h2{font:26px Georgia;margin:6px}button{background:#193246;color:#ffde98;border:1px solid #74929d;border-radius:7px;min-height:46px;min-width:82px;font:inherit;touch-action:manipulation}article{display:grid;width:min(79vw,40dvh,320px);aspect-ratio:1;margin:12px auto;gap:4px;grid-template-columns:repeat(3,1fr)}article button{position:relative;min-width:0;min-height:0;background:#0b1b2b;border-color:#283c51}i{position:absolute;left:14%;width:72%;top:49%;height:3px;background:#38556b}i:first-child{transform:rotate(-45deg)}i:last-child{transform:rotate(45deg)}.hot{background:#ffe8ae;box-shadow:0 0 10px gold;height:5px}.cell{background:#275062;border-color:#9ef3ec}nav{display:flex;gap:6px;margin-bottom:14px}nav button{flex:1;font-size:32px;height:10dvh}nav button:disabled{opacity:.35}section{background:#162b40;height:7px;margin:14px 0}div{height:100%;background:#80d8d1}strong{color:#8ddcd7}p{line-height:1.45}'+cues+'</style><main><h2>'+a.name+'</h2><p>'+a.text+'</p><strong></strong><section><div></div></section><aside id="lane" aria-label="Swipe along the slashes at the gold line">'+('<span></span>').repeat(8)+'</aside><button id="power" aria-label="Tap rapidly"><b></b><span>ϟ</span></button><button id="ring"  aria-label="Parry"><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="43" fill="none" stroke="#edbd6b" stroke-width="10" opacity=".4"/><circle cx="100" cy="100" r="43" fill="none" stroke="#ffdf84" stroke-width="2"/><path d="M100 74 L121 82 V99 Q121 116 100 129 Q79 116 79 99 V82 Z" fill="#456780" stroke="#fff3cd" stroke-width="3"/><path fill="#a2cbd7" d="M100 80 V121 Q85 110 85 98 V86Z"/><circle id="incoming" cx="100" cy="100" r="94" fill="none" stroke="#e4ffff" stroke-width="4"/></svg></button><aside id="cuts"><button aria-label="Cut left">←</button><button aria-label="Cut right">→</button></aside><article>'+('<button><i></i><i></i><i></i></button>').repeat(9)+'</article><nav>'+lines.map(l=>'<button>'+l+'</button>').join('')+'</nav><button id="go">Begin</button> <button id="back">'+(practice?'Close':'Skip')+'</button></main>'
+  root.innerHTML='<style>:host{position:fixed;inset:0;z-index:99999;display:grid;place-items:center;background:#050e1af7;color:#fff1cf;text-align:center;font:16px system-ui;touch-action:manipulation;overflow:auto}main{width:min(90vw,370px);padding:12px 0}h2{font:26px Georgia;margin:6px}button{background:#193246;color:#ffde98;border:1px solid #74929d;border-radius:7px;min-height:46px;min-width:82px;font:inherit;touch-action:manipulation}article{display:grid;width:min(79vw,40dvh,320px);aspect-ratio:1;margin:12px auto;gap:4px;grid-template-columns:repeat(3,1fr)}article button{position:relative;min-width:0;min-height:0;background:#0b1b2b;border-color:#283c51}i{position:absolute;left:14%;width:72%;top:49%;height:3px;background:#38556b}i:first-child{transform:rotate(-45deg)}i:last-child{transform:rotate(45deg)}.hot{background:#ffe8ae;box-shadow:0 0 10px gold;height:5px}.cell{background:#275062;border-color:#9ef3ec}nav{display:flex;gap:6px;margin-bottom:14px}nav button{flex:1;font-size:32px;height:10dvh}nav button:disabled{opacity:.35}section{background:#162b40;height:7px;margin:14px 0}div{height:100%;background:#80d8d1}strong{color:#8ddcd7}p{line-height:1.45}'+cues+'</style><main><h2>'+a.name+'</h2><p>'+a.text+'</p><strong></strong><section><div></div></section><aside id="lane" aria-label="Swipe along the slashes at the gold line"><em aria-hidden="true">/</em>'+('<span></span>').repeat(8)+'</aside><button id="power" aria-label="Tap rapidly"><b></b><span>ϟ</span></button><button id="ring"  aria-label="Parry"><svg viewBox="0 0 200 200"><circle cx="100" cy="100" r="43" fill="none" stroke="#edbd6b" stroke-width="10" opacity=".4"/><circle cx="100" cy="100" r="43" fill="none" stroke="#ffdf84" stroke-width="2"/><path d="M100 74 L121 82 V99 Q121 116 100 129 Q79 116 79 99 V82 Z" fill="#456780" stroke="#fff3cd" stroke-width="3"/><path fill="#a2cbd7" d="M100 80 V121 Q85 110 85 98 V86Z"/><circle id="incoming" cx="100" cy="100" r="94" fill="none" stroke="#e4ffff" stroke-width="4"/></svg></button><aside id="cuts"><button aria-label="Cut left">←</button><button aria-label="Cut right">→</button></aside><article>'+('<button><i></i><i></i><i></i></button>').repeat(9)+'</article><nav>'+lines.map(l=>'<button>'+l+'</button>').join('')+'</nav><button id="go">Begin</button> <button id="back">'+(practice?'Close':'Skip')+'</button></main>'
   const q=x=>root.querySelector(x),cells=[...root.querySelectorAll('article button')],buttons=[...root.querySelectorAll('nav button')],tip=q('strong'),bar=q('div')
   const memory=pattern[0]==='m'
   tip.textContent=memory?'Watch 3 strokes, then repeat.':pattern[0]==='?'?'Follow the changing instruction.':[...new Set([...pattern].map(x=>labels[x]))].join(' → ')
@@ -188,7 +203,7 @@ const SwordLab=(()=>{
    function controls(inputType){
     board.className='play '+kind+' '+inputType
     cells.forEach(c=>c.disabled=inputType!=='cellInput')
-    buttons.forEach(b=>b.disabled=!inputType.startsWith('strokeInput'))
+    buttons.forEach(b=>b.disabled=!stream&&!inputType.startsWith('strokeInput'))
     bar.style.left=''
    }
    function close(){active=false;clearTimeout(timer);cancelAnimationFrame(frame);overlay.remove();resolve({hits,total,early})}
@@ -225,7 +240,7 @@ const SwordLab=(()=>{
    const elapsed=()=>(performance.now()-start)/speed
    function endRun(){
     active=false;drag=null
-    if(stream&&hits<total)notes[hits].style.background='#ad3646'
+    if(stream)buttons.forEach(b=>b.className='')
     bar.style.background=hits===total?'#ffcf69':'#ed886c'
     finish()
    }
@@ -236,11 +251,14 @@ const SwordLab=(()=>{
      bar.style.width=Math.max(0,100-time/20)+'%'
      if(time>=2000)return endRun()
     }else{
-     if(time>seq[hits].beat+150)return endRun()
-     for(let i=hits;i<total;i++){
+     while(index<total&&time>seq[index].beat+350)scoreSlash(false)
+     if(!active)return
+     light(time)
+     for(let i=index;i<total;i++){
       const delta=seq[i].beat-time
-      notes[i].style.top=(72-delta*.088)+'%'
-      notes[i].className=Math.abs(delta)<=150?'now':''
+      // Slow inside the gold band so a thumb has time to react.
+      notes[i].style.top=(delta>350?58-(delta-350)*.069:69-delta*11/350)+'%'
+      notes[i].className=Math.abs(delta)<=350?'now':''
      }
     }
     frame=requestAnimationFrame(runFrame)
@@ -250,11 +268,11 @@ const SwordLab=(()=>{
     if(mash){
      q('#power b').style.height='0%';power.className=''
     }else{
-     let beat=1000
+     let beat=1300
      for(let i=0;i<total;i++){
-      if(i)beat+=660-i*44
+      if(i)beat+=960-i*24
       seq[i].beat=beat
-      notes[i].hidden=false;notes[i].style.background=''
+      notes[i].style.left=((seq[i].line+.5)*100/3)+'%';notes[i].hidden=false;notes[i].style.background=''
       notes[i].style.setProperty('--angle',((seq[i].line-1)*45)+'deg')
      }
     }
@@ -272,6 +290,22 @@ const SwordLab=(()=>{
     power.onpointerdown=e=>{if(e.isPrimary){e.preventDefault();tap()}}
     power.onclick=e=>{if(e.detail===0)tap()}
    }
+   function light(time){
+    const note=seq[index]
+    buttons.forEach((b,i)=>b.className=note&&note.line===i&&Math.abs(note.beat-time)<=350?'now':'')
+   }
+   function scoreSlash(ok){
+    drag=null
+    notes[index++].hidden=true
+    if(ok)hits++
+    results.push(ok?'✓':'×');progress()
+    AUD.sfx(ok?'ok':'miss')
+    if(index===total)endRun()
+    else light(elapsed())
+   }
+   function attempt(matches){
+    if(active&&Math.abs(seq[index].beat-elapsed())<=350)scoreSlash(matches)
+   }
    if(stream){
     lane.onpointerdown=e=>{
      if(!active||drag)return
@@ -281,16 +315,10 @@ const SwordLab=(()=>{
     function slice(e){
      if(!active||drag?.id!==e.pointerId)return
      const dx=e.clientX-drag.x,dy=e.clientY-drag.y
-     if(Math.hypot(dx,dy)<22)return
+     if(Math.hypot(dx,dy)<16)return
      drag=null
-     const note=seq[hits],angle=Math.atan2(dy,dx)-(note.line-1)*Math.PI/4
-     if(Math.abs(note.beat-elapsed())>150||Math.abs(Math.cos(angle))<Math.cos(Math.PI/8)){
-      AUD.sfx('miss');return endRun()
-     }
-     notes[hits].hidden=true
-     hits++;index=hits;results.push('✓');progress()
-     AUD.sfx('ok')
-     if(hits===total)endRun()
+     const angle=Math.atan2(dy,dx)-(seq[index].line-1)*Math.PI/4
+     attempt(Math.abs(Math.cos(angle))>=Math.cos(Math.PI/6))
     }
     lane.onpointermove=slice
     lane.onpointerup=e=>{slice(e);drag=null}
@@ -376,7 +404,12 @@ const SwordLab=(()=>{
     score(n===(cell?step.pos:step.line))
    }
    cells.forEach((c,i)=>{c.ariaLabel='Cell '+(i+1);c.onclick=()=>input(true,i)})
-   buttons.forEach((b,i)=>b.onclick=()=>input(false,i))
+   buttons.forEach((b,i)=>{
+    if(!stream){b.onclick=()=>input(false,i);return}
+    const tap=()=>{if(active)attempt(seq[index].line===i)}
+    b.onpointerdown=e=>{if(e.isPrimary){e.preventDefault();tap()}}
+    b.onclick=e=>{if(!e?.detail)tap()}
+   })
    function begin(){
     last=-1;drag=null;pads.forEach(b=>b.className='')
     bar.style.background='#80d8d1'

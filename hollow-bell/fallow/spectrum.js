@@ -58,6 +58,7 @@ const Exercises=(()=>{
  main.practice{display:block;width:min(92vw,420px);height:auto}p{line-height:1.5}section{height:6px;background:#30475a}i{display:block;height:100%;background:#ffe096}article{min-height:0;display:flex;align-items:center;justify-content:center;gap:7px;touch-action:none;container-type:size}
  .practice article{height:min(49dvh,305px);margin:15px 0}button{padding:0;min-height:0;border-radius:7px;background:#263c52;color:#ffe3a3;font:inherit;border:1px solid #60788b;touch-action:manipulation}
  main>button{padding:14px 22px}output:not(:empty){position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);background:#071929ee;padding:8px 15px;border-radius:8px;font:24px Georgia;pointer-events:none}
+ .practice article:has(canvas){height:min(44vw,195px)}
  .odd nav{width:min(100cqh,85cqw);aspect-ratio:1;display:grid;gap:4px;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr)}
  .odd b{width:44px}.odd button{box-shadow:inset 0 0 0 3px #0c253633}
  .gradient button{touch-action:none;-webkit-touch-callout:none;cursor:grab;width:17%;height:75%;border:2px solid #fff5}.gradient button:disabled{height:56%;color:#122339}.gradient button.sel{outline:3px solid #ffdc83;transform:translateY(-7px)}

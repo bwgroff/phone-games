@@ -57,7 +57,7 @@
  [P('buffer','Buffer','After a hit, gain a shield worth 12% of the loss.'),P('echoes','Echoes','Reversal heals also grant 2 turns of regeneration.')],
  A('Return to Dawn',18,'Restore 40% HP and clear Slow, Blind and Poison for all living allies.','all',()=>ally().forEach(t=>{heal(t,.4*t.mhp);for(const k of ['blind','slow','poison'])delete t.st[k]}))
  ])
- hero('chronomancer','Nell','mira',['Acceleration','Deceleration','Reversal'],'Escapement · Score 90% on the dial to shorten your next wait by 25%.',[425,52,55,84,22,34,26],[dial])
+ hero('chronomancer','Nell','mira',['Acceleration','Deceleration','Reversal'],'Escapement · Score 90% on a time drill to shorten your next wait by 25%.',[425,52,55,84,22,34,26],[dial])
  for(const id of ['rewind','unwind','secondchance','returntodawn'])D.skills[id].healing=true
  on('start',u=>{if(owns(u,'spark'))buff(u,'haste',2);if(owns(u,'reserve'))shield(u,u.mhp*.2)})
  on('attack',(u,t,o)=>{
@@ -69,7 +69,7 @@
  on('incoming',(f,t,o)=>{if(f.st.slow&&ally().some(p=>owns(p,'rust')))scale(o,.85)})
  on('hurt',(t,d)=>{t.lastLoss=Math.min(t.hp,d);if(owns(t,'buffer'))shield(t,.12*d)})
  on('after',(u,t,a,q)=>{
-  if(a.drill==='dial'&&q>=.9)u.quick=Math.max(.25,u.quick||0)
+  if(D.state(u).hero==='chronomancer'&&a.drill&&q>=.9)u.quick=Math.max(.25,u.quick||0)
   if(a.healing&&D.state(u).hero==='chronomancer'){
    if(owns(u,'memory'))mp(u,2)
    if(owns(u,'echoes'))for(const p of a.target==='all'?ally():[t])buff(p,'regen',2)

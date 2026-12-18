@@ -227,6 +227,20 @@ const CombatLab=(()=>{
   function select(key,title,values,labels){
    return '<label>'+title+'<select data-field="'+key+'">'+values.map((v,i)=>'<option value="'+v+'" '+(c[key]===v?'selected':'')+'>'+(labels?.[i]??v)+'</option>').join('')+'</select></label>'
   }
+  function drillShelf(){
+   const blocks=[]
+   for(const h of Object.values(H)){
+    const seen=new Set(),buttons=[]
+    for(const branch of h.branches)for(const id of D.trees[branch].flat()){
+     const a=D.skills[id],title=Exercises.tasks[a.drill]?.title
+     if(!title||seen.has(a.drill))continue
+     seen.add(a.drill)
+     buttons.push('<button data-drill="'+id+'">'+title+'<small>'+branch+' · '+a.name+'</small></button>')
+    }
+    if(buttons.length)blocks.push('<h3>'+h.name+'</h3><div class="controls">'+buttons.join('')+'</div>')
+   }
+   return '<details id="drills" '+(params.has('drills')?'open':'')+'><summary>New drills · 12</summary><small>Try any exercise without spending points.</small>'+blocks.join('')+'</details>'
+  }
   function render(){
    const top=panel.scrollTop,s=c.builds[id],h=H[id],i=s.tab,team=c.team,inside=team.includes(id)
    function card(k,j,n){
@@ -236,11 +250,11 @@ const CombatLab=(()=>{
      (a.pattern||a.drill?'<button data-drill="'+k+'">Drill</button>':'')+'</div></section>'
    }
    const levels=Array.from({length:15},(_,i)=>i+1)
-   root.innerHTML='<style>'+styles+'</style><main><header><h1>Combat lab</h1><a href="?">‹ Title</a></header>'+result+
+   root.innerHTML='<style>'+styles+'</style><main><header><h1>Combat lab</h1><a href="?">‹ Title</a></header>'+result+drillShelf()+
     '<h3>Party · '+team.length+' / 4</h3><div class="cast">'+Object.values(H).map(x=>'<button data-hero="'+x.id+'" aria-pressed="'+(id===x.id)+'"><span>'+(team.indexOf(x.id)+1||'–')+'</span><canvas width="96" height="144"></canvas>'+x.name+'</button>').join('')+'</div>'+
     '<div class="row" style="margin-top:9px"><button data-act="join" '+(inside?team.length===1?'disabled':'':team.length===4?'disabled':'')+'>'+(inside?'Remove':'Add')+' '+h.name+'</button><button data-act="lead" '+(team[0]===id||!inside?'disabled':'')+'>Lead</button><button data-act="solo">Solo</button><button data-act="reset">Reset</button></div>'+
     '<button style="width:100%;margin-top:9px" data-act="dummy">Practice dummy · '+h.name+' solo</button>'+
-    '<details '+(expanded?'open':'')+'><summary>'+formations[c.form][0]+' · Lv '+c.enemyLevel+' · '+c.waves+' fight'+(c.waves===1?'':'s')+'</summary><div class="controls">'+
+    '<details id="encounters" '+(expanded?'open':'')+'><summary>'+formations[c.form][0]+' · Lv '+c.enemyLevel+' · '+c.waves+' fight'+(c.waves===1?'':'s')+'</summary><div class="controls">'+
     select('form','Enemy group',formations.map((_,i)=>i),formations.map(x=>x[0]))+select('waves','Consecutive fights',[1,2,3,4,5,6,8,10])+
     select('level','Party level',levels)+select('enemyLevel','Enemy level',levels)+select('health','Starting HP %',[25,50,75,100])+select('stock','Potions',[0,1,2,3,5,10])+
     select('initialSteps','Steps before battle',[0,40,65,120,195,400])+select('steps','Steps between fights',[0,15,30,45,65,90,150])+
@@ -259,7 +273,7 @@ const CombatLab=(()=>{
     const hero=H[canvas.parentElement.dataset.hero]
     canvas.getContext('2d').drawImage(ValeArt.hero(hero.sprite,0,0,null,0),0,0,96,144)
    }
-   q('details').ontoggle=e=>{if(e.target.isConnected)expanded=e.target.open}
+   q('#encounters').ontoggle=e=>{if(e.target.isConnected)expanded=e.target.open}
    q('#preset').onchange=e=>{const v=+e.target.value;s.ranks=[[8,4,0],[0,8,4],[4,0,8],[4,4,4],[6,6,0],[0,0,0]][v];s.limit=Math.max(s.limit,D.spent(s));s.tab=v<3?v:0;s.forks={};render()}
    q('#limit').onchange=e=>{s.limit=+e.target.value;while(D.spent(s)>s.limit)s.ranks[s.ranks.indexOf(Math.max(...s.ranks))]--;render()}
    for(const select of root.querySelectorAll('[data-field]'))select.onchange=()=>{c[select.dataset.field]=+select.value;expanded=true;render()}
@@ -322,7 +336,11 @@ const CombatLab=(()=>{
    finally{exit.remove();Watch.hide({});host.hidden=true;panel.style.display='block';busy=false;render();panel.scrollTop=0}
   }
   if(params.has('dummy'))fight({...c,team:[id],form:dummyIndex,waves:1})
-  else if(quick)fight();else render()
+  else if(quick)fight()
+  else{
+   render()
+   if(params.get('drill')==='thousandcuts')SwordLab.drill(c.builds[id],'thousandcuts',5,true)
+  }
  }
  return {config,prepare,encounter,run,open,formations,dummyIndex}
 })()
