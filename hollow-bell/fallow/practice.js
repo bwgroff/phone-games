@@ -106,7 +106,8 @@ const BattleLab=(()=>{
  function open(host,images,quick=false){
   const params=new URLSearchParams(location.search)
   let role=Object.hasOwn(people,params.get('trees'))?params.get('trees'):'duelist'
-  const builds=initial()
+  const builds=initial(),sword=SwordLab.initial()
+  builds.duelist={active:['duel'],passive:null}
   let hard=false,playing=false,result=''
   const panel=document.createElement('div'),page=panel.attachShadow({mode:'open'})
   document.body.append(panel);host.hidden=true
@@ -129,8 +130,17 @@ const BattleLab=(()=>{
    const ctx=$q('canvas').getContext('2d')
    ctx.imageSmoothingEnabled=false;ctx.drawImage(ValeArt.hero(actor[2],0,0,null,0),0,0,96,144)
    $q('select').onchange=e=>{role=e.target.value;result='';panel.scrollTop=0;render()}
-   $q('input').onchange=e=>hard=e.target.checked
+   $q('footer input').onchange=e=>hard=e.target.checked
    $q('footer button').onclick=launch
+   if(role==='duelist'){
+    observer.disconnect()
+    const el=$q('.tree')
+    el.previousElementSibling.remove()
+    el.previousElementSibling.remove()
+    el.className='dojo'
+    SwordLab.editor(el,sword,render)
+    $q('#pairs').nextElementSibling.nextElementSibling.textContent=(sword.solo?'Rook alone':team.map(k=>people[k][1]).join(' · '))+'. No campaign progress is saved.'
+   }else{
    const tree=$q('.tree'),nodes=new Map(),depth={}
    const rows=stock?['stock',...spec.order]:spec.order
    const parents=k=>stock&&k==='moon'?['stock']:R.requires(role,k)
@@ -185,7 +195,8 @@ const BattleLab=(()=>{
     fork('Mastery · choose one','master',[['apothecary','Apothecary','Shared potions. Two extra in this demo.'],['quick','Quick still','Brew 50% faster while walking.']])
    }
    if(R.passives[role])fork('Passive · '+(stock||b.active.length?'choose one':'add an active to enable'), 'passive',R.passives[role])
-   const pairs=Object.values(R.pairs).filter(row=>row.slice(1,3).includes(role))
+   }
+   const pairs=role==="duelist"&&sword.solo?[]:Object.values(R.pairs).filter(row=>row.slice(1,3).includes(role))
    if(pairs.length)$q('#pairs').innerHTML='<h3>Together · 3 MP each</h3>'+pairs.map(([label,a,d,ka,kd,text])=>{
     const ready=team.includes(a)&&team.includes(d)&&selected(a,ka)&&selected(d,kd)
     return '<article><em>'+(ready?'✓ READY':'REQUIRES')+' · '+(R.skills.get(ka)||recipes[ka])[0]+' + '+(R.skills.get(kd)||recipes[kd])[0]+'</em><b>'+label+'</b><small>'+text+'</small></article>'
@@ -212,7 +223,9 @@ const BattleLab=(()=>{
      document.head.append(tag);exit.replacePortrait=tag
     }
     Watch.show(images.street,images)
-    const won=await Battle.start(foes,encounter(hard))
+    const won=await (companions(role).includes('duelist')
+     ?SwordLab.fight({...sword,solo:role==='duelist'&&sword.solo,form:role==='duelist'?sword.form:0},encounter(hard))
+     :Battle.start(foes,encounter(hard)))
     result=(won==='win'?'Victory':'Defeat')+' · '+Battle.B.turns+' turns. Change your build or try again.'
    }catch(error){console.error(error);result='Practice stopped. '+esc(error.message)}
    finally{

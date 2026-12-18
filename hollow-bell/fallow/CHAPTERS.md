@@ -84,6 +84,14 @@ Run node hollow-bell/fallow/roster-test.cjs to check the active kits, Commander 
 
 Open Tech trees on the title screen or use games/fallow.html?trees=guardian. The buttons change only the temporary party. Demo battle on the title screen jumps straight to a fight. Inside the trees, the selected character acts first. Switch classes to change several builds before starting. The watch, the siblings with Nell and Orin, and the visiting musician have different lineups. A role in this preview does not imply recruitment in this campaign.
 
-Use CampaignRoster.requires for the prerequisite edges. The ordering array is topological. Point and Cross can be learned independently after Duel. Feint needs both. Passive specialization and the alchemist's recipe and brewing branches are separate choices. Always keep lesson eligibility and practice controls in sync. The campaign grants eligible skills through story events only.
+Use CampaignRoster.requires for the campaign prerequisite edges. The ordering array is topological. Point and Cross can be learned independently after Duel. Feint needs both. Passive specialization and the alchemist's recipe and brewing branches are separate choices. The Rook practice experiment below is separate from campaign progression. The campaign grants eligible skills through story events only.
 
 The house covers 17 × 13 tiles, the inn 21 × 15 and the smithy 18 × 14. Check furniture spacing at the current 1.25 field character scale. Keep foot positions and collision on the original grid. Both cellar levels use the same indoor tile palette, with water and plank crossings downstairs.
+
+### Rook in the practice room
+
+Use games/fallow.html?trees=duelist. Rook starts with Duel plus 12 points. Each branch runs from row 1 down to 8. The two passive forks and one active fork each consume one row. Try 8/4, 6/6 or 4/4/4 before changing the budget. Onslaught ranks 1, 3, 5, 7 and 8 raise the Momentum cap. Gains depend on the turn, so a counter or a long chain cannot fill the meter on its own.
+
+Keep the numbered sword paths and drills in rook.js isolated from campaign training until the story lessons are ready. In particular, Tallis also occupies the kael slot in the prelude. Only set the sword option when Rook is actually present in practice. The title demo uses the Precision preset. Simulations use perfect sword inputs, while Auto and Assist approximate two hits in three. Check the timings by hand on a phone before drawing balance conclusions.
+
+Reserve idea only — avoid matching. For instance, match the stroke but choose any cell except the lit one. Leave this out of the current drill pool.

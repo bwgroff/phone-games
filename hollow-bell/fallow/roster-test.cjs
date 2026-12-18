@@ -117,5 +117,98 @@ async function test(assert){
   }
  }
  console.log('Guardian, skills, passives, saves, pairs and 16 practice builds passed.')
+ const S=SwordLab,build=S.initial()
+ // Drive prompt handlers with a virtual clock and fixed bottom-right strokes.
+ {
+  const native={document,performance,requestAnimationFrame:global.requestAnimationFrame,cancelAnimationFrame:global.cancelAnimationFrame,setTimeout,clearTimeout}
+  const random=Math.random
+  let now=0,next,frame
+  const element=()=>({style:{},children:[{},{},{}],click(){this.onclick()}})
+  const nodes={},cells=Array.from({length:9},element),buttons=Array.from({length:3},element)
+  const root={querySelector:x=>nodes[x]??=element(),querySelectorAll:x=>x.startsWith('article')?cells:buttons}
+  try{
+   global.document={body:{append(){}},createElement:()=>({style:{},attachShadow:()=>root,remove(){}})}
+   global.performance={now:()=>now}
+   global.requestAnimationFrame=cb=>{frame=cb}
+   global.cancelAnimationFrame=()=>{}
+   global.setTimeout=cb=>{next=cb}
+   global.clearTimeout=()=>{}
+   Math.random=()=>.99
+   for(const a of Object.values(S.skills).filter(a=>a.pattern)){
+    const promise=S.drill(S.initial(),a.id,5,true)
+    nodes['#go'].click()
+    if(a.id==='deathblow')for(let i=0;i<6;i++)next()
+    for(let i=0;i<a.pattern.length;i++){
+     const mode=a.pattern[i]
+     if(mode==='c'||mode==='b')cells[8].click()
+     if(mode==='t'||mode==='?'){now+=950;frame()}
+     if(mode!=='c')buttons[2].click()
+     if(i<a.pattern.length-1)next()
+    }
+    nodes['#back'].click()
+    assert.equal((await promise).hits,a.pattern.length,a.id)
+   }
+   const miss=S.drill(S.initial(),'flurry',0,true)
+   nodes['#go'].click();buttons[0].click()
+   assert.equal(nodes.strong.textContent,'0 / 4')
+   nodes['#back'].click();assert.equal((await miss).hits,0)
+  }finally{Object.assign(global,native);Math.random=random}
+ }
+ S.choose(build,2,0,0)
+ assert.equal(build.ranks[2],0)
+ S.choose(build,0,2,1)
+ assert.ok(S.has(build,'steadyhand')&&!S.has(build,'keeneye'))
+ S.choose(build,0,4,0)
+ assert.deepEqual(build.ranks,[4,4,0])
+ assert.deepEqual(Array.from({length:9},(_,i)=>S.cap({ranks:[0,0,i]})),[0,1,1,2,2,3,3,4,5])
+ builds.duelist={active:['duel'],passive:null}
+ practice.prepareParty('duelist',builds)
+ function spar(i=0,alt=0){
+  const [[u,p],f]=setup()
+  u.mp=u.mmp=100
+  const s=S.initial()
+  s.ranks=[0,0,0];s.ranks[i]=8
+  for(const j of [2,4,6])s.forks[i+'-'+j]=alt
+  Battle.B.opts.sword=s
+  return [u,f,p]
+ }
+ for(const i of [0,1,2])for(const alt of [0,1]){
+  spar(i,alt)
+  for(const k of S.known(Battle.B.opts.sword,i)){
+   if(!S.skills[k].mp)continue
+   const [u,f]=spar(i,alt)
+   f.charge={sk:'drill',t:2}
+   assert.equal(await Battle.doCmd(u,k,f),1,k)
+   if(k==='bladecatch'||k==='duel')assert.equal(f.charge,null)
+   if(k==='perfectcounter'){
+    await Battle.strike(f,u,{phys:1})
+    assert.equal(u.hp,200);assert.ok(f.hp<5000)
+   }
+  }
+ }
+ {
+  const [u,f,p]=spar(1,1)
+  await Battle.doCmd(u,'challenge',f)
+  await Battle.doCmd(u,'riposte',f)
+  const before=u.mp
+  await Battle.strike(f,p,{phys:1})
+  assert.equal(p.hp,200);assert.ok(u.hp<200);assert.equal(u.mp,before+4)
+  assert.equal(f.draw,1)
+  await Battle.turnStart(u);assert.equal(u.stance,null)
+ }
+ {
+  const [u,f]=spar(2)
+  await Battle.doCmd(u,'rush',f);assert.equal(u.mom,2)
+  await Battle.doCmd(u,'flurry',f);assert.equal(u.mom,3)
+  await Battle.doCmd(u,'thousandcuts',f);assert.equal(u.mom,0)
+ }
+ for(const ranks of [[8,4,0],[0,8,4],[4,0,8],[4,4,4]])for(const solo of [true,false])for(const form of [0,1,2,3]){
+  practice.prepareParty('duelist',builds)
+  const result=await S.fight({...S.initial(),ranks,solo,form},{...practice.encounter(),sim:true})
+  assert.ok(['win','lose'].includes(result))
+  assert.ok(Battle.B.turns<600)
+  assert.equal(Game.s.battles,0)
+ }
+ console.log('Sword drills, forks, counters, Momentum and 32 sparring sessions passed.')
 }
 new Function('assert',code+'\n;return ('+test.toString()+')(assert)')(assert).catch(e=>{console.error(e);process.exitCode=1})
