@@ -102,6 +102,9 @@ const Warnings=(()=>{
   }finally{delete u.area;delete field().impact}
  }
  async function foe(u){
+  return field().night?NightWatch.foe(u,normal):normal(u)
+ }
+ async function normal(u){
   if(u.charge?.zone){
    if(u.charge.t>1){
     u.charge.t--

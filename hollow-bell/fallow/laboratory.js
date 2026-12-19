@@ -299,7 +299,7 @@ const CombatLab=(()=>{
      (a.pattern||a.drill?'<button data-drill="'+k+'">Drill</button>':'')+'</div></section>'
    }
    const levels=Array.from({length:15},(_,i)=>i+1)
-   root.innerHTML='<style>'+styles+'</style><main><header><h1>Combat lab</h1><a href="?">‹ Title</a></header>'+result+Trials.panel()+Expedition.panel()+
+   root.innerHTML='<style>'+styles+'</style><main><header><h1>Combat lab</h1><a href="?">‹ Title</a></header>'+result+NightWatch.panel()+Trials.panel()+Expedition.panel()+
     '<details id="formation" '+(fieldOpen?'open':'')+'><summary>Formation trial · Full battle menu</summary>'+
     '<label>Party and skills<select id="fieldTeam"><option>Orin, Linn & Rook · Trial builds</option><option '+(customField?'selected':'')+'>My builds · '+team.map(k=>H[k].name).join(', ')+'</option></select></label>'+
     '<p>Choose a formation. For aimed moves, drag on the field or pad and release. Cancel before you start.</p><div class="cast">'+
@@ -387,7 +387,7 @@ const CombatLab=(()=>{
    panel.style.display='none'
    const exit=document.createElement('button')
    exit.textContent='Exit lab fight';exit.style.cssText='position:fixed;right:5px;top:calc(53px + env(safe-area-inset-top));z-index:230;background:#132033;color:#ffda92;font-size:12px;padding:8px'
-   exit.onclick=()=>location.href='?trees='+id+'&resume=1'+(settings.scenario?'&trials=1':settings.road?'&gauntlet=1':settings.field!=null?'&field=1':'')
+   exit.onclick=()=>location.href='?trees='+id+'&resume=1'+(NightWatch.fights[settings.scenario]?'&watch=1':settings.scenario?'&trials=1':settings.road?'&gauntlet=1':settings.field!=null?'&field=1':'')
    document.body.append(exit)
    try{
     music.activate();AUD.unlock();Game.autoBattle=false

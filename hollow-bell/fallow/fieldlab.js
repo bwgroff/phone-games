@@ -314,7 +314,8 @@ const FieldLab=(()=>{
    if(damage){
     const amount=t.side==='e'&&f.road&&Tactics.guarded(t)?Math.round(damage*.55):damage
     g.textAlign='center';g.font='bold 15px system-ui';g.lineWidth=4;g.strokeStyle='#1b1422';g.fillStyle=gold
-    g.strokeText(amount,v.x,v.y);g.fillText(amount,v.x,v.y)
+    const shown=f.night?NightWatch.damage(t,amount):amount
+    g.strokeText(shown,v.x,v.y);g.fillText(shown,v.x,v.y)
    }
   }
   g.restore()
@@ -495,6 +496,18 @@ const FieldLab=(()=>{
  Battle.draw=function(g,...args){
   draw.call(this,g,...args)
   if(current())Warnings.draw(g)
+  if(current()?.night){
+   NightWatch.draw(g)
+   const line=NightWatch.label()
+   if(line){
+    const w=this.B.W
+    g.save();g.font='bold 13px system-ui';g.textAlign='center'
+    g.fillStyle='#071421ef';g.fillRect(6,55,w-112,23)
+    g.fillStyle=current().night.open?'#85ffdd':'#ffdb88'
+    g.fillText(line,(w-100)/2,71,w-120)
+    g.restore()
+   }
+  }
   const a=current()?.action
   if(a)paint(g,a)
   if(current()?.live)Live.draw(g)

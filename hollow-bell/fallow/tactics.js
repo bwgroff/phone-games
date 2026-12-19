@@ -197,6 +197,11 @@ const Tactics=(()=>{
  const dmg=Battle.dmg,start=Battle.turnStart
  Battle.dmg=function(t,d,c){
   if(F.current()?.road&&t.side==='e'&&guarded(t))d=Math.round(d*.55)
+  const n=F.current()?.night
+  if(n&&t.E?.role==='regent'){
+   d=NightWatch.damage(t,d)
+   if(n.open)n.openDamage+=Math.min(t.hp,d)
+  }
   return dmg.call(this,t,d,c)
  }
  Battle.turnStart=async function(u){

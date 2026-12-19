@@ -21,6 +21,7 @@ const Trials=(()=>{
    '<small>Use Try live on any marked skill in the trees below for a full practice fight.</small></details>'
  }
  function settings(id){
+  if(Object.hasOwn(NightWatch.fights,id))return NightWatch.settings(id)
   const c=Expedition.settings('clock')
   delete c.road
   const [hero,k]=names[id]?names[id].slice(2):id.split('/')
@@ -38,6 +39,7 @@ const Trials=(()=>{
   return c
  }
  function prepare(b){
+  if(b.opts.lab.field.night)return NightWatch.prepare(b)
   const {lab}=b.opts,id=lab.scenario
   const [lead,second]=b.party
   const [one,two,three,boss]=b.foes
@@ -99,6 +101,7 @@ const Trials=(()=>{
   const b=this.B,l=b.opts.lab
   if(!l?.scenario)return turn.call(this,u)
   let rank
+  if(l.field?.night){const rank=await turn.call(this,u);l.actionCount++;return rank}
   if(!l.actionCount&&!b.fast){
    rank=await this.doCmd(u,l.first)
    if(rank!=null)this.clearCmd()
@@ -114,6 +117,7 @@ const Trials=(()=>{
   return rank
  }
  async function run(c,l,sim,encounter){
+  if(Object.hasOwn(NightWatch.fights,c.scenario))return NightWatch.run(c,l,sim,encounter)
   l.first=c.first;l.scenario=c.scenario
   const {form,opts}=encounter(c,l,sim,1)
   const result=await Battle.start(form,opts)
@@ -122,6 +126,7 @@ const Trials=(()=>{
   return l
  }
  function summary(c,l){
+  if(l.field?.night)return NightWatch.summary(c,l)
   const win=l.history[0].result==='win',id=c.scenario,ids=Object.keys(names)
   const next=names[id]?ids[(ids.indexOf(id)+1)%ids.length]:null
   return '<div class="results"><b>'+(names[id]?.[0]||D.skills[c.first].name)+' · '+(win?'Clear':'Defeat')+'</b><p>'+(l.message||l.history[0].turns+' turns')+'</p><div class="row"><button data-scene="'+id+'">Retry</button>'+(next?'<button data-scene="'+next+'">Next · '+names[next][0]+'</button>':'')+'</div></div>'
