@@ -34,29 +34,48 @@ const Initiative=(()=>{
   v.futureCorrections=future
  }
  function compatible(u,x,y){
-  if(!x||!y||x.v===u||y.v===u||x.v===y.v||x.at===y.at||!Number.isFinite(x.at+y.at))return false
-  // Don't move a fighter's second turn ahead of its own first.
-  const fits=(r,at)=>{
-   const times=forecast(r.v,u,1,r.n+2)
-   return (!r.n||at>times[r.n-1])&&at<times[r.n+1]
-  }
-  return fits(x,y.at)&&fits(y,x.at)
+  return !!x&&!!y&&(x.v!==y.v||x.n!==y.n)&&Number.isFinite(x.at+y.at)
  }
  function transposeRate(u,x,y){
   return 1+Math.abs(y.at-x.at)*.5/Battle.wait(u)
  }
+ // Move identities first, then encode the newly sorted gaps. A charge
+ // stays attached to its original action even when its owner acts earlier.
+ function arrange(u,x,y,preview){
+  const patches=new Map(),order=new Map()
+  for(const v of new Set([x.v,y.v])){
+   const copy=preview?{...v}:v
+   const times=forecast(v,u,1,Math.max(13,x.n+2,y.n+2))
+   const sorted=times.map((at,n)=>({n,at:v===x.v&&n===x.n?y.at:v===y.v&&n===y.n?x.at:at}))
+   sorted.sort((a,b)=>a.at-b.at||a.n-b.n)
+   sorted.forEach((r,i)=>{
+    const delta=r.at-times[i]
+    if(delta)move({v:copy,n:i+Number(v===u),at:times[i]},delta)
+   })
+   if(v.charge){
+    const charged=sorted.findIndex(r=>r.n===(v.charge.t||1)-1)
+    if(charged>=0)copy.charge={...v.charge,t:charged+1}
+   }
+   patches.set(v,copy);order.set(v,sorted.map(r=>r.n))
+  }
+  return {patches,order}
+ }
  function previewSwap(u,x,y,count=12){
   if(!compatible(u,x,y))return null
-  const a={...x.v},b={...y.v}
-  const rate=transpose(u,{...x,v:a},{...y,v:b})
-  const rows=queue(u,rate,count,new Map([[x.v,a],[y.v,b]]))
-  return {rate,rows}
+  const {patches,order}=arrange(u,x,y,true)
+  const rate=transposeRate(u,x,y)
+  const rows=queue(u,rate,count+12,patches)
+  for(const e of rows)e.original=order.get(e.v)?.[e.n]??e.n
+  return {rate,rows:rows.slice(0,count),extended:rows}
  }
  function transpose(u,x,y){
   if(!compatible(u,x,y))return null
-  const delta=y.at-x.at
-  move(x,delta);move(y,-delta)
+  arrange(u,x,y,false)
   return transposeRate(u,x,y)
+ }
+ function chargeAt(v){
+  const n=Math.max(0,(v.charge?.t||1)-1)
+  return n?forecast(v,null,1,n+1)[n]:v.next
  }
  // This is the same progression used by Battle.loop. Future choices
  // are unknown, so forecasts assume ordinary actions after the current one.
@@ -99,13 +118,13 @@ const Initiative=(()=>{
    spaceTurns(pending.map(e=>e.p),previous)
    const entry=pending[0],{p,v,i,n}=entry
    if(!Number.isFinite(p.next))break
-   rows.push({v,i,n,at:p.next,sk:n?null:p.charge?.sk})
+   rows.push({v,i,n,at:p.next,sk:n===(p.charge?.t||1)-1?p.charge?.sk:null})
    previous=p.next
    entry.n++
    advanceForecast(p)
   }
   return rows
  }
- return {once,dial,choices,swap,forecast,queue,compatible,transpose,transposeRate,previewSwap}
+ return {once,dial,choices,swap,forecast,queue,compatible,transpose,transposeRate,previewSwap,chargeAt}
 })()
 

@@ -293,7 +293,18 @@ async function test(assert){
   await Battle.foeTurn(shell)
   assert.equal(linn.hp,hp)
   assert.equal(marker(),-1)
+  const first={v:tracker,n:0,at:tracker.next},second={v:tracker,n:1,at:tracker.next+Battle.wait(tracker)}
+  Initiative.transpose(orin,first,second)
+  assert.equal(tracker.charge.t,2)
+  const attack=Battle.foeSkill
+  let ordinary=0
+  Battle.foeSkill=async(t,k)=>{assert.equal(k,'attack');ordinary++;return 1}
+  try{await Battle.foeTurn(tracker)}finally{Battle.foeSkill=attack}
+  assert.equal(ordinary,1)
+  assert.equal(tracker.charge.t,1)
+  assert.equal(linn.hp,hp)
   await Battle.foeTurn(tracker)
+  assert.equal(tracker.charge,null)
   assert.ok(linn.hp<hp)
   assert.ok(W.arm(runner,'rushline',rook))
   assert.ok(W.shape(runner).targets.includes(rook))

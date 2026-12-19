@@ -7,7 +7,7 @@ const Warnings=(()=>{
   hunt:{name:'Hunt',phys:1.65,color:'#ffba51',tag:'Tracks',icon:'◎'},
   rushline:{name:'Rush',phys:1.95,color:'#ea93ff',tag:'Lane',icon:'▲'}
  }
- const units=()=>Battle.alive('e').filter(t=>t.charge?.zone).sort((a,b)=>a.next-b.next)
+ const units=()=>Battle.alive('e').filter(t=>t.charge?.zone).sort((a,b)=>Initiative.chargeAt(a)-Initiative.chargeAt(b))
  const point=t=>({x:t.px,y:t.py-24*Battle.B.S})
  function arm(source,sk,target){
   if(source.ko||source.bound||!target||source.charge||units().length>=2)return false
@@ -44,7 +44,7 @@ const Warnings=(()=>{
   return units().filter(t=>shape(t,a)?.targets.includes(a.u))
  }
  // Forecast with the battle loop's tie order. Each charge resolves only
- // on its owner's first occurrence, even if the queue includes it twice.
+ // on its designated occurrence, even when moved past an ordinary turn.
  function queue(n=6){
   return Initiative.queue(null,1,n).map(r=>({u:r.v,sk:r.v.charge?.zone?r.sk:null}))
  }
@@ -70,6 +70,7 @@ const Warnings=(()=>{
    }
    // The engine advances the clock after the cast message closes.
    if(i===0&&ev?.u===field().casting){node.querySelector('b')?.remove();return}
+   if(ev?.u.charge?.zone&&!spec)node.querySelector('b')?.remove()
    if(!spec)return
    node.querySelector('b')?.remove()
    node.style.boxShadow='inset 0 0 0 2px '+spec.color
@@ -101,7 +102,13 @@ const Warnings=(()=>{
   }finally{delete u.area;delete field().impact}
  }
  async function foe(u){
-  if(u.charge?.zone)return impact(u)
+  if(u.charge?.zone){
+   if(u.charge.t>1){
+    u.charge.t--
+    return Battle.foeSkill(u,'attack')
+   }
+   return impact(u)
+  }
   if(field().road)return Expedition.foe(u)
   const party=Battle.alive('p')
   const sk=['','hunt','rushline','quake'][u.slot]
@@ -149,7 +156,7 @@ const Warnings=(()=>{
     g.strokeStyle=s.color;g.lineWidth=2;g.stroke()
     g.restore()
    }
-   const name=s.icon+' '+s.name+(sk==='hunt'?' → '+(a.lured?'Sun':a.source.charge?.zone?.target?.name||'ally'):'')
+   const name=s.icon+' '+s.name+(a.source.charge?.t>1?' in '+a.source.charge.t:'')+(sk==='hunt'?' → '+(a.lured?'Sun':a.source.charge?.zone?.target?.name||'ally'):'')
    g.font='bold 12px system-ui';g.textAlign='center'
    const width=g.measureText(name).width+12
    const side=selected&&f.live&&f.live.type!=='clock'

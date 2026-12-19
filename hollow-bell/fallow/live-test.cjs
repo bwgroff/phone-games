@@ -174,7 +174,7 @@ async function test(assert){
   if(k==='transpose'){
    const cards=overlay.children[0].children.slice(1)
    assert.equal(cards.length,12)
-   const ally=cards.find(c=>c.unit.side==='p'&&!c.disabled)
+   const ally=cards.find(c=>c.unit!==u&&c.unit.side==='p'&&!c.disabled)
    ally.onclick()
    const enemy=cards.find(c=>c.unit.side==='e'&&!c.disabled)
    assert.ok(enemy)
@@ -184,6 +184,29 @@ async function test(assert){
    const {x:timeX}=TurnChart.layout(chart,b.W,b.H)
    assert.ok(rows.slice(1).every((e,i)=>e.at>rows[i].at))
    if(l.scenario==='switchback'){
+    const original=b.units
+    let swaps=0
+    for(let i=0;i<12;i++)for(let j=i+1;j<12;j++){
+     const x=rows[i],y=rows[j]
+     const check=Initiative.previewSwap(u,x,y)
+     assert.ok(check)
+     const copies=new Map(original.map(v=>[v,{...v}]))
+     b.units=original.map(v=>copies.get(v))
+     const caster=copies.get(u)
+     const cost=Initiative.transpose(caster,{...x,v:copies.get(x.v)},{...y,v:copies.get(y.v)})
+     const actual=Initiative.queue(caster,cost,12)
+     b.units=original
+     assert.deepEqual(actual.map(e=>[e.v.name,e.at,e.sk]),check.rows.map(e=>[e.v.name,e.at,e.sk]))
+     for(const [a,b] of [[x,y],[y,x]]){
+      const moved=check.extended.find(e=>e.v===a.v&&e.original===a.n)
+      const expected=b.at+(a.v===u?Math.abs(x.at-y.at)/2:0)
+      assert.ok(Math.abs(moved.at-expected)<.101,[i,j,moved.at,expected].join(' '))
+      if(a.sk)assert.equal(moved.sk,a.sk)
+     }
+     swaps++
+    }
+    assert.equal(swaps,66)
+    console.log('All 66 timeline swaps matched their forecasts')
     for(const [other,slot] of [[1,7],[6,8]]){
      const moved=Initiative.previewSwap(u,rows[0],rows[other])
      const next=moved.rows.find(e=>e.v===u)

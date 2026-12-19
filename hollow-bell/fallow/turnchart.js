@@ -18,6 +18,21 @@ const TurnChart=(()=>{
   const y=v=>48+pitch*(m.lanes.indexOf(v)+.5)
   return {left,width,pitch,x,y}
  }
+ // Separate crowded touch targets without moving their tick marks.
+ function centers(events,x,left,right){
+  const result=new Map()
+  for(const v of new Set(events.map(e=>e.v))){
+   const group=events.filter(e=>e.v===v).sort((a,b)=>a.at-b.at)
+   const stride=Math.min(44,(right-left)/Math.max(1,group.length-1))
+   let prev=left-stride
+   group.forEach((e,i)=>{
+    const px=Math.min(right-(group.length-1-i)*stride,Math.max(prev+stride,x(e.at)))
+    result.set(e,{px,stride})
+    prev=px
+   })
+  }
+  return result
+ }
  function draw(g,m,w,h,images){
   const {actor,rows,lanes,step,span,now,first,second,plan}=m
   const {left,width,pitch,x,y}=layout(m,w,h)
@@ -71,23 +86,31 @@ const TurnChart=(()=>{
   const events=rows.slice()
   // Nell may normally be just outside the selectable window.
   if(!events.some(e=>e.v===actor))events.push({v:actor,n:0,at:m.nell})
+  const initial=centers(events,x,left,w-23)
+  const moved=plan?centers(plan.extended.filter(e=>events.some(v=>v.v===e.v&&v.n===e.original)),x,left,w-23):null
   events.forEach((e,i)=>{
    const nell=e.v===actor&&!e.n
    const selected=e===first||e===second
    const active=selected||nell||m.valid[i]
    const color=nell?gold:e.v.side==='e'?rose:mint
-   const t=plan?plan.rows.findIndex(b=>e.v===b.v&&b.n===e.n):i
-   const at=nell&&plan?m.arrival:plan&&t>=0?plan.rows[t].at:e.at
-   const px=x(e.at+(at-e.at)*q),cy=y(e.v)
-   if(px>w-10)return
-   if(plan&&selected)circle(x(e.at),cy,r-2,ink,color)
+   const t=plan?plan.extended.findIndex(b=>e.v===b.v&&b.original===e.n):i
+   const at=plan&&t>=0?plan.extended[t].at:e.at
+   const from=initial.get(e).px,to=moved?.get(plan.extended[t])?.px??from
+   const px=from+(to-from)*q,cy=y(e.v)
+   const tick=x(e.at+(at-e.at)*q)
+   if(Math.abs(tick-px)>1){
+    line(tick,cy-20,tick,cy-15,color,2)
+    line(tick,cy-20,px,cy-14,color)
+   }
+   if(plan&&selected)circle(from,cy,r-2,ink,color)
    g.globalAlpha=active?1:.39
-   if(selected||e.sk)circle(px,cy,r+3,ink,selected?'#fff4cd':gold,2)
+   if(selected||e.sk)circle(px,cy,r+3,ink,e.sk?gold:'#fff4cd',2)
+   if(e.sk)text('◆',px+13,cy-13,gold,12)
    circle(px,cy,r,active?color:ink,color)
    text(stamp((q>.5?at:e.at)-now),px,cy,active?ink:color,11,'center',r*2-3)
    g.globalAlpha=1
   })
   g.restore()
  }
- return {model,layout,draw,stamp}
+ return {model,layout,centers,draw,stamp}
 })()

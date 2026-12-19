@@ -66,6 +66,7 @@ const Disciplines=(()=>{
   if(a.id==='transpose'){
    if(!auto)return Live.transpose(u)
    const team=Initiative.choices(u)
+   if(team.length<2)return null
    const first=team.find(v=>v.side==='e')||team[0]
    const last=team.find(v=>v.side==='p'&&v!==first&&v.next>first.next)||team.find(v=>v!==first)
    u.mp-=cost(u,a)

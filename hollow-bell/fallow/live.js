@@ -237,11 +237,12 @@ const Live=(()=>{
   // Reserve room for the longest possible delay before drawing any preview.
   rows.forEach((r,i)=>rows.forEach((s,j)=>{
    if(!pairs[i][j])return
-   const end=chart.nell-chart.now+Math.abs(r.at-s.at)/2
+   const end=(r.v===u||s.v===u?Math.max(r.at,s.at):chart.nell)-chart.now+Math.abs(r.at-s.at)/2
    chart.span=Math.max(chart.span,Math.ceil(end/chart.step)*chart.step)
   }))
   const label=r=>short(r.v)+(r.sk?' · '+DB.ESKILL[r.sk].name:'')
   const at=t=>stamp(t-chart.now)
+  if(chart.span/chart.step>6)chart.step*=2
   const current=()=>chart.first
   const chartHost=document.createElement('div')
   surface.style.cssText+=';overflow-y:auto;touch-action:pan-y;cursor:default;background:#081524'
@@ -269,11 +270,11 @@ const Live=(()=>{
    const dpr=Math.min(3,window.devicePixelRatio||1)
    canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr)
    g?.setTransform(dpr,0,0,dpr,0,0)
-   const {x,y}=TurnChart.layout(chart,width,height)
+   const {x,y,left}=TurnChart.layout(chart,width,height)
+   const positions=TurnChart.centers(rows,x,left,width-23)
    rows.forEach((r,i)=>{
-    const nearby=rows.filter(s=>s!==r&&s.v===r.v).map(s=>Math.abs(x(r.at)-x(s.at)))
-    const zone=Math.min(46,...nearby)
-    Object.assign(cards[i].style,{left:x(r.at)-zone/2+'px',top:y(r.v)-22+'px',width:zone+'px'})
+    const {px,stride}=positions.get(r)
+    Object.assign(cards[i].style,{left:px-stride/2+'px',top:y(r.v)-22+'px',width:stride+'px'})
    })
    draw()
   }
@@ -301,14 +302,17 @@ const Live=(()=>{
    if(ui.closed||chart.locked||!first||!allowed(first,r))return
    const plan=Initiative.previewSwap(u,first,r)
    chart.plan=plan;chart.second=r
-   chart.arrival=plan.rows.find(e=>e.v===u)?.at??Initiative.forecast(u,u,plan.rate,1)[0]
+   chart.arrival=plan.extended.find(e=>e.v===u)?.at??Initiative.forecast(u,u,plan.rate,1)[0]
    const gap=Math.abs(first.at-r.at)
    status.textContent='+'+stamp(gap/2)+' ticks'
    bar.textContent=short(first.v)+' ⇄ '+short(r.v)+' · '+stamp(gap)+' ticks apart'
    out.textContent='Nell’s next turn · '+at(chart.nell)+' → '+at(chart.arrival)+' ticks'
    const slot=rs=>{const i=rs.findIndex(e=>e.v===u);return i<0?'12+':'#'+(i+1)}
    const before=slot(rows),after=slot(plan.rows)
-   keys.textContent='Half the gap adds '+stamp(gap/2)+' ticks to Nell’s wait.\n'+(before===after?'Nell stays at '+before:'Nell moves from '+before+' to '+after)
+   const charge=first.sk?first:r.sk?r:null
+   const crossed=charge&&plan.extended.find(e=>e.v===charge.v&&e.original===charge.n)
+   const detail=first.v===r.v&&!charge?'Same fighter · No change to turn order':crossed&&crossed.n!==charge.n?DB.ESKILL[charge.sk].name+' moves to tick '+at(crossed.at):before===after?'Nell stays at '+before:'Nell moves from '+before+' to '+after
+   keys.textContent='Half the gap adds '+stamp(gap/2)+' ticks to Nell’s wait.\n'+detail
    draw()
   }
   async function choose(r){
@@ -365,7 +369,7 @@ const Live=(()=>{
   if(!list.length)return Promise.resolve(null)
   const ui=plate(u,k),{button,keys,bar,status,out,surface,finish,f}=ui
   const [type]=blade[k],total=D.skills[k].pattern.length
-  if(k==='bladecatch')list.sort((x,y)=>x.next-y.next)
+  if(k==='bladecatch')list.sort((x,y)=>Initiative.chargeAt(x)-Initiative.chargeAt(y))
   const t=fixed||list.find(charged)||list.slice().sort((a,b)=>a.hp-b.hp)[0]
   const a=f.live={type,t,u,k,hits:0,index:0,total,phase:0,trail:null,seq:[]}
   const n=type==='edge'||type==='point'?3:type==='chain'?2:1

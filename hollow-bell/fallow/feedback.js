@@ -101,7 +101,7 @@ const Feedback=(()=>{
   if(!ok){await Battle.sleep(530);return}
   const duration=reduced()?1:570
   f.breaking={source:t,stamp:performance.now(),duration}
-  const i=Warnings.queue().findIndex(r=>r.u===t)
+  const i=Warnings.queue().findIndex(r=>r.u===t&&r.sk)
   const slot=document.getElementById('tl')?.children[i]
   if(slot){
    const badge=slot.querySelector('b')

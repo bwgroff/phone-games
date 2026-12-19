@@ -472,7 +472,7 @@ const SwordLab=(()=>{
  const duration=(f,n)=>Math.max(1,n-(f.E.boss?1:0))
  function targetInfo(s,f){
   const hints=[]
-  if(f.charge)hints.push(DB.ESKILL[f.charge.sk].name+(f.charge.zone?' · Next action':' in '+f.charge.t))
+  if(f.charge)hints.push(DB.ESKILL[f.charge.sk].name+(f.charge.zone&&f.charge.t===1?' · Next action':' in '+f.charge.t))
   if(f.hp<f.mhp*.35)hints.push('Deathblow range')
   if(has(s,'keeneye')){
    hints.push(f.hp+'/'+f.mhp+' HP','Armor '+f.def)
