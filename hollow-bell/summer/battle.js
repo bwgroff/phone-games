@@ -676,7 +676,7 @@ const Battle = {
           for (let i = 0; i < 10; i++) { const sx = X0 + ((i * 37 + (B.t * 60 | 0) * 7) % s), sy = cut - ((i * 13 + (B.t * 90 | 0)) % (s * .25)); ctx.fillStyle = i % 2 ? '#ffd0f0' : '#c86ad8'; ctx.fillRect(sx, sy, q, q) } ctx.globalAlpha = u.alpha * u.alpha
         } else ctx.drawImage(fl ? GFX.tinted(img, '#ffffff') : img, X0, Y0, s, s);
         if (u.aura && !u.ko && Math.random() < dt * 10) { const ak = u.aura.k, col = DB.AURA[ak].col; B.fx.push({ x: X0 + Math.random() * s, y: Y0 + s * (.3 + Math.random() * .6), vx: rand(-8, 8), vy: ak === 'soaked' ? rand(30, 60) : ak === 'charged' ? rand(-30, 30) : rand(-50, -25), life: rand(.4, .8), col: Math.random() < .3 ? '#ffffff' : col, s: Math.max(2, B.S), kind: ak === 'burning' ? 'fire' : '' }) }
-        if (u.charge) { const tx = '! ' + DB.ESKILL[u.charge.sk].name + ' in ' + u.charge.t; ctx.font = 'bold 13px system-ui,sans-serif'; const tw = ctx.measureText(tx).width + 10; ctx.fillStyle = '#5a1010ee'; ctx.fillRect(x - tw / 2, y - s - 6 + bob, tw, 18); ctx.fillStyle = '#ffd86b'; ctx.textAlign = 'center'; ctx.fillText(tx, x, y - s + 7 + bob) }
+        if (u.charge && !u.charge.zone) { const tx = '! ' + DB.ESKILL[u.charge.sk].name + ' in ' + u.charge.t; ctx.font = 'bold 13px system-ui,sans-serif'; const tw = ctx.measureText(tx).width + 10; ctx.fillStyle = '#5a1010ee'; ctx.fillRect(x - tw / 2, y - s - 6 + bob, tw, 18); ctx.fillStyle = '#ffd86b'; ctx.textAlign = 'center'; ctx.fillText(tx, x, y - s + 7 + bob) }
         let bx = x - s / 2 + 4;
         if (u.aura) { this.badge(ctx, bx, y - s + 26, DB.AURA[u.aura.k].name, DB.AURA[u.aura.k].col); bx += 70 }
         if (u.exposed) this.badge(ctx, bx, y - s + 26, 'Exposed: ' + DB.EL[u.exposed.el].name, '#ffd86b');

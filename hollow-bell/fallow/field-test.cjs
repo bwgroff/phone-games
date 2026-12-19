@@ -37,7 +37,7 @@ async function test(assert){
    const start=async()=>{
     const menu=Battle.menu(u),buttons=cmd.children.at(-1).children
     for(const label of ['Strike +3 MP','Item','Defend','Together'])assert.ok(buttons.some(x=>x.innerHTML===label))
-    const label=key==='attack'?'Strike +3 MP':D.branches(state)[branch]
+    const label=key==='move'?'Move · 30%':key==='attack'?'Strike +3 MP':D.branches(state)[branch]
     buttons.find(x=>x.innerHTML===label).click()
     const command=await menu
     Battle.sub=async(title,list)=>{
@@ -212,7 +212,7 @@ async function test(assert){
    await cast(second,'haste',third);assert.ok(third.st.haste)
    await drag(third,{x:0,y:p.y},false,{x:310,y:p.y},'cleave')
    const linn=b.party[3]
-   t.ko=false;t.hp=t.mhp;t.charge={sk:'pincer',t:1}
+   t.ko=false;t.hp=t.mhp;assert.ok(t.charge.zone)
    await drag(linn,p,false,p,'pinpoint');assert.equal(t.charge,null)
    t.ko=false;t.hp=t.mhp
    await drag(linn,p,false,p,'lens');assert.ok(t.st.focus)
@@ -227,6 +227,57 @@ async function test(assert){
  for(suite=0;suite<2;suite++)await L.run(F.settings(2,suite?custom:null))
  Battle.sub=sub;Battle.target=target
  console.log('Menu routing, stock, MP, support, items, pairs, drills and custom formation passed.')
+ Battle.partyTurn=async function(){
+  const b=this.B,W=Warnings,[orin,linn,rook]=b.party,[crab,tracker,runner,shell]=b.foes
+  const marker=()=>W.queue(12).findIndex(e=>e.sk==='quake')
+  assert.equal(marker(),3)
+  const dom=global.document
+  const cells=Array.from({length:6},()=>({style:{},querySelector(){},append(node){this.badge=node.textContent}}))
+  try{
+   global.document={getElementById:()=>({children:cells}),createElement:()=>({style:{}})}
+   W.timeline()
+   assert.equal(cells[3].badge,'◆')
+   assert.equal(cells.filter(c=>c.badge).length,1)
+  }finally{global.document=dom}
+  assert.deepEqual(W.shape(shell).targets,[linn])
+  const when=shell.next
+  D.shift(shell,.5)
+  assert.ok(marker()>3)
+  assert.equal(W.queue(20).filter(e=>e.sk==='quake').length,1)
+  shell.next=when
+  const fixed=W.shape(shell).p
+  assert.ok(W.arm(tracker,'hunt',linn))
+  assert.ok(!W.arm(runner,'rushline',rook))
+  const to={x:295,y:fixed.y+66}
+  const plan=F.plan('move',linn,to)
+  assert.deepEqual(W.risk(plan),[tracker])
+  const hp=linn.hp
+  assert.equal(await drag(linn,to,false,to,'move'),.3)
+  F.place(b)
+  assert.equal(linn.px,to.x)
+  assert.equal(W.shape(shell).targets.length,0)
+  assert.deepEqual(W.shape(tracker).targets.includes(linn),true)
+  assert.equal(W.shape(tracker).p.x,to.x)
+  await Battle.foeTurn(shell)
+  assert.equal(linn.hp,hp)
+  assert.equal(marker(),-1)
+  await Battle.foeTurn(tracker)
+  assert.ok(linn.hp<hp)
+  assert.ok(W.arm(runner,'rushline',rook))
+  assert.ok(W.shape(runner).targets.includes(rook))
+  runner.py-=140
+  assert.ok(!W.shape(runner).targets.includes(rook))
+  Battle.ko(runner)
+  assert.equal(W.units().length,0)
+  assert.ok(W.arm(crab,'quake',orin))
+  const before=orin.hp
+  await Battle.foeTurn(crab)
+  assert.ok(orin.hp<before)
+  b.result='practice'
+  return 1
+ }
+ await L.run(F.settings(0))
+ console.log('Impact order, warning cap, movement, avoidance, tracking, displacement and KO passed.')
  Battle.partyTurn=original
 }
 new Function('assert',code+'\n;return ('+test.toString()+')(assert)')(assert).catch(e=>{console.error(e);process.exitCode=1})

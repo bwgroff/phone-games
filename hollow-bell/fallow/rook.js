@@ -471,7 +471,7 @@ const SwordLab=(()=>{
  const duration=(f,n)=>Math.max(1,n-(f.E.boss?1:0))
  function targetInfo(s,f){
   const hints=[]
-  if(f.charge)hints.push(DB.ESKILL[f.charge.sk].name+' in '+f.charge.t)
+  if(f.charge)hints.push(DB.ESKILL[f.charge.sk].name+(f.charge.zone?' · Next action':' in '+f.charge.t))
   if(f.hp<f.mhp*.35)hints.push('Deathblow range')
   if(has(s,'keeneye')){
    hints.push(f.hp+'/'+f.mhp+' HP','Armor '+f.def)
@@ -488,11 +488,12 @@ const SwordLab=(()=>{
   UI.el('strong','',u.name+' · '+u.mp+' MP',head)
   if(cap(s))UI.el('span','','Momentum '+(u.mom||0)+' / '+cap(s),head)
   if(D.lab()&&!danger)UI.el('div','tactic',D.lab().label(u),w)
-  if(danger)UI.el('div','alarm',danger.name+' · '+DB.ESKILL[danger.charge.sk].name+' in '+danger.charge.t,w)
+  if(danger)UI.el('div','alarm',D.lab()?.field?.warnings.label()||danger.name+' · '+DB.ESKILL[danger.charge.sk].name+' in '+danger.charge.t,w)
   const g=UI.el('div','skills',null,w)
   g.style.gridTemplateColumns='repeat(3,minmax(0,1fr))'
   const rows=D.branches(s).flatMap((n,i)=>known(s,i).length?[[n,'school'+i]]:[])
   rows.push(['Strike +3 MP','attack'],['Defend','defend'],['Item','bag'])
+  if(D.lab()?.field)rows.push(['Move · 30%','move'])
   if(D.lab()?D.ally().length>1:CampaignRoster.cooperative(u).length)rows.push(['Together','pair'])
   return new Promise(done=>{
    b.cmdResolve=done
@@ -606,6 +607,7 @@ const SwordLab=(()=>{
    rank=await perform(u,k,t)
   }
   if(rank==null)return null
+  if(k==='move'&&field)return rank
   const attack=foes.reduce((n,f)=>n+f.hp,0)<before
   if(!u.ko&&attack&&has(s,'frenzy')&&u.mom===cap(s)&&Math.random()<.25){
    const f=Battle.alive('e')[0]
@@ -661,7 +663,7 @@ const SwordLab=(()=>{
   const list=f.E.skills.filter(([k])=>ok(k))
   if(f.charge&&!ok(f.charge.sk))f.charge=null
   f.E={...original,skills:list.length?list:[['attack',1]]}
-  try{return await old.foeTurn.call(this,f)}
+  try{return await (D.lab()?.field?D.lab().field.warnings.foe(f):old.foeTurn.call(this,f))}
   finally{
    f.E=original
    for(const key of ['bound','mute','broken','disarm','mark'])if(f[key])f[key]--

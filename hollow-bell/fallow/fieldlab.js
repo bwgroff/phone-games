@@ -37,7 +37,7 @@ const FieldLab=(()=>{
   return c
  }
  function setup(c,l,profile){
-  l.field={index:c.field,handles:k=>Object.hasOwn(moves,k),execute,
+  l.field={index:c.field,warnings:Warnings,handles:k=>Object.hasOwn(moves,k),execute,
    describe:k=>moves[k]&&'Aim · '+moves[k][1],
    extend(u,i,options){
     if(!i&&D.state(u).hero==='alchemist')options.splice(1,0,{label:'Implosion',value:'implosion',right:'3 MP',info:'Aim · '+moves.implosion[1],disabled:u.mp<3})
@@ -60,6 +60,7 @@ const FieldLab=(()=>{
   })
   b.party.forEach((u,i)=>{
    u.px=w*(i%2 ? .89 : .83);u.py=mix(f.top+14,h-25,b.party.length===1 ? .5 : i/(b.party.length-1))
+   if(u.spot){u.px=u.spot[0]*w;u.py=u.spot[1]*h+24*b.S}
    u.radius=17*f.unit
   })
  }
@@ -68,6 +69,15 @@ const FieldLab=(()=>{
  function plan(kind,u,p,end,key){
   const b=Battle.B,f=current(),s=f.unit,o=f.origin
   const enemies=D.enemy(),hits=[],r=(kind==='pull'?202:kind==='spin'?78+8*(u.mom||0):key==='firepot'?154:89)*s
+  if(kind==='move'){
+   const start=center(u),range=125*s
+   const aim={x:clamp(p.x,b.W*.73,b.W*.944),y:clamp(p.y,77,b.H-46)}
+   const k=Math.min(1,range/Math.max(.001,dist(start,aim)))
+   const dest={x:mix(start.x,aim.x,k),y:mix(start.y,aim.y,k)}
+   const blocked=D.ally().some(t=>t!==u&&dist(center(t),dest)<38*s)
+   if(!blocked&&dist(start,dest)>8)hits.push({t:u})
+   return {kind,key,u,p:dest,start,hits,r:range,blocked}
+  }
   const slopes=[]
   const lens={...o}
   if(kind==='prism'){
@@ -135,6 +145,25 @@ const FieldLab=(()=>{
  }
  async function resolve(a){
   const b=Battle.B,f=current(),{kind,u,hits}=a
+  if(kind==='move'){
+   Battle.clearCmd()
+   if(!b.fast){
+    AUD.sfx('cursor')
+    const start=performance.now()
+    await new Promise(ok=>{
+     function step(){
+      const q=clamp((performance.now()-start)/230,0,1)
+      u.px=mix(a.start.x,a.p.x,q)
+      u.py=mix(a.start.y,a.p.y,q)+24*b.S-Math.sin(Math.PI*q)*9
+      if(q<1)requestAnimationFrame(step);else ok()
+     }
+     step()
+    })
+   }
+   u.spot=[a.p.x/b.W,a.p.y/b.H]
+   f.action=null;place(b)
+   return .3
+  }
   const nodes=kind==='pull'?destinations(a):[]
   const skill=D.skills[a.key]
   u.mp-=skill?D.cost(u,skill):kind==='pull'?3:0
@@ -192,6 +221,14 @@ const FieldLab=(()=>{
    g.strokeStyle=c;g.lineWidth=2;g.stroke()
   }
   g.save();g.lineCap='round'
+  if(kind==='move'){
+   const color=hits.length&&!Warnings.risk(a).length?mint:'#ff8978'
+   ring(a.start,r,'#b1fffa66')
+   line([a.start,p],'#112338',6);line([a.start,p],color,3)
+   ring(p,18,color,'#0e1739bb')
+   if(hits.length)line([{x:p.x-9,y:p.y},{x:p.x,y:p.y-8},{x:p.x+9,y:p.y}],color,3)
+   g.restore();return
+  }
   if(kind==='prism'){
    line([start,o],'#fff5c4',4)
    const edge=m=>({x:0,y:o.y+o.x*m})
@@ -255,6 +292,7 @@ const FieldLab=(()=>{
   g.restore()
  }
  const moves={
+  move:['move','Move on the party side. Costs 30% of a turn.'],
   cinderbomb:['bomb','Aim a blast. Up to 245 damage at its center.'],
   firepot:['bomb','Wide blast. Up to 94 damage per foe.'],
   implosion:['pull','Gather foes for the next attack.'],
@@ -293,7 +331,7 @@ const FieldLab=(()=>{
    cancel.style.cssText='margin-left:auto;min-height:44px;padding:0 14px;color:#ffcfab;background:#111d33;border:1px solid #ca9d75;border-radius:6px;font:600 14px system-ui'
    const title=document.createElement('strong')
    title.style.cssText='align-self:center;color:#ffdc94;font:17px Georgia'
-   title.textContent=u.name+' · '+(D.skills[key]?.name||(key==='attack'?'Strike':'Implosion'))
+   title.textContent=u.name+' · '+(D.skills[key]?.name||(key==='move'?'Move':key==='attack'?'Strike':'Implosion'))
    bar.append(title);bar.append(cancel)
    pad.textContent=hint+' Release to use. Slide off to cancel.'
    function finish(action){
@@ -312,6 +350,7 @@ const FieldLab=(()=>{
     const x=clamp((e.clientX-rect.left)/rect.width,0,1),y=clamp((e.clientY-rect.top)/rect.height,0,1)
     // Prism maps the whole surface to aim and spread. The other pad
     // gestures retain their zoomed-in enemy area.
+    if(indirect&&kind==='move')return {x:mix(.73,.944,x)*b.W,y:mix(77,b.H-46,y)}
     return indirect&&kind!=='prism'&&kind!=='ray'?{x:x*b.W*.8,y:mix(f.top-32,f.bottom+32,y)}:{x:x*b.W,y:y*b.H}
    }
    function update(e){
@@ -323,6 +362,12 @@ const FieldLab=(()=>{
     const v=point(e)
     f.action=plan(kind,u,kind==='cleave'?held.start:v,v,key)
     const h=f.action.hits
+    if(kind==='move'){
+     const risks=Warnings.risk(f.action)
+     pad.textContent=!h.length?(f.action.blocked?'Occupied':'Choose a destination'):
+      risks.length?'Still in danger · '+risks.map(t=>DB.ESKILL[t.charge.sk].name).join(', '):'Clear · Release to move'
+     return
+    }
     pad.textContent=h.length?h.length+' in range · Release to use':kind==='cleave'?'Swipe through a foe':'No targets · Release to cancel'
    }
    for(const el of [pad,surface]){
@@ -344,10 +389,16 @@ const FieldLab=(()=>{
    }
   })
  }
+ const timeline=Battle.renderTL
+ Battle.renderTL=function(){
+  timeline.call(this)
+  if(current()&&!this.B.fast)Warnings.timeline()
+ }
  const layout=Battle.layout,draw=Battle.draw,ui=Battle.buildUI
  Battle.layout=function(){layout.call(this);if(current())place(this.B)}
  Battle.draw=function(g,...args){
   draw.call(this,g,...args)
+  if(current())Warnings.draw(g)
   const a=current()?.action
   if(a)paint(g,a)
  }
