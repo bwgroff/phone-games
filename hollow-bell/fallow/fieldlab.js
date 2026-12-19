@@ -27,16 +27,24 @@ const FieldLab=(()=>{
   plaza.src='../hollow-bell/art/arena0.webp'
   return plaza
  }
- function settings(i){
+ function settings(i,custom){
+  if(custom)return {...custom,field:i,form:0,waves:1}
   const c=CombatLab.config()
   c.field=i;c.team=['alchemist','lightweaver','duelist']
-  for(const s of Object.values(c.builds))s.ranks=[0,0,0]
+  c.builds.alchemist.ranks=[5,4,3]
+  c.builds.lightweaver.ranks=[4,5,3]
+  c.builds.duelist.ranks=[2,2,8]
   return c
  }
  function setup(c,l,profile){
-  l.field={index:c.field}
-  Object.assign(profile.crab,{name:'Crab',hp:Math.round(310/DB.TUNE.hp),str:24,skills:[['attack',1]]})
-  Object.assign(profile.breakshell,{name:'Shell',hp:Math.round(540/DB.TUNE.bossHp),str:27,skills:[['attack',3],['cleave',1]]})
+  l.field={index:c.field,handles:k=>Object.hasOwn(moves,k),execute,
+   describe:k=>moves[k]&&'Aim · '+moves[k][1],
+   extend(u,i,options){
+    if(!i&&D.state(u).hero==='alchemist')options.splice(1,0,{label:'Implosion',value:'implosion',right:'3 MP',info:'Aim · '+moves.implosion[1],disabled:u.mp<3})
+   }}
+  const scale=(1+.075*(c.enemyLevel-8))*c.boost
+  Object.assign(profile.crab,{name:'Crab',hp:Math.round(310*scale/DB.TUNE.hp),str:Math.round(24*scale),skills:[['attack',1]]})
+  Object.assign(profile.breakshell,{name:'Shell',hp:Math.round(540*scale/DB.TUNE.bossHp),str:Math.round(27*scale),skills:[['attack',2],['cleave',1],['pincer',2]]})
  }
  function place(b){
   const f=current(),w=b.W,h=b.H
@@ -51,15 +59,15 @@ const FieldLab=(()=>{
    u.px=u.home[0]*w;u.py=mix(f.top,f.bottom,u.home[1])+24*b.S
   })
   b.party.forEach((u,i)=>{
-   u.px=w*(i===1?.89:.83);u.py=mix(f.top+20,h-25,i/2)
+   u.px=w*(i%2 ? .89 : .83);u.py=mix(f.top+14,h-25,b.party.length===1 ? .5 : i/(b.party.length-1))
    u.radius=17*f.unit
   })
  }
  const center=u=>({x:u.px,y:u.py-24*Battle.B.S})
  const palette=['#ff6555','#77ff9e','#80baff']
- function plan(kind,u,p,end){
+ function plan(kind,u,p,end,key){
   const b=Battle.B,f=current(),s=f.unit,o=f.origin
-  const enemies=D.enemy(),hits=[],r=(kind==='pull'?202:89)*s
+  const enemies=D.enemy(),hits=[],r=(kind==='pull'?202:kind==='spin'?78+8*(u.mom||0):key==='firepot'?154:89)*s
   const slopes=[]
   const lens={...o}
   if(kind==='prism'){
@@ -79,10 +87,19 @@ const FieldLab=(()=>{
     const k=clamp(((v.x-p.x)*(end.x-p.x)+(v.y-p.y)*(end.y-p.y))/(len*len),0,1)
     if(dist(v,{x:mix(p.x,end.x,k),y:mix(p.y,end.y,k)})<=t.radius+6*s)hits.push({t})
    }else if(kind==='bomb'){
-    const damage=Math.round(245*clamp((r-d)/(r-t.radius),0,1))
+    const power=(key==='firepot'?94:245)*(D.owns(u,'primer')&&t.st.rend?1.3:1)
+    const damage=Math.round(power*clamp((r-d)/(r-t.radius),0,1))
     if(damage)hits.push({t,damage})
-   }else if(kind==='pull'&&d<=r)hits.push({t})
+   }else if((kind==='pull'||kind==='spin')&&d<=r)hits.push({t})
+   else if(kind==='ray'){
+    const dx=o.x-p.x
+    if(dx<=1)continue
+    const slope=(p.y-o.y)/dx
+    const offset=Math.abs(v.y-o.y-(o.x-v.x)*slope)/Math.hypot(1,slope)
+    if(offset<=t.radius)hits.push({t,accuracy:1-.55*offset/t.radius})
+   }
   }
+  if(kind==='ray'){hits.sort((a,b)=>b.t.px-a.t.px);hits.splice(1)}
   if(kind==='strike'){
    const t=enemies.sort((a,b)=>dist(center(a),p)-dist(center(b),p))[0]
    if(t)hits.push({t})
@@ -93,7 +110,7 @@ const FieldLab=(()=>{
    const used=new Set()
    for(const h of hits)h.bands=h.bands.filter(i=>!used.has(i)&&used.add(i))
   }
-  return {kind,u,p,end,hits:hits.filter(h=>!h.bands||h.bands.length),r,slopes,lens}
+  return {kind,key,u,p,end,hits:hits.filter(h=>!h.bands||h.bands.length),r,slopes,lens}
  }
  // Tuck foes toward the chosen point, preserving readable space for their HP.
  function destinations(a){
@@ -119,10 +136,10 @@ const FieldLab=(()=>{
  async function resolve(a){
   const b=Battle.B,f=current(),{kind,u,hits}=a
   const nodes=kind==='pull'?destinations(a):[]
-  if(kind==='bomb')u.stock.cinderbomb--
-  else if(kind!=='strike')u.mp-=kind==='pull'?3:kind==='prism'?4:5
+  const skill=D.skills[a.key]
+  u.mp-=skill?D.cost(u,skill):kind==='pull'?3:0
   if(!b.fast){
-   Battle.clearCmd();Battle.setPose(u,kind==='cleave'||kind==='strike'?'attack':'cast',500)
+   Battle.clearCmd();Battle.setPose(u,kind==='cleave'||kind==='spin'||kind==='strike'?'attack':'cast',500)
    AUD.sfx('cursor')
    const start=performance.now(),ms=kind==='bomb'?520:kind==='pull'?460:300
    await new Promise(ok=>{
@@ -150,10 +167,15 @@ const FieldLab=(()=>{
     await D.magic(u,t,(.56+.61*bands.length)*(light?1.5:1),bands.length===3)
     if(!t.ko&&bands.length>=2)D.buff(t,'blind',2)
    }
+   if(kind==='ray')await skill.use(u,t,hits[0].accuracy)
+   if(kind==='spin')await D.physical(u,t,1.3+.25*(u.mom||0))
    if(kind==='strike'||kind==='cleave')await D.physical(u,t,kind==='strike'?1:1.25)
   }))
   if(kind==='strike')D.mp(u,3)
-  if(kind==='prism'&&new Set(hits.flatMap(h=>h.bands)).size===3)u.glow=(u.glow||0)+1
+  if(skill?.use){
+   const q=kind==='prism'?new Set(hits.flatMap(h=>h.bands)).size/3:hits[0].accuracy??1
+   D.emit('after',u,hits[0].t,skill,q)
+  }
   return 1
  }
 
@@ -197,6 +219,18 @@ const FieldLab=(()=>{
     g.globalAlpha=1-.7*t;ring(p,r*t,gold,'#ff792e99');ring(p,r*t*.6,'#fff','#ffe566')
     for(let i=0;i<16;i++)ring({x:p.x+Math.cos(i*2.4)*r*t,y:p.y+Math.sin(i*2.4)*r*t},4,'#fff8b5','#ff9038')
    }
+  }else if(kind==='ray'){
+   const m=(p.y-o.y)/Math.max(1,o.x-p.x),x=hits[0]?.t.px??0
+   const path=[start,o,{x,y:o.y+(o.x-x)*m}]
+   line(path,'#6eeafa66',11);line(path,'#f0ffff',q==null?2:5)
+   ring(o,6,mint)
+  }else if(kind==='spin'){
+   ring(p,r,mint,'#58dbc744')
+   for(let i=0;i<3;i++){
+    const angle=(q??Battle.B.t*.2)*6.28+i*2.094
+    g.beginPath();g.arc(p.x,p.y,r*.88,angle,angle+1.3)
+    g.lineWidth=4;g.strokeStyle='#fffad7';g.stroke()
+   }
   }else if(kind==='pull'){
    ring(p,r,'#ae93ff','#8a5bfa25')
    if(q==null)for(const n of destinations(a)){
@@ -220,17 +254,28 @@ const FieldLab=(()=>{
   }
   g.restore()
  }
- const info={
-  bomb:['Cinder Bomb','Drag to aim. The center deals 245.'],
-  pull:['Implosion','Gather foes for the next attack.'],
-  prism:['Prism','Up or down to aim. Left spreads, right focuses.'],
-  cleave:['Cleave','Swipe a line through several foes.'],
-  strike:['Strike','Aim at one foe.']
+ const moves={
+  cinderbomb:['bomb','Aim a blast. Up to 245 damage at its center.'],
+  firepot:['bomb','Wide blast. Up to 94 damage per foe.'],
+  implosion:['pull','Gather foes for the next attack.'],
+  prism:['prism','Up or down to aim. Left spreads, right focuses.'],
+  ray:['ray','Aim through the center. Delay the first foe hit by 25%.'],
+  pinpoint:['ray','A centered hit interrupts a charge.'],
+  lens:['ray','Focus attacks on the first foe hit.'],
+  cleave:['cleave','Swipe through foes for 125% damage each.'],
+  whirlwind:['spin','Aim a circle. Spend Momentum for more reach and power.'],
+  attack:['strike','Aim at one foe. Restore 3 MP.']
  }
- function choose(u){
+ async function execute(u,key){
+  const skill=D.skills[key]
+  if(skill&&(!D.owns(u,key)||D.blocked(u,skill)))return null
+  if(key==='implosion'&&(D.state(u).hero!=='alchemist'||u.mp<3))return null
+  const a=await choose(u,key)
+  return a?resolve(a):null
+ }
+ function choose(u,key){
   const b=Battle.B,f=current(),cmd=document.getElementById('bcmd')
-  const specs={alchemist:[['bomb',u.stock?.cinderbomb??0,'×'],['pull',3]],lightweaver:[['prism',4]],duelist:[['cleave',5]]}
-  const choices=[...specs[D.state(u).hero],['strike',0]]
+  const [kind,hint]=moves[key]
   cmd.innerHTML='<div style="display:flex;gap:5px"></div><div style="margin-top:6px;border:1px solid #7392a6;border-radius:6px;background:repeating-linear-gradient(90deg,#081827,#081827 24.6%,#16354a 25%);color:#fbe9b6;display:grid;place-content:center;text-align:center;font:14px system-ui;touch-action:none;padding:4px;height:calc(100% - 54px)"></div>'
   const [bar,pad]=cmd.children
   cmd.scrollTop=0
@@ -242,41 +287,32 @@ const FieldLab=(()=>{
   }
   size();window.addEventListener('resize',size);document.body.append(surface)
   return new Promise(ok=>{
-   let kind,held
+   let held,closed=false
    const cancel=document.createElement('button')
    cancel.textContent='Cancel'
-   cancel.style.cssText='min-height:44px;padding:0 6px;color:#ffb8a2;font:600 13px system-ui'
-   const help=()=>{pad.textContent=u.name+' · '+info[kind][1]+' Release to use. Slide off to cancel.'}
-   function menu(){
-    held=null;kind=null;f.action=null
-    cancel.hidden=true
-    for(const x of bar.children)x.style.background='#101d38'
-    pad.textContent=u.name+' · Choose an action above.'
+   cancel.style.cssText='margin-left:auto;min-height:44px;padding:0 14px;color:#ffcfab;background:#111d33;border:1px solid #ca9d75;border-radius:6px;font:600 14px system-ui'
+   const title=document.createElement('strong')
+   title.style.cssText='align-self:center;color:#ffdc94;font:17px Georgia'
+   title.textContent=u.name+' · '+(D.skills[key]?.name||(key==='attack'?'Strike':'Implosion'))
+   bar.append(title);bar.append(cancel)
+   pad.textContent=hint+' Release to use. Slide off to cancel.'
+   function finish(action){
+    if(closed)return
+    closed=true;held=null;f.action=action
+    window.removeEventListener('keydown',escape)
+    window.removeEventListener('resize',size)
+    surface.remove();cmd.replaceChildren();ok(action)
    }
+   const menu=()=>finish(null)
    cancel.onclick=menu
    const escape=e=>{if(e.key==='Escape')menu()}
    window.addEventListener('keydown',escape)
-   for(const [k,n,stock] of choices){
-    const a=document.createElement('button')
-    a.style.cssText='flex:1;min-height:44px;font:600 13px system-ui;color:#ffdf9c;border-radius:6px;border:1px solid #547282;padding:0'
-    a.textContent=info[k][0]+(stock?' ×'+n:n?' · '+n+' MP':'')
-    a.disabled=stock?!n:n>u.mp
-    a.onclick=()=>{
-     if(held)return
-     kind=k;cancel.hidden=false;help()
-     for(const x of bar.children)x.style.background=x===a?'#296063':'#101d38'
-    }
-    bar.append(a)
-    if(a.disabled)a.style.opacity=.45
-    else if(!kind)a.click()
-   }
-   bar.append(cancel)
    function point(e){
     const el=e.currentTarget,rect=el.getBoundingClientRect(),indirect=el===pad
     const x=clamp((e.clientX-rect.left)/rect.width,0,1),y=clamp((e.clientY-rect.top)/rect.height,0,1)
     // Prism maps the whole surface to aim and spread. The other pad
     // gestures retain their zoomed-in enemy area.
-    return indirect&&kind!=='prism'?{x:x*b.W*.8,y:mix(f.top-32,f.bottom+32,y)}:{x:x*b.W,y:y*b.H}
+    return indirect&&kind!=='prism'&&kind!=='ray'?{x:x*b.W*.8,y:mix(f.top-32,f.bottom+32,y)}:{x:x*b.W,y:y*b.H}
    }
    function update(e){
     const r=e.currentTarget.getBoundingClientRect()
@@ -285,13 +321,13 @@ const FieldLab=(()=>{
      return
     }
     const v=point(e)
-    f.action=plan(kind,u,kind==='cleave'?held.start:v,v)
+    f.action=plan(kind,u,kind==='cleave'?held.start:v,v,key)
     const h=f.action.hits
     pad.textContent=h.length?h.length+' in range · Release to use':kind==='cleave'?'Swipe through a foe':'No targets · Release to cancel'
    }
    for(const el of [pad,surface]){
     el.onpointerdown=e=>{
-     if(!kind||held||e.button!==0)return
+     if(closed||held||e.button!==0)return
      e.preventDefault();el.setPointerCapture(e.pointerId)
      held={id:e.pointerId,start:point(e)};update(e)
     }
@@ -303,14 +339,12 @@ const FieldLab=(()=>{
      if(held?.id!==e.pointerId)return
      update(e);held=null
      if(!f.action?.hits.length){menu();return}
-     window.removeEventListener('keydown',escape)
-     window.removeEventListener('resize',size);surface.remove();cmd.replaceChildren()
-     ok(f.action)
+     finish(f.action)
     }
    }
   })
  }
- const layout=Battle.layout,draw=Battle.draw,ui=Battle.buildUI,turn=Battle.partyTurn
+ const layout=Battle.layout,draw=Battle.draw,ui=Battle.buildUI
  Battle.layout=function(){layout.call(this);if(current())place(this.B)}
  Battle.draw=function(g,...args){
   draw.call(this,g,...args)
@@ -321,12 +355,8 @@ const FieldLab=(()=>{
   ui.call(this)
   if(current()){
    document.getElementById('autoBtn')?.remove()
-   document.getElementById('bcmd').style.height='clamp(135px,20vh,178px)'
+   document.getElementById('bcmd').classList.add('formationCommands')
   }
- }
- Battle.partyTurn=async function(u){
-  if(!current())return turn.call(this,u)
-  return resolve(await choose(u))
  }
  return {court,settings,setup,layouts,place,plan,resolve,paint}
 })()

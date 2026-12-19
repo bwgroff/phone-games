@@ -18,67 +18,80 @@ async function test(assert){
  const F=FieldLab,L=CombatLab,D=Disciplines
  const original=Battle.partyTurn
  // Exercise the real turn picker, both touch surfaces and cancellation.
- async function drag(u,p,indirect=false,end=p,button=0){
+ async function drag(u,p,indirect=false,end=p,key){
+  const state=D.state(u)
+  key??=({duelist:'cleave',alchemist:'cinderbomb',lightweaver:'prism'})[state.hero]
+  const branch=key==='implosion'?0:[0,1,2].find(i=>D.known(state,i).includes(key))
   let overlay
-  const element=()=>({style:{},children:[],append(el){this.children.push(el)},
+  const element=()=>({style:{},children:[],append(el){this.children.push(el)},appendChild(el){this.append(el)},
    replaceChildren(){this.children=[]},remove(){},setPointerCapture(){},click(){this.onclick()},
    getBoundingClientRect:()=>({left:0,top:0,width:390,height:470})})
   const cmd=element()
-  cmd.children=[element(),element()]
-  cmd.children[1].getBoundingClientRect=()=>({left:12,top:600,width:360,height:90})
   const restore={document,removeEventListener:global.removeEventListener}
-  const rect=Battle.canvasRect
+  const rect=Battle.canvasRect,sub=Battle.sub
   try{
-   global.document={createElement:element,getElementById:()=>cmd,body:{append(el){overlay=el}}}
+   global.document={createElement:element,getElementById:()=>cmd,querySelector:()=>cmd,body:{append(el){overlay=el}}}
    Battle.canvasRect=()=>({top:0,left:0})
    global.removeEventListener=()=>{}
-   const pad=cmd.children[1],turn=original.call(Battle,u)
-   if(!overlay)return await turn
-   const stock=u.stock?.cinderbomb
-   const bar=cmd.children[0],select=()=>bar.children[button].click()
-   const mp=u.mp
-   select()
-   const ev={currentTarget:overlay,button:0,pointerId:2,clientX:p.x,clientY:p.y,preventDefault(){}}
-   overlay.onpointerdown(ev);overlay.onpointercancel(ev)
-   const f=Battle.B.opts.lab.field
-   assert.equal(f.action,null);assert.equal(u.stock?.cinderbomb,stock)
-   assert.ok(bar.children.at(-1).hidden)
-   select()
-   bar.children.at(-1).click()
-   overlay.onpointerdown(ev)
-   assert.equal(f.action,null)
-   select()
-   overlay.onpointerdown(ev)
-   overlay.onpointerup({...ev,clientY:500})
-   assert.ok(bar.children.at(-1).hidden)
-   assert.equal(u.mp,mp);assert.equal(u.stock?.cinderbomb,stock)
-   select()
-   if(u===Battle.B.party[1]&&button===0){
-    const preview=(surface,x,y)=>{
-     const e={...ev,currentTarget:surface,clientX:x,clientY:y}
-     surface.onpointerdown(e)
-     const {slopes,lens,hits}=f.action
-     surface.onpointercancel(e);select()
-     return [slopes,lens,hits.map(h=>[h.t.slot,h.bands])]
+   const mp=u.mp,stock=JSON.stringify(u.stock),f=Battle.B.opts.lab.field
+   const start=async()=>{
+    const menu=Battle.menu(u),buttons=cmd.children.at(-1).children
+    for(const label of ['Strike +3 MP','Item','Defend','Together'])assert.ok(buttons.some(x=>x.innerHTML===label))
+    const label=key==='attack'?'Strike +3 MP':D.branches(state)[branch]
+    buttons.find(x=>x.innerHTML===label).click()
+    const command=await menu
+    Battle.sub=async(title,list)=>{
+     const pick=list.find(a=>a.value===key)
+     assert.ok(pick&&!pick.disabled,key);return pick.value
     }
-    for(const [x,y] of [[.25,.5],[.5,.75],[.75,.25]])
-     assert.deepEqual(preview(overlay,390*x,470*y),preview(pad,12+360*x,600+90*y))
+    const bar=element(),pad=element()
+    pad.getBoundingClientRect=()=>({left:12,top:600,width:360,height:90})
+    cmd.children=[bar,pad];overlay=null
+    const turn=Battle.doCmd(u,command)
+    await Promise.resolve()
+    if(!overlay)throw Error('No picker for '+key+' · '+await turn)
+    const ev={currentTarget:overlay,button:0,pointerId:2,clientX:p.x,clientY:p.y,preventDefault(){}}
+    return {turn,bar,pad,ev}
+   }
+   for(const mode of ['button','off','cancel']){
+    const {turn,bar,ev}=await start()
+    overlay.onpointerdown(ev)
+    if(mode==='button')bar.children.at(-1).click()
+    if(mode==='off')overlay.onpointerup({...ev,clientY:500})
+    if(mode==='cancel')overlay.onpointercancel(ev)
+    assert.equal(await turn,null)
+    assert.equal(f.action,null);assert.equal(u.mp,mp);assert.equal(JSON.stringify(u.stock),stock)
+   }
+   if(key==='prism'){
+    for(const [x,y] of [[.25,.5],[.5,.75],[.75,.25]]){
+     const {turn,pad,ev}=await start()
+     const preview=(surface,x,y)=>{
+      const e={...ev,currentTarget:surface,clientX:x,clientY:y}
+      surface.onpointerdown(e);const {slopes,lens,hits}=f.action
+      return [slopes,lens,hits.map(h=>[h.t.slot,h.bands])]
+     }
+     const first=preview(overlay,390*x,470*y)
+     overlay.onpointercancel(ev);await turn
+     const other=await start()
+     assert.deepEqual(first,preview(other.pad,12+360*x,600+90*y))
+     other.pad.onpointercancel(ev);await other.turn
+    }
     indirect=true
    }
+   const {turn,pad,ev}=await start()
    const el=indirect?pad:overlay
    if(indirect){
-    const prism=u===Battle.B.party[1]
-    ev.clientX=12+360*p.x/(prism?390:312)
-    ev.clientY=600+90*(prism?p.y/470:(p.y-f.top+32)/(f.bottom-f.top+64))
+    ev.clientX=12+360*p.x/(key==='prism'?390:312)
+    ev.clientY=600+90*(key==='prism'?p.y/470:(p.y-f.top+32)/(f.bottom-f.top+64))
    }
    ev.currentTarget=el
    el.onpointerdown(ev)
    if(end!==p){ev.clientX=end.x;ev.clientY=end.y}
    el.onpointermove(ev)
-   assert.ok(f.action.hits.length)
+   assert.ok(f.action.hits.length,key)
    el.onpointerup(ev)
    return await turn
-  }finally{Object.assign(global,restore);Battle.canvasRect=rect}
+  }finally{Object.assign(global,restore);Battle.canvasRect=rect;Battle.sub=sub}
  }
  let layout,order
  Battle.partyTurn=async function(u){
@@ -114,7 +127,7 @@ async function test(assert){
    assert.equal(a.hits.length,1)
    const p={x:140,y:b.opts.lab.field.origin.y}
    const before=one.px
-   await drag(u,p,false,p,1)
+   await drag(u,p,false,p,'implosion')
    assert.ok(one.px>before)
    const after=one.px;F.place(b);assert.equal(one.px,after)
    assert.ok(F.plan('bomb',u,p).hits.length>=2)
@@ -131,7 +144,7 @@ async function test(assert){
   if(u===rook&&u.mp>=5)return drag(u,{x:0,y:p.y},false,{x:300,y:p.y})
   if(u===orin&&u.stock.cinderbomb)return drag(u,p)
   if(u===linn&&u.mp>=4)return drag(u,{x:310,y:p.y})
-  return drag(u,p,false,p,u===orin?2:1)
+  return drag(u,p,false,p,'attack')
  }
  for(layout=0;layout<3;layout++){
   order=0
@@ -139,6 +152,81 @@ async function test(assert){
   assert.ok(order>=3&&lab.history[0].turns<100)
   console.log(lab.history[0])
  }
+ // extra tests
+ // Exercise regular non-spatial commands with the same lab state and enemy group.
+ const sub=Battle.sub,target=Battle.target
+ let suite
+ Battle.partyTurn=async function(){
+  const b=this.B
+  b.W=390;b.H=470;F.place(b)
+  const [first,second,third]=b.party,t=b.foes[3],p={x:t.px,y:t.py-24*b.S}
+  const cast=async(u,k,...targets)=>{
+   const branch=[0,1,2].find(i=>D.known(D.state(u),i).includes(k))
+   const queue=branch==null?targets:[k,...targets]
+   Battle.sub=async(title,list)=>{
+    const next=queue.shift()
+    if(next===null)return null
+    const pick=list.find(x=>x.value===next)
+    assert.ok(pick&&!pick.disabled,k+' in '+title)
+    return pick.value
+   }
+   const rank=await Battle.doCmd(u,branch==null?k:'school'+branch)
+   assert.equal(queue.length,0,k)
+   return rank
+  }
+  if(suite===0){
+   const [orin,linn,rook]=b.party
+   const hp=t.hp
+   await drag(orin,p,false,p,'firepot')
+   assert.ok(t.hp<hp)
+   assert.equal(orin.stock.firepot,2)
+   const before=t.next
+   await drag(linn,p,false,p,'ray')
+   assert.ok(t.next>before)
+   rook.mom=3
+   await drag(rook,p,false,p,'whirlwind')
+   assert.equal(rook.mom,0)
+   const mp=linn.mp
+   assert.equal(await cast(linn,'warmth',null),null);assert.equal(linn.mp,mp)
+   rook.hp=20
+   await cast(orin,'balm',rook);assert.equal(rook.hp,175)
+   await cast(linn,'warmth',rook);assert.ok(rook.hp>175)
+   await cast(rook,'defend');assert.ok(rook.st.ward)
+   Battle.target=async()=>rook
+   const potions=Game.s.inv.potion
+   await cast(linn,'bag','potion');assert.equal(Game.s.inv.potion,potions-1)
+   const old=orin.mp,other=rook.mp
+   await cast(orin,'pair',rook,b.foes[0])
+   assert.equal(orin.mp,old-3);assert.equal(rook.mp,other-3)
+   await cast(rook,'duel',b.foes[1])
+   await cast(linn,'sunburst')
+   orin.stock.cinderbomb=0
+   assert.equal(await b.opts.lab.field.execute(orin,'cinderbomb'),null)
+   linn.mp=0
+   assert.equal(await b.opts.lab.field.execute(linn,'prism'),null)
+   await drag(linn,p,false,p,'attack');assert.equal(linn.mp,3)
+  }else{
+   assert.equal(b.party.length,4)
+   assert.ok(b.party.every(u=>u.py<b.H))
+   await cast(first,'interpose',second);assert.equal(first.guard,second)
+   await cast(second,'haste',third);assert.ok(third.st.haste)
+   await drag(third,{x:0,y:p.y},false,{x:310,y:p.y},'cleave')
+   const linn=b.party[3]
+   t.ko=false;t.hp=t.mhp;t.charge={sk:'pincer',t:1}
+   await drag(linn,p,false,p,'pinpoint');assert.equal(t.charge,null)
+   t.ko=false;t.hp=t.mhp
+   await drag(linn,p,false,p,'lens');assert.ok(t.st.focus)
+  }
+  b.result='practice'
+  return 1
+ }
+ const custom=L.config()
+ custom.team=['guardian','chronomancer','berserker','lightweaver']
+ custom.builds.lightweaver.ranks=[2,6,4]
+ custom.builds.lightweaver.forks['1-4']=1
+ for(suite=0;suite<2;suite++)await L.run(F.settings(2,suite?custom:null))
+ Battle.sub=sub;Battle.target=target
+ console.log('Menu routing, stock, MP, support, items, pairs, drills and custom formation passed.')
  Battle.partyTurn=original
 }
 new Function('assert',code+'\n;return ('+test.toString()+')(assert)')(assert).catch(e=>{console.error(e);process.exitCode=1})

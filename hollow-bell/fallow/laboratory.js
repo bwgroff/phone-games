@@ -257,6 +257,7 @@ const CombatLab=(()=>{
    return '<label>'+title+'<select data-field="'+key+'">'+values.map((v,i)=>'<option value="'+v+'" '+(c[key]===v?'selected':'')+'>'+(labels?.[i]??v)+'</option>').join('')+'</select></label>'
   }
   const drills=catalog()
+  let customField=false,fieldOpen=params.has('field')
   function drillShelf(){
    const blocks=new Map()
    for(const group of drills){
@@ -288,8 +289,10 @@ const CombatLab=(()=>{
    }
    const levels=Array.from({length:15},(_,i)=>i+1)
    root.innerHTML='<style>'+styles+'</style><main><header><h1>Combat lab</h1><a href="?">‹ Title</a></header>'+result+
-    '<details '+(params.has('field')?'open':'')+'><summary>Formation trial · Orin, Linn & Rook</summary><p>Same four enemies, three formations. Drag on the battlefield or use the pad below. Release to attack.</p><div class="cast">'+
-    FieldLab.layouts.map(([name,...pts],j)=>'<button data-fieldfight="'+j+'"><svg viewBox="0 0 100 58" width="100%" aria-hidden="true">'+pts.map(([x,y],i)=>'<circle cx="'+(x*128)+'" cy="'+(7+y*46)+'" r="'+(i===3?7:5)+'" fill="'+(i===3?'#ffce77':'#7fe1d6')+'"/>').join('')+'</svg>'+name+'</button>').join('')+'</div><small>Try Implosion, then split the light across the group. A focused Prism pierces armor.</small></details>'+drillShelf()+
+    '<details id="formation" '+(fieldOpen?'open':'')+'><summary>Formation trial · Full battle menu</summary>'+
+    '<label>Party and skills<select id="fieldTeam"><option>Orin, Linn & Rook · Trial builds</option><option '+(customField?'selected':'')+'>My builds · '+team.map(k=>H[k].name).join(', ')+'</option></select></label>'+
+    '<p>Choose a formation. For aimed moves, drag on the field or pad and release. Slide off to cancel.</p><div class="cast">'+
+    FieldLab.layouts.map(([name,...pts],j)=>'<button data-fieldfight="'+j+'"><svg viewBox="0 0 100 58" width="100%" aria-hidden="true">'+pts.map(([x,y],i)=>'<circle cx="'+(x*128)+'" cy="'+(7+y*46)+'" r="'+(i===3?7:5)+'" fill="'+(i===3?'#ffce77':'#7fe1d6')+'"/>').join('')+'</svg>'+name+'</button>').join('')+'</div><small>Try Explosives → Implosion, Radiance → Prism, then Onslaught → Whirlwind.</small></details>'+drillShelf()+
     '<h3>Party · '+team.length+' / 4</h3><div class="cast">'+Object.values(H).map(x=>'<button data-hero="'+x.id+'" aria-pressed="'+(id===x.id)+'"><span>'+(team.indexOf(x.id)+1||'–')+'</span><canvas width="96" height="144"></canvas>'+x.name+'</button>').join('')+'</div>'+
     '<div class="row" style="margin-top:9px"><button data-act="join" '+(inside?team.length===1?'disabled':'':team.length===4?'disabled':'')+'>'+(inside?'Remove':'Add')+' '+h.name+'</button><button data-act="lead" '+(team[0]===id||!inside?'disabled':'')+'>Lead</button><button data-act="solo">Solo</button><button data-act="reset">Reset</button></div>'+
     '<button style="width:100%;margin-top:9px" data-act="dummy">Practice dummy · '+h.name+' solo</button>'+
@@ -312,6 +315,8 @@ const CombatLab=(()=>{
     const hero=H[canvas.parentElement.dataset.hero]
     canvas.getContext('2d').drawImage(ValeArt.hero(hero.sprite,0,0,null,0),0,0,96,144)
    }
+   q('#formation').ontoggle=e=>{if(e.target.isConnected)fieldOpen=e.target.open}
+   q('#fieldTeam').onchange=e=>{customField=e.target.selectedIndex===1}
    q('#encounters').ontoggle=e=>{if(e.target.isConnected)expanded=e.target.open}
    q('#preset').onchange=e=>{const v=+e.target.value;s.ranks=[[8,4,0],[0,8,4],[4,0,8],[4,4,4],[6,6,0],[0,0,0]][v];s.limit=Math.max(s.limit,D.spent(s));s.tab=v<3?v:0;s.forks={};render()}
    q('#limit').onchange=e=>{s.limit=+e.target.value;while(D.spent(s)>s.limit)s.ranks[s.ranks.indexOf(Math.max(...s.ranks))]--;render()}
@@ -334,7 +339,7 @@ const CombatLab=(()=>{
    if(d.act==='solo')c.team=[id]
    if(d.act==='reset'){c=config();id='duelist';result=''}
    if(d.act==='dummy')return fight({...c,team:[id],form:dummyIndex,waves:1})
-   if(d.fieldfight!=null)return fight(FieldLab.settings(+d.fieldfight))
+   if(d.fieldfight!=null)return fight(FieldLab.settings(+d.fieldfight,customField?c:null))
    if(d.act==='fight')return fight()
    if(d.act==='simulate')return simulate()
    render()

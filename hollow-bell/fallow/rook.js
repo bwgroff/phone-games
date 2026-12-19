@@ -570,23 +570,28 @@ const SwordLab=(()=>{
  }
  async function action(u,cmd,auto){
   const s=state(u),foes=Battle.alive('e')
+  const field=D.lab()?.field
   let k=cmd,t
   if(cmd.startsWith('school')){
    const i=+cmd.at(-1)
-   k=await Battle.sub(D.branches(s)[i]+' · '+u.mp+' MP',known(s,i).map(x=>skills[x]).filter(a=>a.mp).map(a=>{
+   const options=known(s,i).map(x=>skills[x]).filter(a=>a.mp).map(a=>{
+    const text=field?.describe(a.id)||a.text
     if(a.use){
      const why=D.blocked(u,a)
-     return {value:a.id,label:a.name,right:a.price?.(u)||D.cost(u,a)+' MP',info:(why?why+' · ':'')+a.text,disabled:!!why}
+     return {value:a.id,label:a.name,right:a.price?.(u)||D.cost(u,a)+' MP',info:(why?why+' · ':'')+text,disabled:!!why}
     }
     const blocked=a.id==='bladecatch'&&!foes.some(charged)
-    return {value:a.id,label:a.name,right:a.mp+' MP',info:blocked?'Wait for a physical charge.':a.text,disabled:blocked||u.mp<a.mp}
-   }))
+    return {value:a.id,label:a.name,right:a.mp+' MP',info:blocked?'Wait for a physical charge.':text,disabled:blocked||u.mp<a.mp}
+   })
+   field?.extend(u,i,options)
+   k=await Battle.sub(D.branches(s)[i]+' · '+u.mp+' MP',options)
    if(!k)return null
   }
   const before=foes.reduce((n,f)=>n+f.hp,0)
   let rank
   const shared=k==='bag'&&D.lab()&&D.ally().find(p=>D.owns(p,'stable')&&p.stock?.balm)
-  if(shared){
+  if(field?.handles(k)&&!auto)rank=await field.execute(u,k)
+  else if(shared){
    const choice=await D.heroes.alchemist.share(u,shared)
    rank=choice==='bag'?await old.doCmd.call(Battle,u,k,auto):choice
   }else if(k==='pair'&&D.lab())rank=await D.lab().pair(u)
