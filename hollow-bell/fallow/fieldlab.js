@@ -1,0 +1,312 @@
+// Optional formation experiment. Store centers in formation coordinates so a
+// viewport change can reproject a displaced unit without resetting its position.
+const FieldLab=(()=>{
+ const D=Disciplines
+ const layouts=[
+  ['Cluster',[.17,.25],[.39,.27],[.28,.69],[.59,.8]],
+  ['Line',[.12,.54],[.295,.54],[.47,.54],[.65,.54]],
+  ['Split',[.12,.04],[.59,.17],[.16,.94],[.60,.93]]
+ ]
+ const clamp=(x,a,b)=>Math.min(b,Math.max(a,x))
+ const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
+ const mix=(a,b,t)=>a+(b-a)*t
+ const current=()=>Battle.B?.opts?.lab?.field
+ // Put the horizon above the rearmost combatants, even on short screens.
+ let plaza
+ function court(){
+  if(plaza)return plaza
+  plaza=new Image()
+  plaza.onload=()=>{
+   const w=plaza.naturalWidth,h=plaza.naturalHeight
+   const [cv,g]=GFX.canvas(w,h)
+   g.drawImage(plaza,0,h*.3,w,h*.7,0,0,w,h)
+   const haze=g.createLinearGradient(0,0,0,h)
+   haze.addColorStop(0,'#140e26aa');haze.addColorStop(.25,'#19112855');haze.addColorStop(1,'#12112abb')
+   g.fillStyle=haze;g.fillRect(0,0,w,h);plaza.dimmed=cv
+  }
+  plaza.src='../hollow-bell/art/arena0.webp'
+  return plaza
+ }
+ function settings(i){
+  const c=CombatLab.config()
+  c.field=i;c.team=['alchemist','lightweaver','duelist']
+  for(const s of Object.values(c.builds))s.ranks=[0,0,0]
+  return c
+ }
+ function setup(c,l,profile){
+  l.field={index:c.field}
+  Object.assign(profile.crab,{name:'Crab',hp:Math.round(310/DB.TUNE.hp),str:24,skills:[['attack',1]]})
+  Object.assign(profile.breakshell,{name:'Shell',hp:Math.round(540/DB.TUNE.bossHp),str:27,skills:[['attack',3],['cleave',1]]})
+ }
+ function place(b){
+  const f=current(),w=b.W,h=b.H
+  b.S=clamp(Math.min(w/370,h/365)*1.4,1.05,2)
+  f.unit=b.S/1.4
+  f.top=Math.min(.42*h,Math.max(96,h*.32))
+  f.bottom=h-43-24*b.S
+  f.origin={x:.74*w,y:(f.top+f.bottom)/2}
+  b.foes.forEach((u,i)=>{
+   u.home??=layouts[f.index][i+1].slice()
+   u.radius=(i===3?26:21)*f.unit
+   u.px=u.home[0]*w;u.py=mix(f.top,f.bottom,u.home[1])+24*b.S
+  })
+  b.party.forEach((u,i)=>{
+   u.px=w*(i===1?.89:.83);u.py=mix(f.top+20,h-25,i/2)
+   u.radius=17*f.unit
+  })
+ }
+ const center=u=>({x:u.px,y:u.py-24*Battle.B.S})
+ const palette=['#ff6555','#77ff9e','#80baff']
+ function plan(kind,u,p,end){
+  const b=Battle.B,f=current(),s=f.unit,o=f.origin
+  const enemies=D.enemy(),hits=[],r=(kind==='pull'?202:89)*s
+  const slopes=[]
+  const lens={...o}
+  if(kind==='prism'){
+   // The vertical axis steers the center ray. Horizontal travel opens the fan.
+   lens.y=p.y
+   const spread=clamp((.65-p.x/b.W)*1.46,0,.95)
+   for(const k of [-1,0,1])slopes.push(spread*k)
+  }
+  const len=end?dist(p,end):0
+  for(const t of enemies){
+   const v=center(t),d=dist(p,v)
+   if(kind==='prism'){
+    const bands=slopes.map((m,i)=>Math.abs(v.y-lens.y-(lens.x-v.x)*m)/Math.hypot(1,m)<=t.radius?i:-1).filter(i=>i>=0)
+    if(bands.length)hits.push({t,bands})
+   }else if(kind==='cleave'){
+    if(len<25*s)continue
+    const k=clamp(((v.x-p.x)*(end.x-p.x)+(v.y-p.y)*(end.y-p.y))/(len*len),0,1)
+    if(dist(v,{x:mix(p.x,end.x,k),y:mix(p.y,end.y,k)})<=t.radius+6*s)hits.push({t})
+   }else if(kind==='bomb'){
+    const damage=Math.round(245*clamp((r-d)/(r-t.radius),0,1))
+    if(damage)hits.push({t,damage})
+   }else if(kind==='pull'&&d<=r)hits.push({t})
+  }
+  if(kind==='strike'){
+   const t=enemies.sort((a,b)=>dist(center(a),p)-dist(center(b),p))[0]
+   if(t)hits.push({t})
+  }
+  // Each color is absorbed by the first body it meets.
+  if(kind==='prism'){
+   hits.sort((a,b)=>b.t.px-a.t.px)
+   const used=new Set()
+   for(const h of hits)h.bands=h.bands.filter(i=>!used.has(i)&&used.add(i))
+  }
+  return {kind,u,p,end,hits:hits.filter(h=>!h.bands||h.bands.length),r,slopes,lens}
+ }
+ // Tuck foes toward the chosen point, preserving readable space for their HP.
+ function destinations(a){
+  const b=Battle.B,f=current(),s=f.unit
+  const nodes=D.enemy().map(t=>{
+   const start=center(t),move=a.hits.some(h=>h.t===t)
+   return {t,start,move,x:mix(start.x,a.p.x,move ? .74 : 0),y:mix(start.y,a.p.y,move ? .74 : 0)}
+  })
+  for(let pass=0;pass<16;pass++){
+   for(const [i,n] of nodes.entries())for(const m of nodes.slice(0,i)){
+    const dx=n.x-m.x,dy=n.y-m.y,wx=Math.max(61,64*s)-Math.abs(dx),wy=86*s-Math.abs(dy)
+    if(wx<=0||wy<=0||(!n.move&&!m.move))continue
+    const axis=wx<wy?'x':'y',delta=(axis==='x'?wx*(Math.sign(dx)||1):wy*(Math.sign(dy)||1))
+    if(n.move)n[axis]+=delta*(m.move ? .5 : 1)
+    if(m.move)m[axis]-=delta*(n.move ? .5 : 1)
+   }
+   for(const n of nodes)if(n.move){
+    n.x=clamp(n.x,.105*b.W,.65*b.W);n.y=clamp(n.y,f.top,f.bottom)
+   }
+  }
+  return nodes.filter(n=>n.move)
+ }
+ async function resolve(a){
+  const b=Battle.B,f=current(),{kind,u,hits}=a
+  const nodes=kind==='pull'?destinations(a):[]
+  if(kind==='bomb')u.stock.cinderbomb--
+  else if(kind!=='strike')u.mp-=kind==='pull'?3:kind==='prism'?4:5
+  if(!b.fast){
+   Battle.clearCmd();Battle.setPose(u,kind==='cleave'||kind==='strike'?'attack':'cast',500)
+   AUD.sfx('cursor')
+   const start=performance.now(),ms=kind==='bomb'?520:kind==='pull'?460:300
+   await new Promise(ok=>{
+    function step(){
+     const q=clamp((performance.now()-start)/ms,0,1)
+     a.progress=q
+     for(const n of nodes){
+      n.t.px=mix(n.start.x,n.x,q);n.t.py=mix(n.start.y,n.y,q)+24*b.S
+     }
+     if(q<1)requestAnimationFrame(step);else ok()
+    }
+    step()
+   })
+   AUD.sfx(kind==='bomb'?'big':'ok')
+  }
+  for(const n of nodes)n.t.home=[n.x/b.W,(n.y-f.top)/(f.bottom-f.top)]
+  if(nodes.length)place(b)
+  f.action=null
+  const light=u.glow===3
+  if(kind==='prism'&&light)u.glow=0
+  await Promise.all(hits.map(async ({t,damage,bands})=>{
+   if(t.ko)return
+   if(kind==='bomb'){Battle.hitFx(t,'fire');Battle.dmg(t,damage,'#ffbd68')}
+   if(kind==='prism'){
+    await D.magic(u,t,(.56+.61*bands.length)*(light?1.5:1),bands.length===3)
+    if(!t.ko&&bands.length>=2)D.buff(t,'blind',2)
+   }
+   if(kind==='strike'||kind==='cleave')await D.physical(u,t,kind==='strike'?1:1.25)
+  }))
+  if(kind==='strike')D.mp(u,3)
+  if(kind==='prism'&&new Set(hits.flatMap(h=>h.bands)).size===3)u.glow=(u.glow||0)+1
+  return 1
+ }
+
+ function paint(g,a){
+  const {kind,u,p,end,r,hits,slopes,progress:q}=a,f=current(),o=a.lens
+  const start={x:u.px-10,y:u.py-32},gold='#ffdc84',mint='#78ffdf'
+  function line(points,color,width){
+   g.beginPath();points.forEach(({x,y},i)=>i?g.lineTo(x,y):g.moveTo(x,y))
+   g.strokeStyle=color;g.lineWidth=width;g.stroke()
+  }
+  function ring(v,size,c,fill){
+   g.beginPath();g.arc(v.x,v.y,size,0,Math.PI*2)
+   if(fill){g.fillStyle=fill;g.fill()}
+   g.strokeStyle=c;g.lineWidth=2;g.stroke()
+  }
+  g.save();g.lineCap='round'
+  if(kind==='prism'){
+   line([start,o],'#fff5c4',4)
+   const edge=m=>({x:0,y:o.y+o.x*m})
+   g.globalAlpha=q==null ? .46 : .85
+   for(let j=0;j<80&&slopes[2]>.01;j++){
+    g.beginPath();g.moveTo(o.x,o.y)
+    for(const i of [j,j+2])g.lineTo(0,edge(mix(slopes[0],slopes[2],i/80)).y)
+    g.fillStyle='hsl('+j*3+',95%,62%)';g.fill()
+   }
+   g.globalAlpha=1
+   slopes.forEach((m,i)=>{
+    const hit=hits.find(h=>h.bands.includes(i)),x=hit?hit.t.px:0
+    line([o,{x,y:o.y+(o.x-x)*m}],slopes[2]<.01?'#fff9c8':palette[i],q==null?3:6)
+   })
+   g.fillStyle='#befbff';g.beginPath();g.moveTo(o.x,o.y-15);g.lineTo(o.x+14,o.y+10);g.lineTo(o.x-14,o.y+10);g.fill()
+  }else if(kind==='bomb'){
+   const arc=t=>({x:mix(start.x,p.x,t),y:mix(start.y,p.y,t)-Math.sin(t*Math.PI)*66})
+   if(q==null||q<.64){
+    ring(p,r,gold,'#ff992222');ring(p,20,gold,'#ffb53444')
+    for(let i=0;i<22;i++)ring(arc(i/22),1,'#fff3b9')
+    const v=arc(q==null?0:q/.64)
+    ring(v,8,gold,'#301729');ring({x:v.x+4,y:v.y-8},3,'#ffee91','#ff7528')
+   }else{
+    const t=(q-.64)/.36
+    g.globalAlpha=1-.7*t;ring(p,r*t,gold,'#ff792e99');ring(p,r*t*.6,'#fff','#ffe566')
+    for(let i=0;i<16;i++)ring({x:p.x+Math.cos(i*2.4)*r*t,y:p.y+Math.sin(i*2.4)*r*t},4,'#fff8b5','#ff9038')
+   }
+  }else if(kind==='pull'){
+   ring(p,r,'#ae93ff','#8a5bfa25')
+   if(q==null)for(const n of destinations(a)){
+    line([n.start,n],'#cbabff',2);ring(n,9,'#e5ceff','#643aacaa')
+   }
+   ring(p,14,'#cab2ff','#1b0d38')
+  }else if(kind==='cleave'){
+   const v=q==null?end:{x:mix(p.x,end.x,q),y:mix(p.y,end.y,q)}
+   line([p,v],'#7afad777',14);line([p,v],'#e8fff6',q==null?3:6)
+   ring(p,5,mint);ring(v,6,mint)
+  }else line([start,p],gold,2)
+  g.globalAlpha=1
+  for(const {t,bands,damage} of hits){
+   const v=center(t)
+   ring(v,t.radius+3,'#0b1223');ring(v,t.radius+1,mint)
+   if(bands)bands.forEach((k,i)=>ring({x:v.x+11*(i-(bands.length-1)/2),y:v.y-t.radius},5,'#071325',palette[k]))
+   if(damage){
+    g.textAlign='center';g.font='bold 15px system-ui';g.lineWidth=4;g.strokeStyle='#1b1422';g.fillStyle=gold
+    g.strokeText(damage,v.x,v.y);g.fillText(damage,v.x,v.y)
+   }
+  }
+  g.restore()
+ }
+ const info={
+  bomb:['Cinder Bomb','Drag to aim. The center deals 245.'],
+  pull:['Implosion','Gather foes for the next attack.'],
+  prism:['Prism','Up or down to aim. Left spreads, right focuses.'],
+  cleave:['Cleave','Swipe a line through several foes.'],
+  strike:['Strike','Aim at one foe.']
+ }
+ function choose(u){
+  const b=Battle.B,f=current(),cmd=document.getElementById('bcmd')
+  const specs={alchemist:[['bomb',u.stock.cinderbomb,'×'],['pull',3]],lightweaver:[['prism',4]],duelist:[['cleave',5]]}
+  const choices=[...specs[D.state(u).hero],['strike',0]]
+  cmd.innerHTML='<div style="display:flex;gap:5px"></div><div style="margin-top:6px;border:1px solid #7392a6;border-radius:6px;background:repeating-linear-gradient(90deg,#081827,#081827 24.6%,#16354a 25%);color:#fbe9b6;display:grid;place-content:center;text-align:center;font:14px system-ui;touch-action:none;padding:4px;height:calc(100% - 54px)"></div>'
+  const [bar,pad]=cmd.children
+  cmd.scrollTop=0
+  const surface=document.createElement('div')
+  surface.style.cssText='position:fixed;z-index:212;touch-action:none;cursor:crosshair'
+  const size=()=>{
+   const rect=Battle.canvasRect()
+   Object.assign(surface.style,{left:rect.left+'px',top:rect.top+'px',width:b.W+'px',height:b.H+'px'})
+  }
+  size();window.addEventListener('resize',size);document.body.append(surface)
+  return new Promise(ok=>{
+   let kind,held
+   const help=()=>{pad.textContent=u.name+' · '+info[kind][1]+' Drag here or on the field. Release to use.'}
+   for(const [k,n,stock] of choices){
+    const a=document.createElement('button')
+    a.style.cssText='flex:1;min-height:44px;font:600 13px system-ui;color:#ffdf9c;border-radius:6px;border:1px solid #547282;padding:0'
+    a.textContent=info[k][0]+(stock?' ×'+n:n?' · '+n+' MP':'')
+    a.disabled=stock?!n:n>u.mp
+    a.onclick=()=>{
+     if(held)return
+     kind=k;help()
+     for(const x of bar.children)x.style.background=x===a?'#296063':'#101d38'
+    }
+    bar.append(a)
+    if(a.disabled)a.style.opacity=.45
+    else if(!kind)a.click()
+   }
+   function point(e){
+    const el=e.currentTarget,rect=el.getBoundingClientRect(),indirect=el===pad
+    const x=clamp((e.clientX-rect.left)/rect.width,0,1),y=clamp((e.clientY-rect.top)/rect.height,0,1)
+    return indirect?{x:x*b.W*.8,y:mix(f.top-32,f.bottom+32,y)}:{x:x*b.W,y:y*b.H}
+   }
+   function update(e){
+    const v=point(e)
+    f.action=plan(kind,u,kind==='cleave'?held.start:v,v)
+    const h=f.action.hits
+    pad.textContent=h.length?h.length+' in range · Release to use':kind==='cleave'?'Swipe through a foe':'No targets · Release to cancel'
+   }
+   for(const el of [pad,surface]){
+    el.onpointerdown=e=>{
+     if(held||e.button!==0)return
+     e.preventDefault();el.setPointerCapture(e.pointerId)
+     held={id:e.pointerId,start:point(e)};update(e)
+    }
+    el.onpointermove=e=>{if(held?.id===e.pointerId)update(e)}
+    el.onlostpointercapture=el.onpointercancel=e=>{
+     if(held?.id===e.pointerId){held=null;f.action=null;help()}
+    }
+    el.onpointerup=e=>{
+     if(held?.id!==e.pointerId)return
+     update(e);held=null
+     if(!f.action.hits.length){f.action=null;help();return}
+     window.removeEventListener('resize',size);surface.remove();cmd.replaceChildren()
+     ok(f.action)
+    }
+   }
+  })
+ }
+ const layout=Battle.layout,draw=Battle.draw,ui=Battle.buildUI,turn=Battle.partyTurn
+ Battle.layout=function(){layout.call(this);if(current())place(this.B)}
+ Battle.draw=function(g,...args){
+  draw.call(this,g,...args)
+  const a=current()?.action
+  if(a)paint(g,a)
+ }
+ Battle.buildUI=function(){
+  ui.call(this)
+  if(current()){
+   document.getElementById('autoBtn')?.remove()
+   document.getElementById('bcmd').style.height='clamp(135px,20vh,178px)'
+  }
+ }
+ Battle.partyTurn=async function(u){
+  if(!current())return turn.call(this,u)
+  return resolve(await choose(u))
+ }
+ return {court,settings,setup,layouts,place,plan,resolve,paint}
+})()
+

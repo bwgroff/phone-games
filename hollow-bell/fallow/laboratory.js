@@ -55,6 +55,10 @@ const CombatLab=(()=>{
    if(k==='breakshell')e.skills=[["pincer",2],["cleave",4],["attack",1],["breaker",1]]
    if(k==='white')e.skills=[['attack',2],['breaker',2]]
   }
+  if(c.field!=null){
+   form.splice(0,form.length,'crab','crab','crab','breakshell')
+   FieldLab.setup(c,lab,profile)
+  }
   if(c.form===dummyIndex){
    Object.assign(profile.crab,{name:'Practice dummy',tpl:'sparring',hp:Math.round(1200/DB.TUNE.hp),def:16,mdef:16,weak:[],resist:[],absorb:[],immune:[],skills:[]})
    lab.dummy=true;lab.last=0;lab.pack={...Game.s.inv}
@@ -77,6 +81,10 @@ const CombatLab=(()=>{
    else u.hp=Math.ceil(u.mhp*lab.health/100)
    H[D.state(u).hero].walk?.(u,prev?lab.steps:lab.initialSteps)
    u.next=this.wait(u)*.18
+  }
+  if(lab?.field){
+   this.B.party.forEach((p,i)=>p.next=i+1)
+   this.B.foes.forEach((t,i)=>t.next=this.wait(t)*.75+i)
   }
   if(lab?.dummy){
    this.B.foes[0].next=Infinity
@@ -279,7 +287,9 @@ const CombatLab=(()=>{
      (a.pattern||a.drill?'<button data-drill="'+k+'">Drill</button>':'')+'</div></section>'
    }
    const levels=Array.from({length:15},(_,i)=>i+1)
-   root.innerHTML='<style>'+styles+'</style><main><header><h1>Combat lab</h1><a href="?">‹ Title</a></header>'+result+drillShelf()+
+   root.innerHTML='<style>'+styles+'</style><main><header><h1>Combat lab</h1><a href="?">‹ Title</a></header>'+result+
+    '<details '+(params.has('field')?'open':'')+'><summary>Formation trial · Orin, Linn & Rook</summary><p>Same four enemies, three formations. Drag on the battlefield or use the pad below. Release to attack.</p><div class="cast">'+
+    FieldLab.layouts.map(([name,...pts],j)=>'<button data-fieldfight="'+j+'"><svg viewBox="0 0 100 58" width="100%" aria-hidden="true">'+pts.map(([x,y],i)=>'<circle cx="'+(x*128)+'" cy="'+(7+y*46)+'" r="'+(i===3?7:5)+'" fill="'+(i===3?'#ffce77':'#7fe1d6')+'"/>').join('')+'</svg>'+name+'</button>').join('')+'</div><small>Try Implosion, then split the light across the group. A focused Prism pierces armor.</small></details>'+drillShelf()+
     '<h3>Party · '+team.length+' / 4</h3><div class="cast">'+Object.values(H).map(x=>'<button data-hero="'+x.id+'" aria-pressed="'+(id===x.id)+'"><span>'+(team.indexOf(x.id)+1||'–')+'</span><canvas width="96" height="144"></canvas>'+x.name+'</button>').join('')+'</div>'+
     '<div class="row" style="margin-top:9px"><button data-act="join" '+(inside?team.length===1?'disabled':'':team.length===4?'disabled':'')+'>'+(inside?'Remove':'Add')+' '+h.name+'</button><button data-act="lead" '+(team[0]===id||!inside?'disabled':'')+'>Lead</button><button data-act="solo">Solo</button><button data-act="reset">Reset</button></div>'+
     '<button style="width:100%;margin-top:9px" data-act="dummy">Practice dummy · '+h.name+' solo</button>'+
@@ -324,6 +334,7 @@ const CombatLab=(()=>{
    if(d.act==='solo')c.team=[id]
    if(d.act==='reset'){c=config();id='duelist';result=''}
    if(d.act==='dummy')return fight({...c,team:[id],form:dummyIndex,waves:1})
+   if(d.fieldfight!=null)return fight(FieldLab.settings(+d.fieldfight))
    if(d.act==='fight')return fight()
    if(d.act==='simulate')return simulate()
    render()
@@ -354,12 +365,15 @@ const CombatLab=(()=>{
    panel.style.display='none'
    const exit=document.createElement('button')
    exit.textContent='Exit lab fight';exit.style.cssText='position:fixed;right:5px;top:calc(53px + env(safe-area-inset-top));z-index:230;background:#132033;color:#ffda92;font-size:12px;padding:8px'
-   exit.onclick=()=>location.href='?trees='+id+'&resume=1'
+   exit.onclick=()=>location.href='?trees='+id+'&resume=1'+(settings.field!=null?'&field=1':'')
    document.body.append(exit)
    try{
     music.activate();AUD.unlock();Game.autoBattle=false
-    const l=await run(settings,false,()=>Watch.show(images.street,images))
-    result='<div class="results">'+l.history.map(r=>'<small>'+r.wave+' · '+(r.result==='win'?'Victory':'Defeat')+' · '+r.turns+' turns · '+r.hp+'% HP · '+r.mp+' MP · '+r.potions+' potions</small>').join('')+'</div>'
+    const l=await run(settings,false,()=>{
+     Watch.show(images.street,images)
+     if(settings.field!=null)scenery[0]=FieldLab.court()
+    })
+    result='<div class="results">'+(settings.field!=null?FieldLab.layouts[settings.field][0]:'')+l.history.map(r=>'<small>'+r.wave+' · '+(r.result==='win'?'Victory':'Defeat')+' · '+r.turns+' turns · '+r.hp+'% HP · '+r.mp+' MP · '+r.potions+' potions</small>').join('')+'</div>'
    }catch(err){console.error(err);result=esc(err.message)}
    finally{exit.remove();Watch.hide({});host.hidden=true;panel.style.display='block';busy=false;render();panel.scrollTop=0}
   }
