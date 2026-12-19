@@ -268,7 +268,8 @@ async function test(assert){
    global.document={getElementById:()=>({children:cells}),createElement:()=>({style:{}})}
    W.timeline()
    assert.equal(cells[3].badge,'◆')
-   assert.equal(cells.filter(c=>c.badge).length,1)
+   assert.equal(cells[0].badge,'NOW')
+   assert.equal(cells.filter(c=>c.badge==='◆').length,1)
   }finally{global.document=dom}
   assert.deepEqual(W.shape(shell).targets,[linn])
   const when=shell.next
