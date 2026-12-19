@@ -61,9 +61,10 @@ async function test(assert){
   if(Live.clock[k]){
    if(k==='dial'){
     const t=b.foes[0]
-    const ranks=Array.from({length:85},(_,i)=>Live.project(u,t,k,Live.strength(i)).recovery)
-    assert.equal(ranks[0],.6);assert.equal(ranks.at(-1),1.5)
-    assert.ok(ranks.slice(1).every((r,i)=>r>ranks[i]))
+    const plans=Array.from({length:85},(_,i)=>Live.project(u,t,k,Live.strength(i)))
+    assert.equal(plans[0].damage,1);assert.equal(plans.at(-1).damage,.5)
+    assert.ok(plans.every(p=>p.recovery===1))
+    assert.ok(plans.slice(1).every((p,i)=>p.damage<plans[i].damage&&p.change.next>=plans[i].change.next))
    }
    for(const t of D.targets(D.skills[k],u)){
     const mp=u.mp,next=t.next
@@ -146,11 +147,43 @@ async function test(assert){
    dom.section.children[dom.section.children.length===1?0:Math.max(0,a.cue)].onpointerdown(event())
   }
   assert.ok(await result>0,k)
+  if(k==='bladecatch')assert.equal(a.t.charge,null)
   assert.ok(!l.field.live)
   b.fast=true;b.result='win'
   return 1
  }
  for(const c of all.filter(c=>Live.info(c.first)))await L.run(c)
+ // Let Battle.loop reschedule the actor itself. A preview must never
+ // spend the active turn early, or insert another turn at release.
+ for(const travel of [0,42,100]){
+  let calls=0,due
+  Battle.partyTurn=async function(u){
+   const b=this.B,[nell,second]=b.party
+   if(++calls===2){
+    assert.equal(u,second)
+    assert.equal(nell.next,due)
+    b.result='win'
+    return 1
+   }
+   assert.equal(u,nell)
+   const stamp=nell.next
+   due=stamp+Battle.wait(nell)
+   b.fast=false;b.auto=false
+   const result=Battle.doCmd(u,'dial')
+   const btn=dom.section.children[0]
+   btn.onpointerdown(event());btn.onpointermove(event(90+travel))
+   assert.equal(nell.next,stamp)
+   btn.onpointerup(event(90+travel))
+   const rank=await result
+   assert.equal(nell.next,stamp)
+   assert.equal(rank,1)
+   b.fast=true
+   return rank
+  }
+  await L.run(Trials.settings('chronomancer/dial'))
+  assert.equal(calls,2)
+ }
+ console.log('Dial tap, half and full pulls each scheduled one normal recovery in Battle.loop')
  Object.assign(Battle,hooks)
  console.log('Live command routing, cancellation and release passed')
  Object.assign(Battle,methods);Object.assign(global,native)

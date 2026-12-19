@@ -38,7 +38,7 @@ const Warnings=(()=>{
   const contains=v=>sk==='rushline'?
    v.x>=o.x&&Math.abs(v.y-o.y-z.slope*(v.x-o.x))<=r*Math.hypot(1,z.slope):
    Math.hypot(v.x-p.x,v.y-p.y)<=r
-  return {source,o,p,r,sk,slope:z.slope,targets:Battle.alive('p').filter(t=>contains(where(t)))}
+  return {source,o,p,r,sk,lured:sk==='hunt'&&!!(z.decoy||preview?.kind==='sun'),slope:z.slope,targets:Battle.alive('p').filter(t=>contains(where(t)))}
  }
  function risk(a){
   return units().filter(t=>shape(t,a)?.targets.includes(a.u))
@@ -62,6 +62,12 @@ const Warnings=(()=>{
   const turns=queue()
   Array.from(el.children).forEach((node,i)=>{
    const ev=turns[i],spec=specs[ev?.sk]
+   if(!i&&ev?.u.side==='p'){
+    const now=document.createElement('span')
+    now.textContent='NOW'
+    now.style.cssText='position:absolute;bottom:-3px;left:0;width:100%;background:#ffda84;color:#221930;font:bold 9px system-ui'
+    node.append(now)
+   }
    // The engine advances the clock after the cast message closes.
    if(i===0&&ev?.u===field().casting){node.querySelector('b')?.remove();return}
    if(!spec)return
@@ -76,7 +82,7 @@ const Warnings=(()=>{
  function label(){
   return units().map(t=>{
    const a=shape(t),s=specs[t.charge.sk]
-   return s.icon+' '+s.tag+' · '+(a?.targets.map(p=>p.name).join(', ')||'Clear')
+   return s.icon+' '+(a?.lured?'Hunt → Sun':s.tag)+' · '+(a?.targets.map(p=>p.name).join(', ')||'Clear')
   }).join('   /   ')
  }
  async function impact(u){
@@ -86,7 +92,7 @@ const Warnings=(()=>{
   if(u.E.role==="regent"&&c.sk==="quake")Tactics.pool(a.p)
   field().impact=a
   try{
-   await Battle.say(s.name+(a.targets.length?'!':' · Evaded'),410)
+   await Battle.say(a.lured&&!a.targets.length?'Hunt struck the decoy':s.name+(a.targets.length?'!':' · Evaded'),410)
    if(!a.targets.length)return 1
    if(!b.fast){AUD.sfx('big');b.shakeT=.25}
    u.area=true
@@ -120,6 +126,8 @@ const Warnings=(()=>{
   g.save();g.beginPath();g.rect(0,0,b.W,b.H);g.clip()
   for(const a of zones){
    const {o,p,r,sk,slope}=a,s=specs[sk],hot=a===f.impact
+   const broken=f.breaking?.source===a.source
+   const q=broken?Math.min(1,(performance.now()-f.breaking.stamp)/f.breaking.duration):0
    g.save()
    if(sk==='rushline'){
     g.translate(o.x,o.y);g.rotate(Math.atan(slope));g.beginPath()
@@ -127,18 +135,38 @@ const Warnings=(()=>{
    }else{
     g.beginPath();g.arc(p.x,p.y,r,0,Math.PI*2)
    }
-   g.fillStyle=s.color;g.globalAlpha=hot ? .61 : .17+.04*Math.sin(b.t*5);g.fill()
-   g.globalAlpha=1;g.lineWidth=4;g.strokeStyle='#170e22aa';g.stroke()
+   g.fillStyle=s.color;g.globalAlpha=(hot ? .61 : .17+.04*Math.sin(b.t*5))*(1-q);g.fill()
+   g.globalAlpha=1-q;g.lineWidth=4;g.strokeStyle='#170e22aa';g.stroke()
    if(sk==='hunt')g.setLineDash([7,4])
    g.lineWidth=2;g.strokeStyle=s.color;g.stroke()
    g.restore()
    // Keep course markers and impact footprints, but clear the sword cue.
    const selected=f.live?.t===a.source
-   const name=s.icon+' '+s.name+(a.source.charge?.zone?.decoy?' → Sun':'')
+   if(sk==='hunt'){
+    g.save()
+    g.setLineDash([5,5]);g.lineDashOffset=-b.t*25
+    g.beginPath();g.moveTo(o.x,o.y);g.lineTo(p.x,p.y)
+    g.strokeStyle=s.color;g.lineWidth=2;g.stroke()
+    g.restore()
+   }
+   const name=s.icon+' '+s.name+(sk==='hunt'?' → '+(a.lured?'Sun':a.source.charge?.zone?.target?.name||'ally'):'')
    g.font='bold 12px system-ui';g.textAlign='center'
    const width=g.measureText(name).width+12
    const side=selected&&f.live&&f.live.type!=='clock'
    const bx=Math.max(width/2+3,Math.min(b.W-width/2-3,o.x+(side?(o.x>b.W*.5?-1:1)*(44+width/2):0))),by=o.y-34*f.unit
+   if(broken){
+    // Split the actual windup label in place as its danger area collapses.
+    for(const d of [-1,1]){
+     g.save();g.translate(bx+d*q*24,by+q*q*20);g.rotate(d*q*.45)
+     g.globalAlpha=1-q*q
+     g.beginPath();g.rect(d<0?-width/2:0,-14,width/2,19);g.clip()
+     g.fillStyle=q<.2?'#fff':'#3e2431';g.fillRect(-width/2,-14,width,19)
+     g.fillStyle=s.color;g.fillText(name,0,0);g.restore()
+    }
+    g.save();g.globalAlpha=1-q;g.lineWidth=4;g.strokeStyle='#fff9c9'
+    g.beginPath();g.moveTo(bx-11,by+9);g.lineTo(bx+11,by-19);g.stroke();g.restore()
+    continue
+   }
    g.fillStyle='#150d20ef';g.fillRect(bx-width/2,by-14,width,19)
    g.fillStyle=s.color;g.fillText(name,bx,by)
    const x=sk==='rushline'?o.x+15:p.x,y=sk==='rushline'?o.y:p.y-r

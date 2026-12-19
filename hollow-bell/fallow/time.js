@@ -23,6 +23,12 @@
   if(!f.ko)fn(u,f,q)
  }),true,power)
  const dial=bolt('Dial',4,'Time a hit to push a foe back by up to half a turn.',1.55,(u,t,q)=>delay(u,t,q*.5))
+ // Aimed Dial spends a fixed turn. The player divides a single hit
+ // between damage and delay. The classic timing drill still scores accuracy.
+ D.skills[dial].aim=async(u,t,damage,next)=>{
+  await magic(u,t,1.55*1.2*damage)
+  if(!t.ko)t.next=next
+ }
  tree('Acceleration',[
  A('Haste',4,'Shorten an ally’s wait by 40% for 3 turns.','ally',(u,t)=>speed(u,t,3)),
  A('Quickstep',3,'Bring an ally forward up to 80% of a turn. On yourself, reduce the next wait by half.','ally',(u,t,q)=>{if(t===u)u.quick=.5*q;else shift(t,-.8*q)},true),
@@ -57,7 +63,7 @@
  [P('buffer','Buffer','After a hit, gain a shield worth 12% of the loss.'),P('echoes','Echoes','Reversal heals also grant 2 turns of regeneration.')],
  A('Return to Dawn',18,'Restore 40% HP and clear Slow, Blind and Poison for all living allies.','all',()=>ally().forEach(t=>{heal(t,.4*t.mhp);for(const k of ['blind','slow','poison'])delete t.st[k]}))
  ])
- hero('chronomancer','Nell','mira',['Acceleration','Deceleration','Reversal'],'Escapement · Score 90% on a time drill for 25% less wait. Aimed Dial has its own turn cost.',[425,52,55,84,22,34,26],[dial])
+ hero('chronomancer','Nell','mira',['Acceleration','Deceleration','Reversal'],'Escapement · Score 90% on a time drill for 25% less wait. Aimed Dial always takes one normal turn.',[425,52,55,84,22,34,26],[dial])
  for(const id of ['rewind','unwind','secondchance','returntodawn'])D.skills[id].healing=true
  on('start',u=>{if(owns(u,'spark'))buff(u,'haste',2);if(owns(u,'reserve'))shield(u,u.mhp*.2)})
  on('attack',(u,t,o)=>{

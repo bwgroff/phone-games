@@ -51,7 +51,7 @@ const Trials=(()=>{
   const caster=id==='tide'?one:boss
   caster.name=id==='tide'?'Hunter':id==='catch'?'Lancer':'Shell'
   if(id==='tide')caster.E={...caster.E,tpl:'eel'}
-  const type=id==='tide'||id==='rescue'?'hunt':id==='catch'?'rushline':'quake'
+  const type=id==='tide'||lab.first==='falsesun'?'hunt':id==='catch'?'rushline':'quake'
   Warnings.arm(caster,type,target)
   if(id==='bell')Warnings.arm(two,'hunt',lead)
   lead.next=0

@@ -306,6 +306,10 @@ const FieldLab=(()=>{
   for(const {t,bands,damage} of hits){
    const v=center(t)
    ring(v,t.radius+3,'#0b1223');ring(v,t.radius+1,mint)
+   if(kind==='sun'){
+    g.textAlign='center';g.font='bold 13px system-ui';g.lineWidth=4;g.strokeStyle='#101425';g.fillStyle=gold
+    g.strokeText('Blind',v.x,v.y+5);g.fillText('Blind',v.x,v.y+5)
+   }
    if(bands)bands.forEach((k,i)=>ring({x:v.x+11*(i-(bands.length-1)/2),y:v.y-t.radius},5,'#071325',palette[k]))
    if(damage){
     const amount=t.side==='e'&&f.road&&Tactics.guarded(t)?Math.round(damage*.55):damage
@@ -359,6 +363,10 @@ const FieldLab=(()=>{
    title.textContent=u.name+' · '+(D.skills[key]?.name||(key==='move'?'Move':key==='attack'?'Strike':'Implosion'))
    bar.append(title);bar.append(cancel)
    pad.textContent=hint+(kind==='pour'?'':' Release to use.')
+   if(kind==='sun'){
+    const targets=Warnings.units().filter(v=>v.charge.sk==='hunt').map(v=>v.charge.zone.decoy?'Sun':v.charge.zone.target.name)
+    pad.textContent=targets.length?'Hunt → '+targets.join(', ')+'. Drag the gold ring away from allies.':'No Hunt to divert. Aim at a foe to blind it.'
+   }
    let pouring=false,lastHP=310
    function commit(){
     cancel.disabled=true;cancel.textContent='Locked'
@@ -490,7 +498,6 @@ const FieldLab=(()=>{
   const a=current()?.action
   if(a)paint(g,a)
   if(current()?.live)Live.draw(g)
-  if(current()?.parry)Feedback.draw(g)
  }
  Battle.buildUI=function(){
   ui.call(this)

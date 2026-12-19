@@ -35,7 +35,7 @@
  ])
  tree('Refraction',[
  attack('Ray',3,'A narrow beam that delays the next enemy turn by 25%.',1.45,'wheel',(u,f)=>shift(f,.25)),
- A('False Sun',4,'Flare in a foe’s eyes. Blind it for 2 turns.','foe',blind),
+ A('False Sun',4,'Blind a foe for 2 turns. Physical attacks have a 50% chance to miss. In formation, the light also draws active Hunts.','foe',blind),
  [P('glass','Cut Glass','At 90% accuracy, light pierces magic defense.'),P('facet','Facet','Spells deal 30% more against a lone foe.')],
  A('Crystal Shell',6,'Give an ally a shield worth 15–35% HP.','ally',(u,t,q)=>shield(t,t.mhp*(.15+.2*q)),'wheel'),
  [attack('Scatter',8,'Hit all and halve armor for 2 turns.',1.45,'gradient',(u,f)=>buff(f,'rend',2),true),

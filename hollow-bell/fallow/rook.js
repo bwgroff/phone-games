@@ -535,9 +535,12 @@ const SwordLab=(()=>{
    }else if(k==='pierce')await hit(1.3*q,t,{half:true})
    else if(k==='bladecatch'){
     const p=charged(t),name=DB.ESKILL[t.charge?.sk]?.name||'Charge'
-    if(full)t.charge=null
     if(result)await Feedback.parry(u,t,full,name)
-    if(full)await hit(p)
+    if(full){
+     t.charge=null
+     if(result&&!b.B.fast)b.renderTL()
+     await hit(p)
+    }
    }else if(k==='flawlessedge'){if(h)await hit(h,t,{pierce:full})}
    else if(k==='cleave'||k==='whirlwind'){
     for(const f of b.alive('e'))await hit((k==='cleave' ? .85 : 1.3+.25*m)*q,f)

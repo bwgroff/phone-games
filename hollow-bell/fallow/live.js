@@ -4,7 +4,7 @@ const Live=(()=>{
  const F=FieldLab,D=Disciplines
  const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x))
  const clock={
-  dial:'Tap to delay 18% and spend 60% of a turn. Drag to delay up to 50% and spend up to 150%.',
+  dial:'One turn. Tap for full damage and 18% delay. Drag to trade up to half the damage for 50% delay.',
   drag:'Strike and slow an enemy for two turns.',
   quickstep:'Pull an ally forward. Target Nell to shorten her own wait.',
   stall:'Pull to the gold mark to cancel a charge. A short pull delays it.',
@@ -75,7 +75,7 @@ const Live=(()=>{
  }
  // The ordering is the engine's stable sort with the acting unit rescheduled.
  function project(u,t,k,q){
-  const skill=D.skills[k],rate=k==='dial'?.6+.9*clamp((q-.35)/.65):skill.drill?.3+1.15*q:1
+  const skill=D.skills[k],rate=k==='dial'?1:skill.drill?.3+1.15*q:1
   const fast=k!=='dial'&&skill.drill&&q>=.9?.25:0
   const next=Battle.alive().map((v,i)=>({v,i,next:v.next,st:{...v.st},charge:v.charge}))
   const self=next.find(e=>e.v===u),unit=next.find(e=>e.v===t)
@@ -95,7 +95,7 @@ const Live=(()=>{
    events.push({v:row.v,at:row.next,tag:icon(row)})
    row.charge=null;row.next+=row.wait
   }
-  return {events,change,rate,recovery,q,t,k,u}
+  return {events,change,rate,recovery,q,t,k,u,damage:k==='dial'?1-.5*clamp((q-.35)/.65):null}
  }
  const strength=distance=>.35+.65*clamp(distance/84)
  async function timeline(u,k){
@@ -125,7 +125,8 @@ const Live=(()=>{
     const icons=new Map()
     for(const row of Battle.alive())if(row.side==='e')icons.set(row,row.icon??(row.icon=GFX.monster(row.E.tpl,row.E.pal,56).toDataURL()))
     for(const [i,node] of Array.from(strip.children).entries()){
-     const e=view.events[i];if(!e)continue
+     if(!i)continue // Slot zero is the current cast, never a forecast.
+     const e=view.events[i-1];if(!e)continue
      const v=e.v
      node.className='turn'+(v.side==='e'?' enemy':'')
      node.title=v.name
@@ -143,13 +144,18 @@ const Live=(()=>{
    const steps=(c.next-t.next)/Battle.wait(t)
    const text=c.interrupt?'Interrupt':c.quick?'−'+Math.round(c.quick*100)+'% wait':Math.abs(steps)>.001?(steps>0?'+':'−')+Math.round(100*Math.abs(steps))+'% wait':detail(t)
    out.textContent=grab?short(t)+' · '+text+(a.drill?' · '+Math.round(100*q)+'% power':''):a.drill?'Tap for speed · Drag farther for power':'Hold to preview · Release to cast'
-   if(k==='dial')out.textContent=short(t)+' delayed '+Math.round(100*steps)+'% · '+(grab?'Release to hit':'Drag for more')
+   if(k==='dial'){
+    status.textContent='1 turn · 4 MP'
+    out.textContent=grab?short(t)+' · '+Math.round(view.damage*100)+'% damage · +'+Math.round(100*steps)+'% wait':'Tap for damage · Drag for more delay'
+    gauge.style.background='linear-gradient(90deg,#ffaf72 '+view.damage*100+'%,#72dedf 0)'
+    gauge.style.width='100%'
+   }
    cards.forEach((btn,i)=>{
     const e=view.events[i]
     btn.className=e.v===t?'chosen':e.v.side==='e'?'foe':''
     btn.textContent=''
     const index=document.createElement('small');index.textContent=(i+1)+' '+e.tag
-    btn.append(index,short(e.v))
+    btn.append(index,e.v===u?'Nell ↻':short(e.v))
     btn.unit=e.v;btn.setAttribute('aria-disabled',String(!list.includes(e.v)))
    })
    controls.forEach(btn=>btn.setAttribute('aria-pressed',btn.unit===t))
@@ -194,7 +200,7 @@ const Live=(()=>{
   if(!plan){Battle.renderTL();return null}
   return commit(plan)
  }
- async function commit({u,t,k,q,rate}){
+ async function commit({u,t,k,q,rate,damage}){
   const a=D.skills[k]
   if(!D.owns(u,k)||D.blocked(u,a)||!D.targets(a,u).includes(t))return null
   Battle.clearCmd()
@@ -202,7 +208,8 @@ const Live=(()=>{
   if(!Battle.B.fast){AUD.sfx('react');Battle.castFx(u,'holy');Battle.setPose(u,'cast',340)}
   const before=Feedback.order(u)
   const move=shift(u,t,k,q)
-  await a.use(u,t,q)
+  if(k==='dial')await a.aim(u,t,damage,move.next)
+  else await a.use(u,t,q)
   // Only change remaining time when the relevant status was newly applied.
   if(!t.ko&&(move.haste||move.slow))t.next=move.next
   D.emit('after',u,t,a,q,'live')

@@ -63,11 +63,12 @@ const Feedback=(()=>{
   panel.append(track)
   const tail=document.createElement('div')
   tail.style.cssText='color:#a8f8e9;font-size:14px'
-  tail.textContent='Nell · '+Math.round(100*rate)+'% turn cost'
+  const next=after.findIndex(r=>r.v===u)
+  tail.textContent=(a.id==='dial'?'Dial · 1 turn':'Nell')+' · '+(next<0||next>=6?'Next turn beyond view':'Next turn #'+(next+1))
   panel.append(tail);cmd.replaceChildren(panel);cmd.scrollTop=0
   const width=track.clientWidth/6,ms=reduced()?1:640
   const strip=document.getElementById('tl')
-  const slots=Array.from(strip?.children||[])
+  const slots=Array.from(strip?.children||[]).slice(1)
   const step=slots.length>1?slots[1].offsetLeft-slots[0].offsetLeft:0
   const position=i=>i<0?7:i
   for(const r of rows){
@@ -104,37 +105,25 @@ const Feedback=(()=>{
   if(Battle.B.fast)return
   const f=F.current(),cmd=document.getElementById('bcmd')
   if(!cmd?.getBoundingClientRect||!document.createElement('div').animate)return
-  const stamp=performance.now(),duration=reduced()?1:620
-  f.parry={u,t,ok,stamp,duration}
   const el=document.createElement('div')
-  el.style.cssText='padding:24px 5px;text-align:center;font:22px Georgia;color:'+(ok?'#98ffe4':'#ffb593')
-  el.textContent=t.name+' · '+name
-  const sub=document.createElement('div')
-  sub.style.cssText='font:bold 17px system-ui;margin-top:12px'
-  sub.textContent=ok?'Caught!  ↶  Returned to '+t.name:'Missed · '+name+' still incoming'
-  el.append(sub);cmd.replaceChildren(el)
-  try{await Battle.sleep(duration+220)}finally{delete f.parry}
- }
- function draw(g){
-  const a=F.current()?.parry
-  if(!a)return
-  const q=Math.min(1,(performance.now()-a.stamp)/a.duration)
-  const p=F.center(a.t),v=F.center(a.u),t=q<.5?q*2:a.ok?2-2*q:1
-  g.save()
-  g.strokeStyle=a.ok?'#8effdf':'#ff8358';g.lineWidth=3
-  for(let i=0;i<14;i++){
-   const k=Math.max(0,Math.min(1,t+(q>.5&&a.ok?1:-1)*i*.02))
-   g.globalAlpha=1-i/14;g.fillStyle=i?'#f6b545':'#fffacd'
-   g.beginPath();g.arc(p.x+(v.x-p.x)*k,p.y+(v.y-p.y)*k,10-i*.6,0,Math.PI*2);g.fill()
-  }
-  if(q>.45){
-   g.globalAlpha=1-q*.7
-   for(let i=0;i<12;i++){
-    const x=Math.cos(i*Math.PI/6),y=Math.sin(i*Math.PI/6),r=18+75*(q-.45)
-    g.beginPath();g.moveTo(v.x+x*r,v.y+y*r);g.lineTo(v.x+x*(r+10),v.y+y*(r+10));g.stroke()
+  el.style.cssText='padding:24px 4px;text-align:center;font:bold 20px system-ui;color:'+(ok?'#98ffe4':'#ffb593')
+  el.textContent=t.name+' · '+name+(ok?' cancelled':' still incoming')
+  cmd.replaceChildren(el)
+  if(!ok){await Battle.sleep(530);return}
+  const duration=reduced()?1:570
+  f.breaking={source:t,stamp:performance.now(),duration}
+  const i=Warnings.queue().findIndex(r=>r.u===t)
+  const slot=document.getElementById('tl')?.children[i]
+  if(slot){
+   const badge=slot.querySelector('b')
+   if(badge){
+    badge.textContent='✕'
+    badge.style.color='#fff'
+    badge.animate([{transform:'scale(1)'},{transform:'scale(2.1)',offset:.32},{transform:'scale(.4)',opacity:0}],{duration,fill:'forwards'})
    }
+   slot.animate([{filter:'brightness(2.4)'},{filter:'none',boxShadow:'none'}],{duration,fill:'forwards'})
   }
-  g.restore()
+  try{await Battle.sleep(duration+80)}finally{delete f.breaking}
  }
- return {cue,order,movement,timeline,parry,draw}
+ return {cue,order,movement,timeline,parry}
 })()

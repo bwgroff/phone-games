@@ -17,7 +17,7 @@ const Tactics=(()=>{
   crystalshell:['ward','Left for a wide shield, right for a strong one.'],
   interpose:['cover','Take a friend’s direct hits or shield yourself.'],
   rescue:['cover','Heal 35% and intercept direct hits.'],
-  falsesun:['sun','Place a light decoy. Draw Hunt away and blind the nearest enemy.']
+  falsesun:['sun','Move Hunt’s gold circle away from allies. Blind the enemy nearest the light.']
  })
  function description(a){
   if(!a.mp)return a.text
@@ -35,9 +35,11 @@ const Tactics=(()=>{
    const t=nearest(foes)
    if(t)hits.push({t})
    const hunts=Warnings.units().filter(v=>v.charge.sk==='hunt')
-   a.r=68*s
-   const risk=friends.filter(v=>dist(v)<=a.r)
-   a.note='Blind '+t.name+(hunts.length?(risk.length?' · Hunt hits '+risk.map(v=>v.name).join(', '):' · Hunt misses'):'')
+   a.hunts=hunts
+   a.r=hunts.length?68*s:0
+   a.risk=hunts.length?friends.filter(v=>dist(v)<=a.r):[]
+   const blind='Blind '+t.name
+   a.note=hunts.length?(a.risk.length?'Hunt hits '+a.risk.map(v=>v.name).join(', '):'Hunt hits only the light')+' · '+blind:blind+' · 50% miss chance on physical attacks'
    return a
   }
   if(friendly(kind)){
@@ -126,8 +128,12 @@ const Tactics=(()=>{
   f.action=null
   if(kind==='sun'){
    await skill.use(u,t,1)
-   for(const v of Warnings.units())if(v.charge.sk==='hunt'){
+   for(const v of a.hunts){
     v.charge.zone.decoy={x:a.p.x/Battle.B.W,y:a.p.y/Battle.B.H}
+   }
+   if(!Battle.B.fast){
+    Battle.pop(t,'Blind','#ffdd82')
+    if(a.hunts.length)await Battle.say(a.risk.length?'Hunt still hits '+a.risk.map(v=>v.name).join(', '):'Hunt will hit the decoy',570)
    }
   }else if(kind==='cover')await skill.use(u,t,1)
   else if(kind==='fuse')mark('mine',a.p,a.r,Infinity,u)
@@ -149,13 +155,16 @@ const Tactics=(()=>{
   const {kind,p,hits,points,r}=a,c=friendly(kind)?'#7affe1':'#ffd181'
   if(kind==='sun'){
    line([start,p],c,2)
+   ring(p,8,'#ffba51','#fff9cf')
+   if(a.r)ring(p,r,a.risk.length?'#ff6666':'#80ffd1')
+   line([p,at(hits[0].t)],'#fff3b6',1.5)
    for(let i=0;i<12;i++){
     const x=Math.sin(i*Math.PI/6),y=Math.cos(i*Math.PI/6)
     line([{x:p.x+x*10,y:p.y+y*10},{x:p.x+x*21,y:p.y+y*21}],c,2)
    }
   }else if(kind==='cone')for(const v of points)line([at(a.u),v],c,3)
   else if(kind==='bolt'||friendly(kind))line([start,...hits.map(h=>at(h.t)),p],c,3)
-  if(r)for(const z of points||[p]){
+  if(r&&kind!=='sun')for(const z of points||[p]){
    ring(z,r,c,a.progress?'#ffe49c88':friendly(kind)?'#59eac629':'#ff904429')
    ring(z,5,c,c)
   }
