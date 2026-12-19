@@ -1,7 +1,7 @@
 // Formation-only attacks. A charge belongs to its caster, so existing
 // interrupts, delay, stun and KO work on the same pending action.
 const Warnings=(()=>{
- const field=()=>Battle.B.opts.lab.field
+ const field=()=>FieldLab.current()
  const specs={
   quake:{name:'Rupture',phys:2.6,color:'#ff7467',tag:'Fixed',icon:'◆'},
   hunt:{name:'Hunt',phys:1.65,color:'#ffba51',tag:'Tracks',icon:'◎'},
@@ -19,6 +19,7 @@ const Warnings=(()=>{
  function begin(){
   const b=Battle.B
   Object.assign(DB.ESKILL,specs)
+  if(field().road||field().story)return Expedition.prepare(b)
   const boss=b.foes[3]
   arm(boss,'quake',b.party[1]||b.party[0])
   boss.next=Math.max(boss.next,...b.party.map(p=>p.next+1))
@@ -62,8 +63,8 @@ const Warnings=(()=>{
    const ev=turns[i],spec=specs[ev?.sk]
    // The engine advances the clock after the cast message closes.
    if(i===0&&ev?.u===field().casting){node.querySelector('b')?.remove();return}
-   node.querySelector('b')?.remove()
    if(!spec)return
+   node.querySelector('b')?.remove()
    node.style.boxShadow='inset 0 0 0 2px '+spec.color
    node.title=ev.u.name+' · '+spec.name
    const badge=document.createElement('b')
@@ -81,6 +82,7 @@ const Warnings=(()=>{
   const b=Battle.B,c=u.charge,s=specs[c.sk],a=shape(u)
   u.charge=null
   if(!a)return 1
+  if(u.E.role==="regent"&&c.sk==="quake")Tactics.pool(a.p)
   field().impact=a
   try{
    await Battle.say(s.name+(a.targets.length?'!':' · Evaded'),410)
@@ -93,6 +95,7 @@ const Warnings=(()=>{
  }
  async function foe(u){
   if(u.charge?.zone)return impact(u)
+  if(field().road)return Expedition.foe(u)
   const party=Battle.alive('p')
   const sk=['','hunt','rushline','quake'][u.slot]
   u.beats=(u.beats||0)+1
@@ -109,6 +112,7 @@ const Warnings=(()=>{
  }
  function draw(g){
   const b=Battle.B,f=field(),preview=f.action
+  Tactics.draw(g)
   const zones=units().map(t=>shape(t,preview)).filter(Boolean)
   if(f.impact)zones.push(f.impact)
   if(!zones.length)return

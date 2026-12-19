@@ -61,7 +61,7 @@
  [P('residue','Residue','Using a transmutation advances every recipe by 12 steps.'),P('vapor','Vapor','Transmutation also heals the party for 45 HP.')],
  brew('Philosopher Stone',190,'Replenish each other recipe by one dose.','self',u=>{for(const k in u.stock)if(k!=='philosopherstone')u.stock[k]++})
  ])
- hero('alchemist','Orin','brann',['Explosives','Apothecary','Transmutation'],'Field still · Brew supplies while walking. Spend stock instead of MP. Cinder Bomb always deals 245 damage.',[480,32,68,65,26,27,19],[cinder])
+ hero('alchemist','Orin','brann',['Explosives','Apothecary','Transmutation'],'Field still · Brew supplies while walking. Spend stock instead of MP. Cinder Bomb peaks at 245 before bonuses.',[480,32,68,65,26,27,19],[cinder])
  for(const k of ['balm','tonic','mist','elixir','silvermist'])D.skills[k].healing=true
  const h=D.heroes.alchemist
  h.walk=walk
@@ -77,7 +77,7 @@
   if(!recipes[a.id])return
   const s=D.state(u),i=D.branches(s).findIndex((_,j)=>D.known(s,j).includes(a.id))
   if(!(i===0&&owns(u,'recycle')&&Math.random()<.25))u.stock[a.id]--
-  if(i===0&&owns(u,'shrapnel')&&a.target==='foe')for(const f of enemy())if(f!==t)Battle.dmg(f,55)
+  if(i===0&&owns(u,'shrapnel')&&a.target==='foe'&&a.id!=='mine')for(const f of enemy())if(f!==t)Battle.dmg(f,55)
   if(i===1&&a.target!=='all'){
    if(owns(u,'salve'))buff(t,'regen',2)
    if(owns(u,'distill'))mp(t,5)

@@ -208,7 +208,7 @@ async function test(assert){
   }else{
    assert.equal(b.party.length,4)
    assert.ok(b.party.every(u=>u.py<b.H))
-   await cast(first,'interpose',second);assert.equal(first.guard,second)
+   await drag(first,F.center(second),false,undefined,'interpose');assert.equal(first.guard,second)
    await cast(second,'haste',third);assert.ok(third.st.haste)
    await drag(third,{x:0,y:p.y},false,{x:310,y:p.y},'cleave')
    const linn=b.party[3]

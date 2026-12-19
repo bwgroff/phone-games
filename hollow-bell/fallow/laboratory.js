@@ -79,7 +79,7 @@ const CombatLab=(()=>{
    const prev=lab.carry[u.id]
    if(prev)Object.assign(u,prev)
    else u.hp=Math.ceil(u.mhp*lab.health/100)
-   H[D.state(u).hero].walk?.(u,prev?lab.steps:lab.initialSteps)
+   H[D.state(u).hero].walk?.(u,prev?(lab.road?0:lab.steps):lab.initialSteps)
    u.next=this.wait(u)*.18
   }
   if(lab?.field){
@@ -180,6 +180,7 @@ const CombatLab=(()=>{
   const l=prepare(c)
   if(!sim)l.grade=.7
   if(ready)ready()
+  if(c.road)return Expedition.run(c,l,sim,encounter)
   for(let wave=1;wave<=c.waves;wave++){
    const {form,opts}=encounter(c,l,sim,wave)
    const result=await Battle.start(form,opts)
@@ -285,12 +286,12 @@ const CombatLab=(()=>{
    const top=panel.scrollTop,s=c.builds[id],h=H[id],i=s.tab,team=c.team,inside=team.includes(id)
    function card(k,j,n){
     const a=D.skills[k],owned=D.has(s,k),locked=j>s.ranks[i]||j===s.ranks[i]&&D.spent(s)>=s.limit
-    return '<section class="'+(owned?'lit':'')+'"><em>'+(j<0?'Free':j+1)+' · '+(a.price?'Stock':a.mp?a.mp+' MP':'Passive')+'</em><b>'+a.name+'</b><small>'+a.text+'</small><div>'+
+    return '<section class="'+(owned?'lit':'')+'"><em>'+(j<0?'Free':j+1)+' · '+(a.price?'Stock':a.mp?a.mp+' MP':'Passive')+'</em><b>'+a.name+'</b><small>'+Tactics.description(a)+'</small><div>'+
      (j<0?'':'<button data-pick="'+j+'-'+n+'" '+(locked?'disabled':'')+'>'+(owned?'✓ Refund '+(s.ranks[i]-j):j<s.ranks[i]?'Swap':locked?'Locked':'Learn')+'</button>')+
      (a.pattern||a.drill?'<button data-drill="'+k+'">Drill</button>':'')+'</div></section>'
    }
    const levels=Array.from({length:15},(_,i)=>i+1)
-   root.innerHTML='<style>'+styles+'</style><main><header><h1>Combat lab</h1><a href="?">‹ Title</a></header>'+result+
+   root.innerHTML='<style>'+styles+'</style><main><header><h1>Combat lab</h1><a href="?">‹ Title</a></header>'+result+Expedition.panel()+
     '<details id="formation" '+(fieldOpen?'open':'')+'><summary>Formation trial · Full battle menu</summary>'+
     '<label>Party and skills<select id="fieldTeam"><option>Orin, Linn & Rook · Trial builds</option><option '+(customField?'selected':'')+'>My builds · '+team.map(k=>H[k].name).join(', ')+'</option></select></label>'+
     '<p>Choose a formation. For aimed moves, drag on the field or pad and release. Slide off to cancel.</p><div class="cast">'+
@@ -341,6 +342,11 @@ const CombatLab=(()=>{
    if(d.act==='solo')c.team=[id]
    if(d.act==='reset'){c=config();id='duelist';result=''}
    if(d.act==='dummy')return fight({...c,team:[id],form:dummyIndex,waves:1})
+   if(d.road){
+    const settings=Expedition.settings(d.road,c)
+    if(settings)return fight(settings)
+    return render()
+   }
    if(d.fieldfight!=null)return fight(FieldLab.settings(+d.fieldfight,customField?c:null))
    if(d.act==='fight')return fight()
    if(d.act==='simulate')return simulate()
@@ -372,15 +378,14 @@ const CombatLab=(()=>{
    panel.style.display='none'
    const exit=document.createElement('button')
    exit.textContent='Exit lab fight';exit.style.cssText='position:fixed;right:5px;top:calc(53px + env(safe-area-inset-top));z-index:230;background:#132033;color:#ffda92;font-size:12px;padding:8px'
-   exit.onclick=()=>location.href='?trees='+id+'&resume=1'+(settings.field!=null?'&field=1':'')
+   exit.onclick=()=>location.href='?trees='+id+'&resume=1'+(settings.road?'&gauntlet=1':settings.field!=null?'&field=1':'')
    document.body.append(exit)
    try{
     music.activate();AUD.unlock();Game.autoBattle=false
     const l=await run(settings,false,()=>{
      Watch.show(images.street,images)
-     if(settings.field!=null)scenery[0]=FieldLab.court()
     })
-    result='<div class="results">'+(settings.field!=null?FieldLab.layouts[settings.field][0]:'')+l.history.map(r=>'<small>'+r.wave+' · '+(r.result==='win'?'Victory':'Defeat')+' · '+r.turns+' turns · '+r.hp+'% HP · '+r.mp+' MP · '+r.potions+' potions</small>').join('')+'</div>'
+    result='<div class="results">'+(settings.road?'The Salt Road':settings.field!=null?FieldLab.layouts[settings.field][0]:'')+l.history.map(r=>'<small>'+r.wave+' · '+(r.result==='win'?'Victory':'Defeat')+' · '+r.turns+' turns · '+r.hp+'% HP · '+r.mp+' MP · '+r.potions+' potions</small>').join('')+'</div>'
    }catch(err){console.error(err);result=esc(err.message)}
    finally{exit.remove();Watch.hide({});host.hidden=true;panel.style.display='block';busy=false;render();panel.scrollTop=0}
   }

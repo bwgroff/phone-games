@@ -534,7 +534,15 @@ async function ratFight(id){
 async function millEvent(id){
  switch(id){
  case 'hostess':return say('Innkeeper|You two can watch from upstairs if the bridge gets too crowded. Just mind the little ones on the stairs.')
- case 'smith':return say('Smith|Hold out your hand, Rook. Let’s see where the grip’s rubbing.','Rook|Here. It blisters after a few rounds.','Smith|Bring it round tonight. I’ll wind some softer leather over it.')
+ case 'smith':{
+  const rook=Game.s.roster.kael
+  if(S.grip)return say('Smith|How’s the hand?','Rook|Hasn’t blistered once.')
+  if(S.west&&S.east&&rook&&!rook.equip.relic){
+   rook.equip.relic='pinegrip';S.grip=true;save()
+   return say('Smith|You’ve worn right through the wrapping. Give me a minute.','Smith|There. Try it now.','Rook|Oh, that’s much better.','Leather grip|Rook equipped the new grip. Attack +4.')
+  }
+  return say('Smith|Hold out your hand, Rook. Let’s see where the grip’s rubbing.','Rook|Here. It blisters after a few rounds.','Smith|Bring it round tonight. I’ll wind some softer leather over it.')
+ }
  case 'register':return say('Guest book|The first three pages are full of familiar names. A family from Glenfell has booked the whole top floor again.','Linn|They always bring their own pillows. I used to wonder why until I slept here.')
  case 'hearth':return say('By the fire|A row of little boots is drying on the hearth. Somebody has tucked apple blossom into each one.')
  case 'practice':{
@@ -1548,6 +1556,7 @@ async function boot(){
  const practice=document.createElement('nav')
  root.append(practice)
  btn(practice,'Demo battle',()=>BattleLab.open(host,images,true))
+ btn(practice,'Gauntlet',()=>location.href='?trees=duelist&gauntlet=1')
  btn(practice,'Combat lab',()=>BattleLab.open(host,images))
  btn(root,'Map & art review',()=>location.href='?review=1')
  resize();new ResizeObserver(resize).observe(canvas);requestAnimationFrame(frame)

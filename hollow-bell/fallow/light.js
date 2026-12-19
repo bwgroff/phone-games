@@ -21,6 +21,7 @@
  const image=(t,n=1)=>t.images=Math.min(3,(t.images||0)+n)
  const lit=(u,t)=>buff(t,'lit',3)
  const prism=attack('Prism',4,'Align the spectrum. Two colors blind the foe. All three pierce magic defense.',1.9,'lensAim',(u,t,q)=>{if(q>=.375)blind(u,t)})
+ D.skills[prism].name='Split Beam'
  tree('Radiance',[
  attack('Glimmer',3,'Light damage. Mark for 3 turns so spells deal 30% more.',1.25,'wheel',lit),
  A('Warmth',5,'Heal one ally for 22–40% HP.','ally',(u,t,q)=>heal(t,t.mhp*(.22+.18*q)),'gradient'),
@@ -34,7 +35,7 @@
  ])
  tree('Refraction',[
  attack('Ray',3,'A narrow beam that delays the next enemy turn by 25%.',1.45,'wheel',(u,f)=>shift(f,.25)),
- attack('Split Beam',5,'Split light across all enemies.',1.2,'gradient',null,true),
+ A('Exchange',4,'Swap turn times with an ally. In formation swap positions instead.','ally',(u,t)=>{if(t!==u)[u.next,t.next]=[t.next,u.next]}),
  [P('glass','Cut Glass','At 90% accuracy, light pierces magic defense.'),P('facet','Facet','Spells deal 30% more against a lone foe.')],
  A('Crystal Shell',6,'Give an ally a shield worth 15–35% HP.','ally',(u,t,q)=>shield(t,t.mhp*(.15+.2*q)),'wheel'),
  [attack('Scatter',8,'Hit all and halve armor for 2 turns.',1.45,'gradient',(u,f)=>buff(f,'rend',2),true),

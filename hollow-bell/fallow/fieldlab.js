@@ -1,4 +1,4 @@
-// Optional formation experiment. Store centers in formation coordinates so a
+// Shared formation controls. Store centers in formation coordinates so a
 // viewport change can reproject a displaced unit without resetting its position.
 const FieldLab=(()=>{
  const D=Disciplines
@@ -10,23 +10,7 @@ const FieldLab=(()=>{
  const clamp=(x,a,b)=>Math.min(b,Math.max(a,x))
  const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y)
  const mix=(a,b,t)=>a+(b-a)*t
- const current=()=>Battle.B?.opts?.lab?.field
- // Put the horizon above the rearmost combatants, even on short screens.
- let plaza
- function court(){
-  if(plaza)return plaza
-  plaza=new Image()
-  plaza.onload=()=>{
-   const w=plaza.naturalWidth,h=plaza.naturalHeight
-   const [cv,g]=GFX.canvas(w,h)
-   g.drawImage(plaza,0,h*.3,w,h*.7,0,0,w,h)
-   const haze=g.createLinearGradient(0,0,0,h)
-   haze.addColorStop(0,'#140e26aa');haze.addColorStop(.25,'#19112855');haze.addColorStop(1,'#12112abb')
-   g.fillStyle=haze;g.fillRect(0,0,w,h);plaza.dimmed=cv
-  }
-  plaza.src='../hollow-bell/art/arena0.webp'
-  return plaza
- }
+ const current=()=>Battle.B?.opts?.lab?.field||Battle.B?.opts?.spatial
  function settings(i,custom){
   if(custom)return {...custom,field:i,form:0,waves:1}
   const c=CombatLab.config()
@@ -50,23 +34,25 @@ const FieldLab=(()=>{
   const f=current(),w=b.W,h=b.H
   b.S=clamp(Math.min(w/370,h/365)*1.4,1.05,2)
   f.unit=b.S/1.4
-  f.top=Math.min(.42*h,Math.max(96,h*.32))
+  f.top=Math.min(.35*h,Math.max(85,h*.32))
   f.bottom=h-43-24*b.S
   f.origin={x:.74*w,y:(f.top+f.bottom)/2}
   b.foes.forEach((u,i)=>{
-   u.home??=layouts[f.index][i+1].slice()
+   const layout=f.layout||(f.story&&b.foes.length===1?[[.34,.54]]:null)
+   u.home??=(layout?.[i]||layouts[f.index][i+1]).slice()
    u.radius=(i===3?26:21)*f.unit
    u.px=u.home[0]*w;u.py=mix(f.top,f.bottom,u.home[1])+24*b.S
   })
   b.party.forEach((u,i)=>{
-   u.px=w*(i%2 ? .89 : .83);u.py=mix(f.top+14,h-25,b.party.length===1 ? .5 : i/(b.party.length-1))
+   u.px=w*(i%2 ? .89 : .83);u.py=mix(Math.max(f.top+14,Math.min(125,h*.41)),h-25,b.party.length===1 ? .5 : i/(b.party.length-1))
    if(u.spot){u.px=u.spot[0]*w;u.py=u.spot[1]*h+24*b.S}
    u.radius=17*f.unit
   })
  }
  const center=u=>({x:u.px,y:u.py-24*Battle.B.S})
  const palette=['#ff6555','#77ff9e','#80baff']
- function plan(kind,u,p,end,key){
+ function plan(kind,u,p,end,key,held){
+  if(Tactics.custom(kind))return Tactics.plan(kind,u,p,key,held)
   const b=Battle.B,f=current(),s=f.unit,o=f.origin
   const enemies=D.enemy(),hits=[],r=(kind==='pull'?202:kind==='spin'?78+8*(u.mom||0):key==='firepot'?154:89)*s
   if(kind==='move'){
@@ -97,7 +83,7 @@ const FieldLab=(()=>{
     const k=clamp(((v.x-p.x)*(end.x-p.x)+(v.y-p.y)*(end.y-p.y))/(len*len),0,1)
     if(dist(v,{x:mix(p.x,end.x,k),y:mix(p.y,end.y,k)})<=t.radius+6*s)hits.push({t})
    }else if(kind==='bomb'){
-    const power=(key==='firepot'?94:245)*(D.owns(u,'primer')&&t.st.rend?1.3:1)
+    const power=f.story?recipes.cinder[3]:(key==='firepot'?94:245)*(D.owns(u,'primer')&&t.st.rend?1.3:1)
     const damage=Math.round(power*clamp((r-d)/(r-t.radius),0,1))
     if(damage)hits.push({t,damage})
    }else if((kind==='pull'||kind==='spin')&&d<=r)hits.push({t})
@@ -164,9 +150,10 @@ const FieldLab=(()=>{
    f.action=null;place(b)
    return .3
   }
+  if(Tactics.custom(kind))return Tactics.resolve(a)
   const nodes=kind==='pull'?destinations(a):[]
   const skill=D.skills[a.key]
-  u.mp-=skill?D.cost(u,skill):kind==='pull'?3:0
+  if(!f.story)u.mp-=skill?D.cost(u,skill):kind==='pull'?3:0
   if(!b.fast){
    Battle.clearCmd();Battle.setPose(u,kind==='cleave'||kind==='spin'||kind==='strike'?'attack':'cast',500)
    AUD.sfx('cursor')
@@ -188,20 +175,29 @@ const FieldLab=(()=>{
   if(nodes.length)place(b)
   f.action=null
   const light=u.glow===3
+  const echo=kind==='prism'&&D.owns(u,'afterray')&&(u.rays=(u.rays||0)+1)%3===0
   if(kind==='prism'&&light)u.glow=0
   await Promise.all(hits.map(async ({t,damage,bands})=>{
    if(t.ko)return
-   if(kind==='bomb'){Battle.hitFx(t,'fire');Battle.dmg(t,damage,'#ffbd68')}
+   if(kind==='bomb'){
+    if(f.story)await Battle.strike(u,t,{mag:damage,fixedMag:0,el:'fire'})
+    else{Battle.hitFx(t,'fire');Battle.dmg(t,damage,'#ffbd68')}
+   }
    if(kind==='prism'){
-    await D.magic(u,t,(.56+.61*bands.length)*(light?1.5:1),bands.length===3)
-    if(!t.ko&&bands.length>=2)D.buff(t,'blind',2)
+    if(f.story)await Battle.strike(u,t,trialAttack('prism',bands.length*2,u))
+    else{
+     const power=(.56+.61*bands.length)*(light?1.5:1)
+     await D.magic(u,t,power,bands.length===3)
+     if(echo&&!t.ko)await D.magic(u,t,power*.5,bands.length===3)
+    }
+    if(!t.ko&&bands.length>=2)D.buff(t,'blind',D.owns(u,'veil')?3:2)
    }
    if(kind==='ray')await skill.use(u,t,hits[0].accuracy)
    if(kind==='spin')await D.physical(u,t,1.3+.25*(u.mom||0))
    if(kind==='strike'||kind==='cleave')await D.physical(u,t,kind==='strike'?1:1.25)
   }))
   if(kind==='strike')D.mp(u,3)
-  if(skill?.use){
+  if(skill?.use&&!f.story){
    const q=kind==='prism'?new Set(hits.flatMap(h=>h.bands)).size/3:hits[0].accuracy??1
    D.emit('after',u,hits[0].t,skill,q)
   }
@@ -229,10 +225,11 @@ const FieldLab=(()=>{
    if(hits.length)line([{x:p.x-9,y:p.y},{x:p.x,y:p.y-8},{x:p.x+9,y:p.y}],color,3)
    g.restore();return
   }
-  if(kind==='prism'){
+  if(Tactics.custom(kind))Tactics.paint(a,line,ring,start)
+  else if(kind==='prism'){
    line([start,o],'#fff5c4',4)
    const edge=m=>({x:0,y:o.y+o.x*m})
-   g.globalAlpha=q==null ? .46 : .85
+   g.globalAlpha=q==null ? .21 : .46
    for(let j=0;j<80&&slopes[2]>.01;j++){
     g.beginPath();g.moveTo(o.x,o.y)
     for(const i of [j,j+2])g.lineTo(0,edge(mix(slopes[0],slopes[2],i/80)).y)
@@ -285,8 +282,9 @@ const FieldLab=(()=>{
    ring(v,t.radius+3,'#0b1223');ring(v,t.radius+1,mint)
    if(bands)bands.forEach((k,i)=>ring({x:v.x+11*(i-(bands.length-1)/2),y:v.y-t.radius},5,'#071325',palette[k]))
    if(damage){
+    const amount=t.side==='e'&&f.road&&Tactics.guarded(t)?Math.round(damage*.55):damage
     g.textAlign='center';g.font='bold 15px system-ui';g.lineWidth=4;g.strokeStyle='#1b1422';g.fillStyle=gold
-    g.strokeText(damage,v.x,v.y);g.fillText(damage,v.x,v.y)
+    g.strokeText(amount,v.x,v.y);g.fillText(amount,v.x,v.y)
    }
   }
   g.restore()
@@ -307,6 +305,7 @@ const FieldLab=(()=>{
  async function execute(u,key){
   const skill=D.skills[key]
   if(skill&&(!D.owns(u,key)||D.blocked(u,skill)))return null
+  if(key==='exchange'&&D.ally().length<2)return null
   if(key==='implosion'&&(D.state(u).hero!=='alchemist'||u.mp<3))return null
   const a=await choose(u,key)
   return a?resolve(a):null
@@ -350,7 +349,7 @@ const FieldLab=(()=>{
     const x=clamp((e.clientX-rect.left)/rect.width,0,1),y=clamp((e.clientY-rect.top)/rect.height,0,1)
     // Prism maps the whole surface to aim and spread. The other pad
     // gestures retain their zoomed-in enemy area.
-    if(indirect&&kind==='move')return {x:mix(.73,.944,x)*b.W,y:mix(77,b.H-46,y)}
+    if(indirect&&(kind==='move'||Tactics.friendly(kind)))return {x:mix(.73,.944,x)*b.W,y:mix(77,b.H-46,y)}
     return indirect&&kind!=='prism'&&kind!=='ray'?{x:x*b.W*.8,y:mix(f.top-32,f.bottom+32,y)}:{x:x*b.W,y:y*b.H}
    }
    function update(e){
@@ -360,15 +359,18 @@ const FieldLab=(()=>{
      return
     }
     const v=point(e)
-    f.action=plan(kind,u,kind==='cleave'?held.start:v,v,key)
+    f.action=plan(kind,u,kind==='cleave'?held.start:v,v,key,held)
     const h=f.action.hits
     if(kind==='move'){
      const risks=Warnings.risk(f.action)
+     if(h.length&&f.marks?.some(m=>m.type==='brine'&&Tactics.inside(m,f.action.p))){
+      pad.textContent='Burning brine · −55 HP';return
+     }
      pad.textContent=!h.length?(f.action.blocked?'Occupied':'Choose a destination'):
       risks.length?'Still in danger · '+risks.map(t=>DB.ESKILL[t.charge.sk].name).join(', '):'Clear · Release to move'
      return
     }
-    pad.textContent=h.length?h.length+' in range · Release to use':kind==='cleave'?'Swipe through a foe':'No targets · Release to cancel'
+    pad.textContent=f.action.note||(h.length?h.length+' in range · Release to use':kind==='cleave'?'Swipe through a foe':'No targets · Release to cancel')
    }
    for(const el of [pad,surface]){
     el.onpointerdown=e=>{
@@ -405,10 +407,11 @@ const FieldLab=(()=>{
  Battle.buildUI=function(){
   ui.call(this)
   if(current()){
+   if(current().story)this.B.auto=false
    document.getElementById('autoBtn')?.remove()
    document.getElementById('bcmd').classList.add('formationCommands')
   }
  }
- return {court,settings,setup,layouts,place,plan,resolve,paint}
+ return {current,center,choose,moves,settings,setup,layouts,place,plan,resolve,paint}
 })()
 

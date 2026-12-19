@@ -591,7 +591,8 @@ const SwordLab=(()=>{
   const before=foes.reduce((n,f)=>n+f.hp,0)
   let rank
   const shared=k==='bag'&&D.lab()&&D.ally().find(p=>D.owns(p,'stable')&&p.stock?.balm)
-  if(field?.handles(k)&&!auto)rank=await field.execute(u,k)
+  if(field?.road&&auto&&field.handles(k))rank=await Tactics.auto(u,k,auto)
+  else if(field?.handles(k)&&!auto)rank=await field.execute(u,k)
   else if(shared){
    const choice=await D.heroes.alchemist.share(u,shared)
    rank=choice==='bag'?await old.doCmd.call(Battle,u,k,auto):choice

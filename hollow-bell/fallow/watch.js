@@ -152,7 +152,7 @@ const Watch=(()=>{
   return 'lose'
  }
  async function fight(index,sim=false,inside=false){
-  return Battle.start(forms[index],{sim,boss:index===3||index>=7,noflee:true,backdrop:index>=4?'cave':index===3?'monastery':inside||index?'ruins':'lake'})
+  return Battle.start(forms[index],{sim,spatial:sim?null:{story:true,index:index%3,chapterFight:index},boss:index===3||index>=7,noflee:true,backdrop:index>=4?'cave':index===3?'monastery':inside||index?'ruins':'lake'})
  }
  async function menu(text,config){
   Game.mode='menu';Field.path=[];Field.pending=null
