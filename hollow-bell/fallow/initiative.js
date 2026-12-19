@@ -42,11 +42,21 @@ const Initiative=(()=>{
   }
   return fits(x,y.at)&&fits(y,x.at)
  }
+ function transposeRate(u,x,y){
+  return 1+Math.abs(y.at-x.at)*.5/Battle.wait(u)
+ }
+ function previewSwap(u,x,y,count=12){
+  if(!compatible(u,x,y))return null
+  const a={...x.v},b={...y.v}
+  const rate=transpose(u,{...x,v:a},{...y,v:b})
+  const rows=queue(u,rate,count,new Map([[x.v,a],[y.v,b]]))
+  return {rate,rows}
+ }
  function transpose(u,x,y){
   if(!compatible(u,x,y))return null
   const delta=y.at-x.at
   move(x,delta);move(y,-delta)
-  return 1+Math.abs(delta)*.5/Battle.wait(u)
+  return transposeRate(u,x,y)
  }
  // This is the same progression used by Battle.loop. Future choices
  // are unknown, so forecasts assume ordinary actions after the current one.
@@ -71,6 +81,6 @@ const Initiative=(()=>{
   })
   return rows.sort((x,y)=>x.at-y.at||x.i-y.i).slice(0,count)
  }
- return {once,dial,choices,swap,forecast,queue,compatible,transpose}
+ return {once,dial,choices,swap,forecast,queue,compatible,transpose,transposeRate,previewSwap}
 })()
 

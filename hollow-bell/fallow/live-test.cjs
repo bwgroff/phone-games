@@ -176,10 +176,17 @@ async function test(assert){
    const enemy=cards.find(c=>c.unit.side==='e'&&!c.disabled)
    assert.ok(enemy)
    const x=ally.unit.next,y=enemy.unit.next
+   const rows=Initiative.queue(u,1,12)
+   const plan=Initiative.previewSwap(u,rows[cards.indexOf(ally)],rows[cards.indexOf(enemy)])
+   enemy.onpointerdown()
+   assert.ok(dom.output.textContent.includes('normal wait'))
+   assert.equal(ally.unit.next,x);assert.equal(enemy.unit.next,y)
    enemy.onclick()
    const rank=await result
    assert.equal(rank,1+Math.abs(y-x)*.5/Battle.wait(u))
-   assert.equal(ally.unit.next,y);assert.equal(enemy.unit.next,x)
+   assert.equal(rows[cards.indexOf(ally)].v.next,y);assert.equal(rows[cards.indexOf(enemy)].v.next,x)
+   assert.deepEqual(cards.map(c=>c.unit.name),Initiative.queue(u,rank,12).map(e=>e.v.name))
+   assert.deepEqual(plan.rows.map(e=>e.at),Initiative.queue(u,rank,12).map(e=>e.at))
   }else if(Live.clock[k])gesture(dom.section.children[0],100)
   else for(let i=0;i<a.total;i++){
    if(a.type==='ring'){now+=1180*.76;tick()}

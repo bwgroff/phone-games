@@ -238,20 +238,41 @@ const Live=(()=>{
   bar.style.flex=keys.style.flex='1'
   status.textContent='5 MP'
   const allowed=(x,y)=>Initiative.compatible(u,x,y)
-  const fee=(x,y)=>Math.round(Math.abs(x.at-y.at)*50/Battle.wait(u))
+  const fee=(x,y)=>Math.round((Initiative.transposeRate(u,x,y)-1)*100)
+  const position=events=>events.findIndex(e=>e.v===u&&!e.n)
+  const slot=i=>i<0?'12+':'#'+(i+1)
+  const origin=position(rows)
+  const portraitFor=v=>v.side==='p'?CombatLab.face(D.state(v).hero):v.icon??(v.icon=GFX.monster(v.E.tpl,v.E.pal,56).toDataURL())
+  function caption(r){
+   const plan=Initiative.previewSwap(u,first,r)
+   const dest=position(plan.rows),extra=fee(first,r)
+   f.live.wait={rate:plan.rate,extra}
+   status.textContent='Nell +'+extra+'% wait'
+   const where=dest===origin?'still '+slot(dest):slot(origin)+' → '+slot(dest)
+   out.textContent='Nell’s next turn · '+where+' · '+(100+extra)+'% of normal wait'
+   return plan
+  }
+  function hint(){
+   if(f.live)delete f.live.wait
+   status.textContent=first?'Nell’s extra wait':'5 MP'
+   out.textContent=first?'Hold to preview Nell’s turn · Tap to swap':'Swap two turns · Nell waits half the gap longer'
+  }
   const upper=()=>Array.from(strip?.children||[]).slice(1)
   const title=r=>short(r.v)+(r.sk?' · '+DB.ESKILL[r.sk].name:'')
   function refresh(){
    f.live={type:'swap',u,t:first?.v||u}
-   out.textContent=first?title(first)+' · +% = Nell’s extra wait':'Tap any two lit turns · Either side'
+   hint()
    rows.forEach((r,i)=>{
     const b=cards[i],chosen=first===r
     const valid=first?allowed(first,r):rows.some(y=>allowed(r,y))
     b.disabled=!chosen&&!valid
+    if(i===origin){
+     b.style.opacity='1';b.style.borderColor='#74eee2';b.style.background='#114344'
+    }
     b.className=chosen?'chosen':r.v.side==='e'?'foe':''
     b.setAttribute('aria-pressed',String(chosen))
     b.setAttribute('aria-label','Turn '+(i+1)+' '+title(r)+(first&&valid?' plus '+fee(first,r)+' percent wait':''))
-    b.tag.textContent=chosen?'✓':first&&valid?'+'+fee(first,r)+'%':(i+1)+' '+(r.sk?icon(r)||'!':'')
+    b.tag.textContent=i===origin?'Nell '+slot(i):chosen?'✓':first&&valid?'+'+fee(first,r)+'%':(i+1)+' '+(r.sk?icon(r)||'!':'')
     b.tag.style.color=chosen?'#ffdb82':first&&valid?'#87ffdf':'#fbe5b2'
    })
    upper().forEach((node,i)=>{
@@ -265,18 +286,39 @@ const Live=(()=>{
    if(!first||first===r){first=first?null:r;refresh();return}
    if(!allowed(first,r))return
    locked=true;ui.cancel.disabled=true
-   const x=cards[rows.indexOf(first)],y=cards[rows.indexOf(r)]
-   x.className=y.className='chosen'
+   const plan=caption(r)
    f.live.other=r.v
-   out.textContent=short(first.v)+' ⇄ '+short(r.v)+' · Nell +'+fee(first,r)+'% wait'
-   if(!Battle.B.fast&&x.animate&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches){
-    const dx=y.offsetLeft-x.offsetLeft,dy=y.offsetTop-x.offsetTop
-    for(const [card,d] of [[x,1],[y,-1]]){
-     card.style.zIndex='2';card.style.position='relative'
-     card.animate([{transform:'none'},{transform:'translate('+dx*d/2+'px,'+(dy*d/2-10*d)+'px) scale(1.12)'},{transform:'translate('+dx*d+'px,'+dy*d+'px)'}],{duration:425,easing:'ease-in-out',fill:'forwards'})
-    }
-    await Battle.sleep(560)
-   }
+   const motion=!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+   const ms=motion?620:0
+   // Match each occurrence, including repeated actions by one fighter.
+   // A swap can move Nell past several turns, or add time within one slot.
+   const same=(a,b)=>a.v===b.v&&a.n===b.n
+   const frames=cards.map(b=>{
+    const {left,top}=b.getBoundingClientRect()
+    return {left,top,src:b.face.src}
+   })
+   plan.rows.forEach((event,i)=>{
+    const b=cards[i],j=rows.findIndex(e=>same(e,event)),v=event.v
+    const nell=v===u&&!event.n,selected=same(event,first)||same(event,r)
+    b.disabled=true;b.style.opacity='1'
+    b.className=selected?'chosen':v.side==='e'?'foe':''
+    b.style.background=nell?'#683927':''
+    b.style.borderColor=nell?'#ffc474':''
+    b.tag.textContent=slot(i)+' '+(event.sk?icon(v):'')
+    b.tag.style.color=nell?'#ffc474':'#fff1cb'
+    b.label.textContent=short(v)
+    if(b.face.cloneNode)b.face.src=j<0?portraitFor(v):frames[j].src
+    b.unit=v
+    if(!b.animate)return
+    const dx=j<0?56:frames[j].left-frames[i].left,dy=j<0?0:frames[j].top-frames[i].top
+    b.style.position='relative';b.style.zIndex=nell?'5':selected?'3':'1'
+    b.animate([{transform:'translate('+dx+'px,'+dy+'px)',opacity:j<0?0:1},
+     {transform:'translate('+dx*.5+'px,'+(dy*.5+(nell||selected?-8:3))+'px) scale('+(nell?1.16:1)+')',filter:nell?'brightness(1.9)':'none'},
+     {transform:'none',opacity:1}],{duration:ms,easing:'ease-in-out'})
+   })
+   f.live.wait.start=performance.now()
+   f.live.wait.ms=ms
+   if(!Battle.B.fast&&cards[0].animate)await Battle.sleep(ms+680)
    ui.finish([first,r])
   }
   rows.forEach((r,i)=>{
@@ -284,9 +326,14 @@ const Live=(()=>{
    b.style.cssText='display:grid;grid-template-rows:13px minmax(0,1fr) 13px;justify-items:center;overflow:hidden;min-height:44px;padding:0;line-height:1;font-size:11px'
    const tag=b.tag=document.createElement('b'),img=document.createElement('img'),name=document.createElement('span')
    img.style.cssText='height:100%;max-width:100%;object-fit:contain;image-rendering:pixelated'
-   if(!Battle.B.fast&&img.cloneNode)img.src=v.side==='p'?CombatLab.face(D.state(v).hero):v.icon??(v.icon=GFX.monster(v.E.tpl,v.E.pal,56).toDataURL())
+   b.face=img;b.label=name
+   if(!Battle.B.fast&&img.cloneNode)img.src=portraitFor(v)
    name.textContent=short(v);name.style.cssText='max-width:100%;white-space:nowrap;text-overflow:ellipsis;overflow:hidden'
    b.append(tag,img,name)
+   b.onpointerdown=b.onpointerenter=()=>{
+    if(!locked&&first&&allowed(first,r))caption(r)
+   }
+   b.onpointerleave=b.onpointercancel=()=>{if(!locked)hint()}
    b.unit=v;b.onclick=()=>choose(r);cards.push(b)
   })
   surface.onpointerdown=e=>{
@@ -457,6 +504,24 @@ const Live=(()=>{
   const r=a.t.radius+7
   ring(p,r,ink,5);ring(p,r,glow,2)
   if(a.type==='swap'){
+   // Portrait order alone cannot show a longer wait within the same slot.
+   if(a.wait){
+    const {rate,extra,start,ms}=a.wait
+    const q=ms?clamp((performance.now()-start)/ms):1
+    const x=24,y=Battle.B.H-35,w=Battle.B.W-2*x
+    const normal=w/rate,added=(w-normal)*(1-(1-q)**3)
+    g.save()
+    g.fillStyle='#061224f5';g.fillRect(x-12,y-31,w+24,56)
+    g.font='bold 14px system-ui';g.textAlign='left'
+    g.fillStyle=mint;g.fillText('Nell · normal wait',x,y-10)
+    g.textAlign='right';g.fillStyle=gold;g.fillText('+'+extra+'% extra',x+w,y-10)
+    g.fillStyle='#354258';g.fillRect(x,y,w,10)
+    g.fillStyle=mint;g.fillRect(x,y,normal,10)
+    g.fillStyle=gold;g.fillRect(x+normal,y,added,10)
+    g.fillStyle='#fff';g.fillRect(x+normal-1,y-3,2,16)
+    ring({x:x+normal+added,y:y+5},6,gold,ink)
+    g.restore()
+   }
    if(a.other){
     const end=F.center(a.other)
     line(p,end,ink,6);line(p,end,mint,2);ring(end,a.other.radius+7,mint,3)
