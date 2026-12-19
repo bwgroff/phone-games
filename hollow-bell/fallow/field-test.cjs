@@ -25,6 +25,7 @@ async function test(assert){
    getBoundingClientRect:()=>({left:0,top:0,width:390,height:470})})
   const cmd=element()
   cmd.children=[element(),element()]
+  cmd.children[1].getBoundingClientRect=()=>({left:12,top:600,width:360,height:90})
   const restore={document,removeEventListener:global.removeEventListener}
   const rect=Battle.canvasRect
   try{
@@ -34,13 +35,42 @@ async function test(assert){
    const pad=cmd.children[1],turn=original.call(Battle,u)
    if(!overlay)return await turn
    const stock=u.stock?.cinderbomb
-   cmd.children[0].children[button].click()
+   const bar=cmd.children[0],select=()=>bar.children[button].click()
+   const mp=u.mp
+   select()
    const ev={currentTarget:overlay,button:0,pointerId:2,clientX:p.x,clientY:p.y,preventDefault(){}}
    overlay.onpointerdown(ev);overlay.onpointercancel(ev)
    const f=Battle.B.opts.lab.field
    assert.equal(f.action,null);assert.equal(u.stock?.cinderbomb,stock)
+   assert.ok(bar.children.at(-1).hidden)
+   select()
+   bar.children.at(-1).click()
+   overlay.onpointerdown(ev)
+   assert.equal(f.action,null)
+   select()
+   overlay.onpointerdown(ev)
+   overlay.onpointerup({...ev,clientY:500})
+   assert.ok(bar.children.at(-1).hidden)
+   assert.equal(u.mp,mp);assert.equal(u.stock?.cinderbomb,stock)
+   select()
+   if(u===Battle.B.party[1]&&button===0){
+    const preview=(surface,x,y)=>{
+     const e={...ev,currentTarget:surface,clientX:x,clientY:y}
+     surface.onpointerdown(e)
+     const {slopes,lens,hits}=f.action
+     surface.onpointercancel(e);select()
+     return [slopes,lens,hits.map(h=>[h.t.slot,h.bands])]
+    }
+    for(const [x,y] of [[.25,.5],[.5,.75],[.75,.25]])
+     assert.deepEqual(preview(overlay,390*x,470*y),preview(pad,12+360*x,600+90*y))
+    indirect=true
+   }
    const el=indirect?pad:overlay
-   if(indirect){ev.clientX=p.x/.8;ev.clientY=470*(p.y-f.top+32)/(f.bottom-f.top+64)}
+   if(indirect){
+    const prism=u===Battle.B.party[1]
+    ev.clientX=12+360*p.x/(prism?390:312)
+    ev.clientY=600+90*(prism?p.y/470:(p.y-f.top+32)/(f.bottom-f.top+64))
+   }
    ev.currentTarget=el
    el.onpointerdown(ev)
    if(end!==p){ev.clientX=end.x;ev.clientY=end.y}

@@ -243,7 +243,19 @@ const FieldLab=(()=>{
   size();window.addEventListener('resize',size);document.body.append(surface)
   return new Promise(ok=>{
    let kind,held
-   const help=()=>{pad.textContent=u.name+' · '+info[kind][1]+' Drag here or on the field. Release to use.'}
+   const cancel=document.createElement('button')
+   cancel.textContent='Cancel'
+   cancel.style.cssText='min-height:44px;padding:0 6px;color:#ffb8a2;font:600 13px system-ui'
+   const help=()=>{pad.textContent=u.name+' · '+info[kind][1]+' Release to use. Slide off to cancel.'}
+   function menu(){
+    held=null;kind=null;f.action=null
+    cancel.hidden=true
+    for(const x of bar.children)x.style.background='#101d38'
+    pad.textContent=u.name+' · Choose an action above.'
+   }
+   cancel.onclick=menu
+   const escape=e=>{if(e.key==='Escape')menu()}
+   window.addEventListener('keydown',escape)
    for(const [k,n,stock] of choices){
     const a=document.createElement('button')
     a.style.cssText='flex:1;min-height:44px;font:600 13px system-ui;color:#ffdf9c;border-radius:6px;border:1px solid #547282;padding:0'
@@ -251,19 +263,27 @@ const FieldLab=(()=>{
     a.disabled=stock?!n:n>u.mp
     a.onclick=()=>{
      if(held)return
-     kind=k;help()
+     kind=k;cancel.hidden=false;help()
      for(const x of bar.children)x.style.background=x===a?'#296063':'#101d38'
     }
     bar.append(a)
     if(a.disabled)a.style.opacity=.45
     else if(!kind)a.click()
    }
+   bar.append(cancel)
    function point(e){
     const el=e.currentTarget,rect=el.getBoundingClientRect(),indirect=el===pad
     const x=clamp((e.clientX-rect.left)/rect.width,0,1),y=clamp((e.clientY-rect.top)/rect.height,0,1)
-    return indirect?{x:x*b.W*.8,y:mix(f.top-32,f.bottom+32,y)}:{x:x*b.W,y:y*b.H}
+    // Prism maps the whole surface to aim and spread. The other pad
+    // gestures retain their zoomed-in enemy area.
+    return indirect&&kind!=='prism'?{x:x*b.W*.8,y:mix(f.top-32,f.bottom+32,y)}:{x:x*b.W,y:y*b.H}
    }
    function update(e){
+    const r=e.currentTarget.getBoundingClientRect()
+    if(e.clientX<r.left||e.clientX>r.left+r.width||e.clientY<r.top||e.clientY>r.top+r.height){
+     f.action=null;pad.textContent='Release to cancel · Slide back to aim'
+     return
+    }
     const v=point(e)
     f.action=plan(kind,u,kind==='cleave'?held.start:v,v)
     const h=f.action.hits
@@ -271,18 +291,19 @@ const FieldLab=(()=>{
    }
    for(const el of [pad,surface]){
     el.onpointerdown=e=>{
-     if(held||e.button!==0)return
+     if(!kind||held||e.button!==0)return
      e.preventDefault();el.setPointerCapture(e.pointerId)
      held={id:e.pointerId,start:point(e)};update(e)
     }
     el.onpointermove=e=>{if(held?.id===e.pointerId)update(e)}
     el.onlostpointercapture=el.onpointercancel=e=>{
-     if(held?.id===e.pointerId){held=null;f.action=null;help()}
+     if(held?.id===e.pointerId)menu()
     }
     el.onpointerup=e=>{
      if(held?.id!==e.pointerId)return
      update(e);held=null
-     if(!f.action.hits.length){f.action=null;help();return}
+     if(!f.action?.hits.length){menu();return}
+     window.removeEventListener('keydown',escape)
      window.removeEventListener('resize',size);surface.remove();cmd.replaceChildren()
      ok(f.action)
     }
