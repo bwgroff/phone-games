@@ -44,6 +44,9 @@ async function test(assert){
  // Identical speed gives exact schedules [10,20,30,...].
  const unit=(side,next)=>({side,next,spd:88,st:{}})
  const actor=unit('p',0)
+ const tied=[unit('p',4),unit('e',4),unit('e',4),unit('e',4.05)]
+ Battle.spaceTurns(tied,4)
+ assert.deepEqual(tied.map(v=>TurnChart.stamp(v.next)),['4.1','4.2','4.3','4.4'])
  const times=v=>Initiative.forecast(v,actor,1,5)
  const foe=unit('e',10)
  Initiative.once(foe,16)
@@ -162,14 +165,14 @@ async function test(assert){
   assert.ok(Live.active(u,k),k)
   const cancel=Battle.doCmd(u,k)
   assert.ok(l.field.live,k)
-  if(k==='transpose')dom.nav.children.find(c=>!c.disabled).onclick()
+  if(k==='transpose')overlay.children[0].children.slice(1).find(c=>!c.disabled).onclick()
   dom['header button'].onclick()
   assert.equal(await cancel,null)
   assert.equal(u.mp,before)
   const result=Battle.doCmd(u,k)
   const a=l.field.live
   if(k==='transpose'){
-   const cards=[...dom.nav.children,...dom.section.children]
+   const cards=overlay.children[0].children.slice(1)
    assert.equal(cards.length,12)
    const ally=cards.find(c=>c.unit.side==='p'&&!c.disabled)
    ally.onclick()
@@ -177,15 +180,27 @@ async function test(assert){
    assert.ok(enemy)
    const x=ally.unit.next,y=enemy.unit.next
    const rows=Initiative.queue(u,1,12)
+   const chart=TurnChart.model(u,rows)
+   const {x:timeX}=TurnChart.layout(chart,b.W,b.H)
+   assert.ok(rows.slice(1).every((e,i)=>e.at>rows[i].at))
+   if(l.scenario==='switchback'){
+    for(const [other,slot] of [[1,7],[6,8]]){
+     const moved=Initiative.previewSwap(u,rows[0],rows[other])
+     const next=moved.rows.find(e=>e.v===u)
+     assert.equal(moved.rows.indexOf(next),slot)
+     assert.ok(timeX(next.at)>timeX(chart.nell))
+     assert.ok(Math.abs(next.at-chart.nell-(rows[other].at-rows[0].at)/2)<1e-8)
+    }
+   }
    const plan=Initiative.previewSwap(u,rows[cards.indexOf(ally)],rows[cards.indexOf(enemy)])
    enemy.onpointerdown()
-   assert.ok(dom.output.textContent.includes('normal wait'))
+   assert.ok(dom.output.textContent.includes('ticks'))
    assert.equal(ally.unit.next,x);assert.equal(enemy.unit.next,y)
    enemy.onclick()
    const rank=await result
    assert.equal(rank,1+Math.abs(y-x)*.5/Battle.wait(u))
    assert.equal(rows[cards.indexOf(ally)].v.next,y);assert.equal(rows[cards.indexOf(enemy)].v.next,x)
-   assert.deepEqual(cards.map(c=>c.unit.name),Initiative.queue(u,rank,12).map(e=>e.v.name))
+   assert.deepEqual(plan.rows.map(e=>e.v.name),Initiative.queue(u,rank,12).map(e=>e.v.name))
    assert.deepEqual(plan.rows.map(e=>e.at),Initiative.queue(u,rank,12).map(e=>e.at))
   }else if(Live.clock[k])gesture(dom.section.children[0],100)
   else for(let i=0;i<a.total;i++){
@@ -199,6 +214,7 @@ async function test(assert){
   return 1
  }
  for(const c of all.filter(c=>Live.info(c.first)))await L.run(c)
+ await L.run(Trials.settings('switchback'))
  // Let Battle.loop reschedule the actor itself. A preview must never
  // spend the active turn early, or insert another turn at release.
  for(const travel of [0,42,100]){

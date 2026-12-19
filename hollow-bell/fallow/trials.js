@@ -59,8 +59,8 @@ const Trials=(()=>{
   lead.next=0
   if(tide){
    caster.next=6;rook.next=17
-   for(const t of b.party.slice(2))t.next=23
-   for(const v of [two,three,boss])v.next=26
+   b.party.slice(2).forEach((t,i)=>t.next=19+2*i)
+   ;[two,three,boss].forEach((v,i)=>v.next=22+1.5*i)
   }else if(id==='bell'){
    second.next=2;boss.next=4;two.next=5
   }else if(id==='catch')boss.next=.75

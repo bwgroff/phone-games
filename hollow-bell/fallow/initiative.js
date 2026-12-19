@@ -60,26 +60,51 @@ const Initiative=(()=>{
  }
  // This is the same progression used by Battle.loop. Future choices
  // are unknown, so forecasts assume ordinary actions after the current one.
+ function advanceForecast(p){
+  for(const k of ['haste','slow'])if(p.st[k]&&--p.st[k]<=0)delete p.st[k]
+  if(p.aura&&--p.aura.t<=0)p.aura=null
+  Battle.advance(p,1)
+ }
  function forecast(v,actor,rate=1,count=7,patch={}){
   const p={...v,...patch,st:{...v.st,...patch.st},aura:v.aura&&{...v.aura}}
   const times=[]
   if(v===actor)Battle.advance(p,rate)
   for(let i=0;i<count;i++){
    times.push(p.next)
-   for(const k of ['haste','slow'])if(p.st[k]&&--p.st[k]<=0)delete p.st[k]
-   if(p.aura&&--p.aura.t<=0)p.aura=null
-   Battle.advance(p,1)
+   advanceForecast(p)
   }
   return times
  }
+ // No two actions share a displayed tick. Resolve ties in stable
+ // unit order, with a tenth of a tick (the smallest displayed step).
+ function spaceTurns(ordered,previous=-Infinity){
+  for(const v of ordered){
+   if(!Number.isFinite(v.next))continue
+   v.next=Math.max(v.next,previous+.1)
+   previous=v.next
+  }
+ }
+ Battle.spaceTurns=spaceTurns
  function queue(actor,rate=1,count=7,patches=new Map()){
-  const rows=[]
-  Battle.alive().forEach((v,i)=>{
+  const pending=Battle.alive().map((v,i)=>{
    const patch=patches.get(v)||{}
-   const charge='charge' in patch?patch.charge:v.charge
-   forecast(v,actor,rate,count,patch).forEach((at,n)=>rows.push({v,i,n,at,sk:n?null:charge?.sk}))
+   const p={...v,...patch,st:{...v.st,...patch.st},aura:v.aura&&{...v.aura}}
+   if(v===actor)Battle.advance(p,rate)
+   return {p,v,i,n:0}
   })
-  return rows.sort((x,y)=>x.at-y.at||x.i-y.i).slice(0,count)
+  const rows=[]
+  let previous=actor?.next??-Infinity
+  while(pending.length&&rows.length<count){
+   pending.sort((a,b)=>a.p.next-b.p.next||a.i-b.i)
+   spaceTurns(pending.map(e=>e.p),previous)
+   const entry=pending[0],{p,v,i,n}=entry
+   if(!Number.isFinite(p.next))break
+   rows.push({v,i,n,at:p.next,sk:n?null:p.charge?.sk})
+   previous=p.next
+   entry.n++
+   advanceForecast(p)
+  }
+  return rows
  }
  return {once,dial,choices,swap,forecast,queue,compatible,transpose,transposeRate,previewSwap}
 })()

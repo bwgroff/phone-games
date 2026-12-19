@@ -71,7 +71,7 @@ const Live=(()=>{
    const t=list.slice().sort((a,b)=>d(a)-d(b))[0]
    return t&&d(t)<Math.max(42,t.radius*1.65)?t:null
   }
-  return {q,f,title,out,gauge,status,bar,keys,cancel,surface,button,pos,pick,finish,promise,get closed(){return closed}}
+  return {q,f,title,out,gauge,status,bar,keys,cancel,surface,button,pos,pick,finish,promise,signal:abort.signal,get closed(){return closed}}
  }
  // The ordering is the engine's stable sort with the acting unit rescheduled.
  function project(u,t,k,q){
@@ -224,127 +224,124 @@ const Live=(()=>{
   if(lag)result.next=Math.min(t.next+w*lag*(t.E.boss?.55:1),Math.max(t.next,now+w*1.6))
   return result
  }
- // The two rows are a single strip in reading order. Each button refers
- // to a specific occurrence, not just the fighter whose portrait it shows.
+ // Labels and positions both use battle ticks relative to the current cast.
  async function transpose(u){
   const a=D.skills.transpose,ui=plate(u,'transpose')
   const {bar,keys,out,status,button,surface,f}=ui
-  const rows=Initiative.queue(u,1,12),cards=[]
-  const strip=document.getElementById('tl')
-  let first=null,locked=false
-  ui.q('i').style.display='none'
-  Object.assign(ui.q('main').style,{gap:'2px'})
-  out.style.order='3'
-  bar.style.flex=keys.style.flex='1'
-  status.textContent='5 MP'
+  const rows=Initiative.queue(u,1,12),cards=[],images=new Map()
+  const chart=TurnChart.model(u,rows),stamp=TurnChart.stamp
+  const canvas=document.createElement('canvas'),g=canvas.getContext?.('2d')
+  const panel=document.getElementById('bcmd')
   const allowed=(x,y)=>Initiative.compatible(u,x,y)
-  const fee=(x,y)=>Math.round((Initiative.transposeRate(u,x,y)-1)*100)
-  const position=events=>events.findIndex(e=>e.v===u&&!e.n)
-  const slot=i=>i<0?'12+':'#'+(i+1)
-  const origin=position(rows)
-  const portraitFor=v=>v.side==='p'?CombatLab.face(D.state(v).hero):v.icon??(v.icon=GFX.monster(v.E.tpl,v.E.pal,56).toDataURL())
-  function caption(r){
-   const plan=Initiative.previewSwap(u,first,r)
-   const dest=position(plan.rows),extra=fee(first,r)
-   f.live.wait={rate:plan.rate,extra}
-   status.textContent='Nell +'+extra+'% wait'
-   const where=dest===origin?'still '+slot(dest):slot(origin)+' → '+slot(dest)
-   out.textContent='Nell’s next turn · '+where+' · '+(100+extra)+'% of normal wait'
-   return plan
+  const pairs=rows.map(r=>rows.map(s=>allowed(r,s)))
+  // Reserve room for the longest possible delay before drawing any preview.
+  rows.forEach((r,i)=>rows.forEach((s,j)=>{
+   if(!pairs[i][j])return
+   const end=chart.nell-chart.now+Math.abs(r.at-s.at)/2
+   chart.span=Math.max(chart.span,Math.ceil(end/chart.step)*chart.step)
+  }))
+  const label=r=>short(r.v)+(r.sk?' · '+DB.ESKILL[r.sk].name:'')
+  const at=t=>stamp(t-chart.now)
+  const current=()=>chart.first
+  const chartHost=document.createElement('div')
+  surface.style.cssText+=';overflow-y:auto;touch-action:pan-y;cursor:default;background:#081524'
+  chartHost.style.cssText='position:relative;width:100%;touch-action:pan-y'
+  canvas.style.cssText='display:block;width:100%;height:100%;pointer-events:none'
+  chartHost.append(canvas);surface.append(chartHost)
+  ui.q('i').style.display='none'
+  bar.style.cssText='min-height:30px;justify-content:center;align-items:center;font:bold 15px system-ui;color:#ffe2ac'
+  keys.style.cssText='display:grid;place-content:center;text-align:center;font:600 14px system-ui;white-space:pre-line;color:#b9d9ef'
+  out.style.color='#8bf1dc'
+  f.live={type:'swap',u,t:u}
+  let width,height,frame
+  function draw(){
+   if(!g||ui.closed||!chart.valid)return
+   TurnChart.draw(g,chart,width,height,images)
   }
-  function hint(){
-   if(f.live)delete f.live.wait
-   status.textContent=first?'Nell’s extra wait':'5 MP'
-   out.textContent=first?'Hold to preview Nell’s turn · Tap to swap':'Swap two turns · Nell waits half the gap longer'
-  }
-  const upper=()=>Array.from(strip?.children||[]).slice(1)
-  const title=r=>short(r.v)+(r.sk?' · '+DB.ESKILL[r.sk].name:'')
-  function refresh(){
-   f.live={type:'swap',u,t:first?.v||u}
-   hint()
+  function size(){
+   if(ui.closed)return
+   const rect=Battle.canvasRect(),w=Battle.B.W
+   const room=panel.getBoundingClientRect().top-rect.top-4
+   const available=Math.max(Battle.B.H,room)
+   surface.style.height=available+'px'
+   width=w;height=Math.max(available,64+chart.lanes.length*44)
+   chartHost.style.height=height+'px'
+   const dpr=Math.min(3,window.devicePixelRatio||1)
+   canvas.width=Math.round(width*dpr);canvas.height=Math.round(height*dpr)
+   g?.setTransform(dpr,0,0,dpr,0,0)
+   const {x,y}=TurnChart.layout(chart,width,height)
    rows.forEach((r,i)=>{
-    const b=cards[i],chosen=first===r
-    const valid=first?allowed(first,r):rows.some(y=>allowed(r,y))
-    b.disabled=!chosen&&!valid
-    if(i===origin){
-     b.style.opacity='1';b.style.borderColor='#74eee2';b.style.background='#114344'
-    }
-    b.className=chosen?'chosen':r.v.side==='e'?'foe':''
-    b.setAttribute('aria-pressed',String(chosen))
-    b.setAttribute('aria-label','Turn '+(i+1)+' '+title(r)+(first&&valid?' plus '+fee(first,r)+' percent wait':''))
-    b.tag.textContent=i===origin?'Nell '+slot(i):chosen?'✓':first&&valid?'+'+fee(first,r)+'%':(i+1)+' '+(r.sk?icon(r)||'!':'')
-    b.tag.style.color=chosen?'#ffdb82':first&&valid?'#87ffdf':'#fbe5b2'
+    const nearby=rows.filter(s=>s!==r&&s.v===r.v).map(s=>Math.abs(x(r.at)-x(s.at)))
+    const zone=Math.min(46,...nearby)
+    Object.assign(cards[i].style,{left:x(r.at)-zone/2+'px',top:y(r.v)-22+'px',width:zone+'px'})
    })
-   upper().forEach((node,i)=>{
-    node.style.opacity=cards[i]?.disabled?'.48':'1'
-    if(rows[i]===first)node.style.boxShadow='inset 0 0 0 3px #ffda74'
-    else if(!rows[i]?.sk)node.style.boxShadow='none'
+   draw()
+  }
+  function clearPreview(){
+   if(chart.locked)return
+   chart.plan=null;chart.second=null
+   const first=current()
+   status.textContent='5 MP'
+   bar.textContent=first?label(first)+' · tick '+at(first.at):'Tap two points to swap actions'
+   out.textContent=first?'Hold another point to preview · Tap to swap':'Nell waits half the time between the two points'
+   keys.textContent='Nell’s next turn · tick '+at(chart.nell)+'\n'+(first?'Tap your first choice again to clear it.':'Each row is one fighter. Earlier actions are on the left.')
+   draw()
+  }
+  function refresh(){
+   const first=current(),index=rows.indexOf(first)
+   chart.valid=rows.map((r,i)=>first?r===first||pairs[index][i]:pairs[i].some(Boolean))
+   cards.forEach((b,i)=>{
+    b.disabled=!chart.valid[i]
+    b.setAttribute('aria-pressed',String(rows[i]===first))
    })
+   clearPreview()
+  }
+  function preview(r){
+   const first=current()
+   if(ui.closed||chart.locked||!first||!allowed(first,r))return
+   const plan=Initiative.previewSwap(u,first,r)
+   chart.plan=plan;chart.second=r
+   chart.arrival=plan.rows.find(e=>e.v===u)?.at??Initiative.forecast(u,u,plan.rate,1)[0]
+   const gap=Math.abs(first.at-r.at)
+   status.textContent='+'+stamp(gap/2)+' ticks'
+   bar.textContent=short(first.v)+' ⇄ '+short(r.v)+' · '+stamp(gap)+' ticks apart'
+   out.textContent='Nell’s next turn · '+at(chart.nell)+' → '+at(chart.arrival)+' ticks'
+   const slot=rs=>{const i=rs.findIndex(e=>e.v===u);return i<0?'12+':'#'+(i+1)}
+   const before=slot(rows),after=slot(plan.rows)
+   keys.textContent='Half the gap adds '+stamp(gap/2)+' ticks to Nell’s wait.\n'+(before===after?'Nell stays at '+before:'Nell moves from '+before+' to '+after)
+   draw()
   }
   async function choose(r){
-   if(locked||ui.closed||!r||cards[rows.indexOf(r)]?.disabled)return
-   if(!first||first===r){first=first?null:r;refresh();return}
-   if(!allowed(first,r))return
-   locked=true;ui.cancel.disabled=true
-   const plan=caption(r)
-   f.live.other=r.v
-   const motion=!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
-   const ms=motion?620:0
-   // Match each occurrence, including repeated actions by one fighter.
-   // A swap can move Nell past several turns, or add time within one slot.
-   const same=(a,b)=>a.v===b.v&&a.n===b.n
-   const frames=cards.map(b=>{
-    const {left,top}=b.getBoundingClientRect()
-    return {left,top,src:b.face.src}
-   })
-   plan.rows.forEach((event,i)=>{
-    const b=cards[i],j=rows.findIndex(e=>same(e,event)),v=event.v
-    const nell=v===u&&!event.n,selected=same(event,first)||same(event,r)
-    b.disabled=true;b.style.opacity='1'
-    b.className=selected?'chosen':v.side==='e'?'foe':''
-    b.style.background=nell?'#683927':''
-    b.style.borderColor=nell?'#ffc474':''
-    b.tag.textContent=slot(i)+' '+(event.sk?icon(v):'')
-    b.tag.style.color=nell?'#ffc474':'#fff1cb'
-    b.label.textContent=short(v)
-    if(b.face.cloneNode)b.face.src=j<0?portraitFor(v):frames[j].src
-    b.unit=v
-    if(!b.animate)return
-    const dx=j<0?56:frames[j].left-frames[i].left,dy=j<0?0:frames[j].top-frames[i].top
-    b.style.position='relative';b.style.zIndex=nell?'5':selected?'3':'1'
-    b.animate([{transform:'translate('+dx+'px,'+dy+'px)',opacity:j<0?0:1},
-     {transform:'translate('+dx*.5+'px,'+(dy*.5+(nell||selected?-8:3))+'px) scale('+(nell?1.16:1)+')',filter:nell?'brightness(1.9)':'none'},
-     {transform:'none',opacity:1}],{duration:ms,easing:'ease-in-out'})
-   })
-   f.live.wait.start=performance.now()
-   f.live.wait.ms=ms
-   if(!Battle.B.fast&&cards[0].animate)await Battle.sleep(ms+680)
-   ui.finish([first,r])
+   if(chart.locked||ui.closed||!chart.valid[rows.indexOf(r)])return
+   if(!current()||current()===r){chart.first=current()?null:r;refresh();return}
+   preview(r)
+   if(!chart.plan)return
+   chart.locked=true;ui.cancel.disabled=true
+   chart.ms=window.matchMedia?.('(prefers-reduced-motion: reduce)').matches?0:600
+   chart.start=performance.now()
+   const animate=()=>{
+    draw()
+    if(!ui.closed&&performance.now()-chart.start<chart.ms)frame=requestAnimationFrame(animate)
+   }
+   if(g&&!Battle.B.fast){animate();await Battle.sleep(chart.ms+810);cancelAnimationFrame(frame)}
+   ui.finish([current(),r])
   }
   rows.forEach((r,i)=>{
-   const b=button(i<6?bar:keys,''),v=r.v
-   b.style.cssText='display:grid;grid-template-rows:13px minmax(0,1fr) 13px;justify-items:center;overflow:hidden;min-height:44px;padding:0;line-height:1;font-size:11px'
-   const tag=b.tag=document.createElement('b'),img=document.createElement('img'),name=document.createElement('span')
-   img.style.cssText='height:100%;max-width:100%;object-fit:contain;image-rendering:pixelated'
-   b.face=img;b.label=name
-   if(!Battle.B.fast&&img.cloneNode)img.src=portraitFor(v)
-   name.textContent=short(v);name.style.cssText='max-width:100%;white-space:nowrap;text-overflow:ellipsis;overflow:hidden'
-   b.append(tag,img,name)
-   b.onpointerdown=b.onpointerenter=()=>{
-    if(!locked&&first&&allowed(first,r))caption(r)
-   }
-   b.onpointerleave=b.onpointercancel=()=>{if(!locked)hint()}
-   b.unit=v;b.onclick=()=>choose(r);cards.push(b)
+   const b=button(chartHost,'')
+   b.style.cssText='position:absolute;min-height:0;min-width:0;height:44px;border:0;background:transparent;padding:0;touch-action:pan-y;cursor:pointer'
+   b.unit=r.v;b.setAttribute('aria-label',label(r)+' at tick '+at(r.at)+', action '+(i+1))
+   b.onclick=()=>choose(r)
+   b.onpointerdown=b.onpointerenter=()=>preview(r)
+   b.onpointerleave=b.onpointercancel=clearPreview
+   cards.push(b)
   })
-  surface.onpointerdown=e=>{
-   if(e.button!==0)return
-   const i=upper().findIndex(node=>{
-    const b=node.getBoundingClientRect()
-    return e.clientX>=b.left&&e.clientX<=b.right&&e.clientY>=b.top&&e.clientY<=b.bottom
-   })
-   if(i>=0){e.preventDefault();choose(rows[i])}
+  size();refresh()
+  if(g)for(const v of chart.lanes){
+   const img=document.createElement('img')
+   images.set(v,img);img.onload=draw
+   img.src=v.side==='p'?CombatLab.face(D.state(v).hero):v.icon??(v.icon=GFX.monster(v.E.tpl,v.E.pal,56).toDataURL())
   }
-  refresh()
+  window.addEventListener('resize',size,{signal:ui.signal})
   const pair=await ui.promise
   Battle.renderTL()
   if(!pair)return null
@@ -356,7 +353,6 @@ const Live=(()=>{
   if(!Battle.B.fast){AUD.sfx('react');Battle.castFx(u,'holy')}
   return rate
  }
-
  const symbols=['╱','━','╲']
  const slash=(dx,dy)=>Math.abs(dy)<Math.abs(dx)*.48?1:dx*dy<0?0:2
  const charged=t=>t.charge&&DB.ESKILL[t.charge.sk]?.phys
@@ -489,7 +485,7 @@ const Live=(()=>{
  }
  function draw(g){
   const a=F.current()?.live
-  if(!a)return
+  if(!a||a.type==='swap')return
   const p=F.center(a.t),gold='#ffcf70',mint='#72f2ce',red='#ff967d',ink='#0b1425'
   g.save();g.lineCap='round'
   const line=(v,w,color,width)=>{
@@ -503,30 +499,7 @@ const Live=(()=>{
   const glow=a.flash&&performance.now()-a.flash<140?(a.good?mint:red):gold
   const r=a.t.radius+7
   ring(p,r,ink,5);ring(p,r,glow,2)
-  if(a.type==='swap'){
-   // Portrait order alone cannot show a longer wait within the same slot.
-   if(a.wait){
-    const {rate,extra,start,ms}=a.wait
-    const q=ms?clamp((performance.now()-start)/ms):1
-    const x=24,y=Battle.B.H-35,w=Battle.B.W-2*x
-    const normal=w/rate,added=(w-normal)*(1-(1-q)**3)
-    g.save()
-    g.fillStyle='#061224f5';g.fillRect(x-12,y-31,w+24,56)
-    g.font='bold 14px system-ui';g.textAlign='left'
-    g.fillStyle=mint;g.fillText('Nell · normal wait',x,y-10)
-    g.textAlign='right';g.fillStyle=gold;g.fillText('+'+extra+'% extra',x+w,y-10)
-    g.fillStyle='#354258';g.fillRect(x,y,w,10)
-    g.fillStyle=mint;g.fillRect(x,y,normal,10)
-    g.fillStyle=gold;g.fillRect(x+normal,y,added,10)
-    g.fillStyle='#fff';g.fillRect(x+normal-1,y-3,2,16)
-    ring({x:x+normal+added,y:y+5},6,gold,ink)
-    g.restore()
-   }
-   if(a.other){
-    const end=F.center(a.other)
-    line(p,end,ink,6);line(p,end,mint,2);ring(end,a.other.radius+7,mint,3)
-   }
-  }else if(a.type==='clock'){
+  if(a.type==='clock'){
    if(['dial','quickstep','drag','haste','relay','deadhour','overclock'].includes(a.k)){
     // Three actions, evenly scaled in time. Hollow marks show the
     // original schedule. Colored marks show the proposed schedule.

@@ -63,8 +63,11 @@ const Battle = {
   /* ---------------- main loop ---------------- */
   async loop() {
     const B = this.B;
+    let previous = -Infinity;
     while (!B.result) {
       const order = this.alive().sort((a, b) => a.next - b.next), u = order[0];
+      this.spaceTurns?.(order, previous);
+      previous = u.next;
       B.actor = u; B.turns++; this.renderTL(); this.renderParty();
       const skip = await this.turnStart(u);
       if (this.checkEnd()) break;
