@@ -1,0 +1,397 @@
+// Shared touch surface for the initiative strip and live sword techniques.
+// Only the action's commit step touches MP, health or the battle clock.
+const Live=(()=>{
+ const F=FieldLab,D=Disciplines
+ const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x))
+ const clock={
+  dial:'Push one enemy back up to 50% of a turn.',
+  drag:'Strike and slow an enemy for two turns.',
+  quickstep:'Pull an ally forward. Target Nell to shorten her own wait.',
+  stall:'Pull to the gold mark to cancel a charge. A short pull delays it.',
+  deadhour:'Heavy hit. Push one enemy back up to 85%.',
+  haste:'Speed up an ally for three turns.',
+  overclock:'Haste and +25% attack for three turns.',
+  relay:'Send an ally to the front and restore 6 MP.',
+  rewind:'Restore the last hit, up to half the target’s HP.',
+  unwind:'Remove ailments and restore 12% HP.',
+  temporalanchor:'Let an ally survive one lethal hit.',
+  age:'Break one enemy’s armor for three turns.',
+  flashpoint:'Strike a foe and hasten Nell.',
+  backlash:'Strike a foe and return the damage of Nell’s last hit.'
+ }
+ const blade={
+  duel:['edge','Match three strokes. Two delay, three interrupt.'],
+  pierce:['point','Hit the opening to pierce armor.'],
+  disarm:['edge','Match two strokes to weaken attacks.'],
+  expose:['point','Hit three openings to break armor.'],
+  challenge:['ring','Parry once to provoke two attacks.'],
+  reversal:['ring','Return the HP lost since your last action.'],
+  bladecatch:['ring','Parry twice to turn a physical charge against its user.'],
+  rush:['chain','Alternate sides twice for +2 Momentum.'],
+  flurry:['chain','Alternate four times. A miss ends the chain.'],
+  pursuit:['chain','Alternate three times. Chain kills into new targets.'],
+  recklesscharge:['mash','Ten taps in two seconds. Leaves you exposed.']
+ }
+ const info=k=>clock[k]?'Timeline · '+clock[k]:blade[k]?'Live · '+blade[k][1]:null
+ const active=(u,k)=>F.current()&&!Battle.B.fast&&!Battle.B.auto&&!Game.auto&&!Game.opts?.assist&&D.owns(u,k)&&!D.blocked(u,D.skills[k])
+ const icon=t=>({quake:'◆',hunt:'◎',rushline:'▲'})[t.charge?.sk]||''
+ const short=t=>t.name.replace('Commander','Cmdr').replace('Brine Regent','Regent').replace('Scavenger','Claw')
+ function plate(u,k){
+  const b=Battle.B,f=F.current(),cmd=document.getElementById('bcmd')
+  const el=document.createElement('div'),root=el.attachShadow({mode:'open'})
+  cmd.replaceChildren(el);cmd.scrollTop=0
+  el.style.cssText='display:block;height:100%;touch-action:none'
+  root.innerHTML='<style>*{box-sizing:border-box}main{height:100%;display:flex;flex-direction:column;gap:4px;color:#f7ecca;font:14px system-ui;user-select:none;-webkit-user-select:none}header,nav,section{display:flex;align-items:stretch;gap:4px}header{align-items:center}strong{font:18px Georgia;color:#ffde9a}button{cursor:pointer;min-width:0;flex:1;border-radius:6px;background:#192f43;border:1px solid #59768b;color:inherit;min-height:44px;font:600 clamp(11px,3vw,14px) system-ui;touch-action:none;padding:2px}button[aria-pressed=true]{border-color:#ffda74;background:#654625}button:disabled{opacity:.4}button b,button small{display:block}button small{font-size:11px;color:#b5e6e3}header button{margin-left:auto;flex:none;padding:0 12px;background:#201e2f;color:#ffc596}section{flex:1}nav{min-height:44px;gap:2px}nav button{font-size:11px;overflow:hidden;padding:0;line-height:1.15}nav button[aria-disabled=true]{opacity:.68}em{font:600 13px system-ui;color:#97eddd}output{text-align:center;font:13px/1.15 system-ui;min-height:17px}i{height:5px;border-radius:4px;background:#30445d;display:block}i b{height:100%;display:block;background:#84e3da;border-radius:4px}button.hot{background:#72502b;border-color:#fbc872}button.foe{background:#452938;border-color:#a16771}button.chosen{background:#79522b;border-color:#ffdc89}</style><main><header><strong></strong><em></em><button>Cancel</button></header><nav></nav><output></output><i><b></b></i><section></section></main>'
+  const q=s=>root.querySelector(s),title=q('strong'),out=q('output'),gauge=q('i b'),status=q('em'),bar=q('nav'),keys=q('section'),cancel=q('header button')
+  title.textContent=D.skills[k].name
+  const surface=document.createElement('div')
+  surface.style.cssText='position:fixed;touch-action:none;z-index:212;cursor:crosshair;user-select:none;-webkit-user-select:none'
+  const size=()=>{
+   const r=Battle.canvasRect()
+   Object.assign(surface.style,{left:r.left+'px',top:r.top+'px',width:b.W+'px',height:b.H+'px'})
+  }
+  size();document.body.append(surface)
+  const abort=new AbortController()
+  let resolve,closed=false
+  const promise=new Promise(ok=>resolve=ok)
+  function finish(v){
+   if(closed)return
+   closed=true;abort.abort();surface.remove();el.remove();delete f.live
+   resolve(v)
+  }
+  cancel.onclick=()=>finish(null)
+  window.addEventListener('keydown',e=>{if(e.key==='Escape'&&!cancel.disabled)finish(null)},{signal:abort.signal})
+  window.addEventListener('resize',size,{signal:abort.signal})
+  function button(row,label){
+   const btn=document.createElement('button');btn.textContent=label;row.append(btn);return btn
+  }
+  const pos=e=>{const r=surface.getBoundingClientRect();return {x:e.clientX-r.left,y:e.clientY-r.top}}
+  function pick(e,list){
+   const p=pos(e),d=t=>Math.hypot(F.center(t).x-p.x,F.center(t).y-p.y)
+   const t=list.slice().sort((a,b)=>d(a)-d(b))[0]
+   return t&&d(t)<Math.max(42,t.radius*1.65)?t:null
+  }
+  return {q,f,title,out,gauge,status,bar,keys,cancel,surface,button,pos,pick,finish,promise,get closed(){return closed}}
+ }
+ // The ordering is the engine's stable sort with the acting unit rescheduled.
+ function project(u,t,k,q){
+  const skill=D.skills[k],rate=skill.drill?.3+1.15*q:1
+  const fast=skill.drill&&q>=.9?.25:0
+  const next=Battle.alive().map((v,i)=>({v,i,next:v.next,st:{...v.st},charge:v.charge}))
+  const self=next.find(e=>e.v===u),unit=next.find(e=>e.v===t)
+  const change=shift(u,t,k,q)
+  if(change.haste)unit.st.haste=3
+  if(change.slow)unit.st.slow=2
+  if(change.interrupt)unit.charge=null
+  if(k==='flashpoint')self.st.haste=2
+  unit.next=change.next
+  const recovery=rate*(1-Math.max(fast,change.quick||0))
+  for(const row of next)row.wait=Battle.wait({...row.v,st:row.st})
+  self.next+=self.wait*recovery
+  const events=[]
+  for(let i=0;i<8;i++){
+   next.sort((a,b)=>a.next-b.next||a.i-b.i)
+   const row=next[0]
+   events.push({v:row.v,at:row.next,tag:icon(row)})
+   row.charge=null;row.next+=row.wait
+  }
+  return {events,change,rate,recovery,q,t,k,u}
+ }
+ const strength=distance=>.35+.65*clamp(distance/84)
+ async function timeline(u,k){
+  const a=D.skills[k],list=D.targets(a,u),ui=plate(u,k)
+  const {bar,keys,out,gauge,status,surface,f,finish,button}=ui
+  ui.q('nav').setAttribute('aria-label','Upcoming actions after casting')
+  const start=Battle.alive().filter(v=>v!==u).sort((l,r)=>l.next-r.next)
+  const first=list.find(t=>t.charge)||start.find(t=>list.includes(t))||list[0]
+  let grab,view
+  const controls=[]
+  let lastOrder=''
+  const detail=t=>{
+   if(k==='rewind')return '+'+Math.min(t.mhp-t.hp,Math.round(Math.min(t.mhp*.5,Math.max(t.mhp*.08,t.lastLoss||0))))+' HP'
+   if(k==='unwind')return '+'+Math.min(t.mhp-t.hp,Math.round(t.mhp*.12))+' HP'
+   if(k==='temporalanchor')return t.lifeGuard?'Anchored':'Save at 1 HP'
+   if(t.charge)return icon(t)+' '+DB.ESKILL[t.charge.sk].name
+   return t.side==='e'?t.hp+' HP':t.hp+'/'+t.mhp
+  }
+  const cards=Array.from({length:6},()=>button(bar,''))
+  function show(t,q){
+   view=project(u,t,k,q)
+   f.live={type:'clock',...view}
+   const strip=document.getElementById('tl')
+   const order=view.events.map(e=>e.v.side+(e.v.slot??e.v.id)+e.tag).join('/')+t.name
+   if(strip&&grab&&order!==lastOrder){
+    lastOrder=order
+    const icons=new Map()
+    for(const row of Battle.alive())if(row.side==='e')icons.set(row,row.icon??(row.icon=GFX.monster(row.E.tpl,row.E.pal,56).toDataURL()))
+    for(const [i,node] of Array.from(strip.children).entries()){
+     const e=view.events[i];if(!e)continue
+     const v=e.v
+     node.className='turn'+(v.side==='e'?' enemy':'')
+     node.title=v.name
+     const img=node.querySelector('img')
+     if(img)img.src=icons.get(v)||CombatLab.face(D.state(v).hero)
+     node.querySelector('b')?.remove()
+     if(e.tag){const mark=document.createElement('b');mark.textContent=e.tag;node.append(mark)}
+     node.style.boxShadow=v===t?'inset 0 0 0 2px #ffca60':'none'
+    }
+   }
+   const c=view.change
+   status.textContent=a.drill?'Nell · '+Math.round(view.recovery*100)+'% wait':a.mp+' MP'
+   gauge.style.width=q*100+'%';gauge.style.background=q>=.9?'#ffcd68':'#83e1da'
+   if(k==='stall')ui.q('i').style.background='linear-gradient(to right,#30445d 70%,#ffc567 70%)'
+   const steps=(c.next-t.next)/Battle.wait(t)
+   const text=c.interrupt?'Interrupt':c.quick?'−'+Math.round(c.quick*100)+'% wait':Math.abs(steps)>.001?(steps>0?'+':'−')+Math.round(100*Math.abs(steps))+'% wait':detail(t)
+   out.textContent=grab?short(t)+' · '+text+(a.drill?' · '+Math.round(100*q)+'% power':''):a.drill?'Tap for speed · Drag farther for power':'Hold to preview · Release to cast'
+   cards.forEach((btn,i)=>{
+    const e=view.events[i]
+    btn.className=e.v===t?'chosen':e.v.side==='e'?'foe':''
+    btn.textContent=''
+    const index=document.createElement('small');index.textContent=(i+1)+' '+e.tag
+    btn.append(index,short(e.v))
+    btn.unit=e.v;btn.setAttribute('aria-disabled',String(!list.includes(e.v)))
+   })
+   controls.forEach(btn=>btn.setAttribute('aria-pressed',btn.unit===t))
+  }
+  const move=e=>{
+   if(!grab||e.pointerId!==grab.id)return
+   const back=ui.cancel.getBoundingClientRect()
+   grab.cancel=!Battle.B.fast&&e.clientX>=back.left&&e.clientX<=back.right&&e.clientY>=back.top&&e.clientY<=back.bottom
+   if(grab.cancel){out.textContent='Release to cancel';return}
+   const d=Math.hypot(e.clientX-grab.x,e.clientY-grab.y)
+   show(grab.t,a.drill?strength(d):1)
+  }
+  function bind(el){
+   el.onpointerdown=e=>{
+    if(grab||e.button!==0)return
+    let t=el===surface?ui.pick(e,list):el.unit
+    if(el===surface){
+     const strip=document.getElementById('tl')
+     const i=strip?Array.from(strip.children).findIndex(cell=>{
+      const r=cell.getBoundingClientRect()
+      return e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom
+     }):-1
+     if(i>=0)t=Warnings.queue()[i]?.u
+    }
+    if(!t||!list.includes(t))return
+    e.preventDefault();el.setPointerCapture(e.pointerId)
+    grab={id:e.pointerId,t,x:e.clientX,y:e.clientY};move(e)
+   }
+   el.onpointermove=move
+   el.onpointerup=e=>{
+    if(!grab||e.pointerId!==grab.id)return
+    move(e);const abort=grab.cancel;grab=null;finish(abort?null:view)
+   }
+   el.onpointercancel=el.onlostpointercapture=e=>{if(grab?.id===e.pointerId)finish(null)}
+   if(el!==surface)el.onclick=e=>{if(!e.detail&&list.includes(el.unit))finish(project(u,el.unit,k,1))}
+  }
+  for(const t of list){
+   const btn=button(keys,short(t)),desc=document.createElement('small')
+   desc.textContent=detail(t);btn.append(desc);btn.unit=t;controls.push(btn);bind(btn)
+  }
+  for(const btn of cards)bind(btn)
+  bind(surface);show(first,a.drill?.35:1)
+  const plan=await ui.promise
+  Battle.renderTL()
+  if(!plan)return null
+  return commit(plan)
+ }
+ async function commit({u,t,k,q,rate}){
+  const a=D.skills[k]
+  if(!D.owns(u,k)||D.blocked(u,a)||!D.targets(a,u).includes(t))return null
+  Battle.clearCmd()
+  u.mp-=D.cost(u,a)
+  if(!Battle.B.fast){AUD.sfx('react');Battle.castFx(u,'holy');Battle.setPose(u,'cast',340)}
+  const move=shift(u,t,k,q)
+  await a.use(u,t,q)
+  // Only change remaining time when the relevant status was newly applied.
+  if(!t.ko&&(move.haste||move.slow))t.next=move.next
+  D.emit('after',u,t,a,q)
+  return rate
+ }
+ function shift(u,t,k,q){
+  const w=Battle.wait(t),now=u.next
+  const result={next:t.next}
+  if(k==='haste'||k==='overclock'||(k==='relay'&&t===u)){
+   result.haste=true
+   if(!t.st.haste)result.next=now+Math.max(0,t.next-now)*.6
+  }
+  if(k==='drag'){
+   result.slow=true
+   if(!t.st.slow)result.next=now+Math.min(Math.max(0,t.next-now)*1.6,Math.max(1.6*w,t.next-now))
+  }
+  if(k==='quickstep'){
+   if(u===t)result.quick=q*.5
+   else result.next=Math.max(now,t.next-.8*q*w)
+  }
+  if(k==='relay'&&u!==t)result.next=now
+  if(k==='stall'&&q>=.7)result.interrupt=!!t.charge
+  const lag=k==='dial'?.5*q:k==='deadhour'?.85*q:k==='stall'&&q<.7?.3:0
+  if(lag)result.next=Math.min(t.next+w*lag*(t.E.boss?.55:1),Math.max(t.next,now+w*1.6))
+  return result
+ }
+ const symbols=['╱','━','╲']
+ const slash=(dx,dy)=>Math.abs(dy)<Math.abs(dx)*.48?1:dx*dy<0?0:2
+ const charged=t=>t.charge&&DB.ESKILL[t.charge.sk]?.phys
+ function opening(t,i){
+  const p=F.center(t)
+  return {x:clamp(p.x+[-24,24,0][i],25,Battle.B.W-25),y:clamp(p.y+(i===2?19:-14),74,Battle.B.H-26)}
+ }
+ function bladeUI(u,k,fixed){
+  const list=D.enemy().filter(v=>k!=='bladecatch'||charged(v))
+  if(!list.length)return Promise.resolve(null)
+  const ui=plate(u,k),{button,keys,bar,status,out,surface,finish,f}=ui
+  const [type]=blade[k],total=D.skills[k].pattern.length
+  const t=fixed||list.find(charged)||list.slice().sort((a,b)=>a.hp-b.hp)[0]
+  const a=f.live={type,t,u,k,hits:0,index:0,total,phase:0,trail:null,seq:[]}
+  const n=type==='edge'||type==='point'?3:type==='chain'?2:1
+  for(let i=0;i<total;i++){
+   let value=Math.floor(Math.random()*3)
+   if(type==='point'&&i&&value===a.seq[i-1])value=(value+1)%3
+   a.seq.push(value)
+  }
+  const duration=(type==='ring'?1180:type==='mash'?2000:type==='chain'?880:1300)*(D.owns(u,'steadyhand')?1.25:1)
+  let at=0,locked=false,last=-1,held=null
+  const btns=[],targets=[]
+  const now=()=>performance.now()
+  function refresh(){
+   a.cue=type==='chain'?(last<0?-1:1-last):a.seq[a.index]
+   status.textContent=a.hits+' / '+total
+   out.textContent=type==='ring'?'◎':type==='mash'?'✦':type==='chain'?(a.cue<0?'◀　▶':a.cue?'▶':'◀'):type==='point'?['↖','↗','↓'][a.cue]:symbols[a.cue]
+   btns.forEach((b,i)=>b.className=(type==='chain'&&(a.cue<0||i===a.cue))||type==='point'&&a.cue===i?'hot':'')
+   for(const b of targets){b.className=b.unit===a.t?'chosen':'foe';b.disabled=locked||!!fixed}
+  }
+  function lock(){
+   if(locked)return
+   locked=true;ui.cancel.disabled=true
+   if(!at)at=now()
+   refresh()
+  }
+  const end=()=>finish({t:a.t,hits:a.hits,total})
+  function answer(v,miss=false){
+   if(ui.closed)return
+   lock()
+   const stamp=now(),phase=(stamp-at)/duration
+   const ok=!miss&&phase<=1&&(type==='ring'?Math.abs(phase-.76)<=.155:type==='mash'||(type==='chain'?v!==last:v===a.cue))
+   a.flash=stamp;a.good=ok
+   if(ok){a.hits++;last=v}
+   AUD.sfx(ok?'cursor':'cancel')
+   if(type==='mash'){if(a.hits===total||phase>=1)end();return}
+   if(!ok&&k==='flurry'){end();return}
+   if(++a.index>=total){end();return}
+   at=stamp;a.phase=0;refresh()
+  }
+  function select(v){
+   if(locked||fixed)return
+   a.t=v;at=type==='ring'?now():0;a.phase=0;refresh()
+  }
+  for(const v of list){
+   const b=button(bar,short(v)),sub=document.createElement('small')
+   sub.textContent=icon(v)+' '+v.hp+' HP';b.append(sub);b.unit=v
+   b.onclick=()=>select(v);targets.push(b)
+  }
+  const caps=type==='edge'?symbols:type==='point'?['↖','↗','↓']:type==='chain'?['◀','▶']:type==='ring'?['◎']:['✦']
+  for(let i=0;i<n;i++){
+   const btn=button(keys,caps[i]);btn.style.font='bold 29px/1 system-ui'
+   btn.setAttribute('aria-label',type==='ring'?'Parry':type==='mash'?'Strike':caps[i])
+   btn.onpointerdown=e=>{if(e.button===0){e.preventDefault();answer(i)}}
+   btn.onclick=e=>{if(!e.detail)answer(i)}
+   btns.push(btn)
+  }
+  surface.onpointerdown=e=>{
+   if(held||e.button!==0)return
+   e.preventDefault()
+   const p=ui.pos(e),v=ui.pick(e,list)
+   if(type==='point'){
+    const mark=opening(a.t,a.cue)
+    if(Math.hypot(p.x-mark.x,p.y-mark.y)<=27)return answer(a.cue)
+   }
+   if(!locked&&!fixed&&v&&v!==a.t&&type!=='edge'){select(v);return}
+   if(type==='edge'){
+    surface.setPointerCapture(e.pointerId)
+    held={id:e.pointerId,p};a.trail=[p,p];return
+   }
+   if(type==='chain')answer(p.x<F.center(a.t).x?0:1)
+   else answer(0,type==='point')
+  }
+  surface.onpointermove=e=>{if(e.pointerId===held?.id)a.trail=[held.p,ui.pos(e)]}
+  surface.onpointerup=e=>{
+   if(e.pointerId!==held?.id)return
+   const p=ui.pos(e),dx=p.x-held.p.x,dy=p.y-held.p.y
+   held=null;a.trail=null
+   if(Math.hypot(dx,dy)>15)answer(slash(dx,dy))
+   else{const v=ui.pick(e,list);if(v)select(v)}
+  }
+  surface.onpointercancel=surface.onlostpointercapture=e=>{if(e.pointerId===held?.id){held=null;a.trail=null}}
+  function tick(){
+   if(ui.closed)return
+   if(at){
+    a.phase=clamp((now()-at)/duration)
+    if(a.phase>=1){
+     if(type==='mash')return end()
+     if(!locked&&type==='ring'){at=now();a.phase=0}
+     else answer(-1,true)
+    }
+   }
+   ui.gauge.style.width=(type==='mash'?a.hits/total:1-a.phase)*100+'%'
+   if(type==='ring')btns[0].className=Math.abs(a.phase-.76)<=.155?'hot':''
+   requestAnimationFrame(tick)
+  }
+  if(type==='ring')at=now()
+  refresh();tick()
+  return ui.promise
+ }
+ function draw(g){
+  const a=F.current()?.live
+  if(!a)return
+  const p=F.center(a.t),gold='#ffcf70',mint='#72f2ce',red='#ff967d',ink='#0b1425'
+  g.save();g.lineCap='round'
+  const line=(v,w,color,width)=>{
+   g.beginPath();g.moveTo(v.x,v.y);g.lineTo(w.x,w.y);g.strokeStyle=color;g.lineWidth=width;g.stroke()
+  }
+  const ring=(v,r,color,width,fill)=>{
+   g.beginPath();g.arc(v.x,v.y,r,0,Math.PI*2)
+   if(fill){g.fillStyle=fill;g.fill()}
+   g.strokeStyle=color;g.lineWidth=width;g.stroke()
+  }
+  const glow=a.flash&&performance.now()-a.flash<140?(a.good?mint:red):gold
+  const r=a.t.radius+7
+  ring(p,r,ink,5);ring(p,r,glow,2)
+  if(a.type==='clock'){
+   const color=a.t.side==='e'?red:mint,sign=a.t.side==='e'?1:-1
+   const v=F.center(a.u)
+   line(v,p,color+'66',2)
+   for(let i=0;i<24;i++){
+    const angle=i*Math.PI/12,x=Math.cos(angle),y=Math.sin(angle)
+    line({x:p.x+x*(r+2),y:p.y+y*(r+2)},{x:p.x+x*(r+(i%3?5:9)),y:p.y+y*(r+(i%3?5:9))},i/24<a.q?color:'#6d7c8c',2)
+   }
+   const theta=sign*a.q*5.3
+   line(p,{x:p.x+Math.sin(theta)*r*.85,y:p.y-Math.cos(theta)*r*.85},color,3)
+   ring(p,3,ink,1,gold)
+  }else if(a.type==='point'){
+   const v=opening(a.t,a.cue)
+   ring(v,17,ink,5,'#091628ce');ring(v,17,mint,2);ring(v,8,gold,2);ring(v,3,gold,2,gold)
+  }else if(a.type==='edge'){
+   const v={x:p.x,y:Math.max(70,p.y-r-24)}
+   ring(v,20,glow,2,ink)
+   const dy=[14,0,-14][a.cue],dx=dy?11:15
+   line({x:v.x-dx,y:v.y+dy},{x:v.x+dx,y:v.y-dy},glow,4)
+   if(a.trail){line(...a.trail,ink,7);line(...a.trail,mint,4)}
+  }else if(a.type==='ring'){
+   const ok=Math.abs(a.phase-.76)<=.155
+   ring(p,r+(.76-a.phase)*55,ok?gold:'#abdce9',ok?5:2)
+  }else if(a.type==='chain'){
+   for(const d of [-1,1])if(a.cue<0||a.cue===(d+1)/2){
+    const x=clamp(p.x+(r+8)*d,10,Battle.B.W-10)
+    for(const yy of [-8,8])line({x:x-d*7,y:p.y+yy},{x,y:p.y},gold,4)
+   }
+  }else if(a.type==='mash'){
+   for(let i=0;i<a.total;i++){
+    const th=i*Math.PI*2/a.total
+    ring({x:p.x+Math.sin(th)*r,y:p.y-Math.cos(th)*r},4,ink,1,i<a.hits?mint:'#636878')
+   }
+  }
+  g.restore()
+ }
+ return {clock,blade,active,info,shift,strength,project,commit,timeline,bladeUI,slash,draw}
+})()

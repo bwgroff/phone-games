@@ -147,12 +147,17 @@ async function test(assert){
  assert.equal(flats.resume.wave,1)
  const stop=await L.run(flats,false)
  assert.equal(stop.history.length,1)
+ firstExit=false
+ const separate=await L.run(X.settings('clock'),false)
+ assert.equal(separate.history.length,0)
+ assert.equal(X.settings('resume-clock').resume.wave,1)
  const restart=X.settings('resume')
  assert.equal(restart.resume.wave,2)
  const end=await L.run(restart,false)
  assert.ok(retry)
  assert.equal(end.history.length,7)
  assert.equal(X.settings('resume'),null)
+ assert.equal(X.settings('resume-clock').resume.wave,1)
  Object.assign(global,native);Battle.start=original
  console.log('Camp UI, exit, resume, equipment, defeat, retry and completion passed.')
 }

@@ -100,6 +100,12 @@
  }
  const prism=CampaignRoster.skills.get('prism')
  if(prism){prism[0]='Split Beam';prism[1]='Aim three rays. Two blind, three pierce.'}
+ const classicTrial=trial
+ trial=async function(u,t,id,mode=0){
+  if(id!=='duel'||mode||!Battle.B?.opts?.spatial||Battle.B.fast||Game.opts?.assist)return classicTrial(u,t,id,mode)
+  const result=await Live.bladeUI(u,'duel',t)
+  return result?{hits:result.hits,mode}:null
+ }
  const art=perform,brew=brewCommand
  perform=async function(u,k,auto){
   if(auto||!Battle.B.opts.spatial||k!=='prism')return art(u,k,auto)

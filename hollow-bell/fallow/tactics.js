@@ -21,6 +21,8 @@ const Tactics=(()=>{
  })
  function description(a){
   if(!a.mp)return a.text
+  const live=Live.info(a.id)
+  if(live)return live+'<br>'+a.text
   const m=F.moves[a.id]
   if(m)return 'Field · '+m[1]+'<br>Classic · '+a.text
   return (['riposte','massprovocation','perfectcounter','bladecatch'].includes(a.id)?'Counter · ':a.pattern||a.drill?'Drill · ':'Direct · ')+a.text

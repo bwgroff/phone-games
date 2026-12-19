@@ -180,6 +180,7 @@ const CombatLab=(()=>{
   const l=prepare(c)
   if(!sim)l.grade=.7
   if(ready)ready()
+  if(c.scenario)return Trials.run(c,l,sim,encounter)
   if(c.road)return Expedition.run(c,l,sim,encounter)
   for(let wave=1;wave<=c.waves;wave++){
    const {form,opts}=encounter(c,l,sim,wave)
@@ -210,6 +211,12 @@ const CombatLab=(()=>{
  .cast button{padding:6px;position:relative;font:16px Georgia}
  canvas{display:block;margin:0 auto;width:46px;height:69px;image-rendering:pixelated}
  .cast span{position:absolute;top:4px;left:6px;color:#ffdc98;font:13px system-ui}
+ .trials button{display:grid;grid-template-columns:47px 1fr;gap:8px;align-items:center;text-align:left;width:100%;background:linear-gradient(100deg,#1d3845,#132335);border-color:#405e72}
+ .trials{display:grid;gap:7px;margin:10px 0;grid-template-columns:repeat(auto-fit,minmax(min(100%,296px),1fr))}
+ .trials strong{display:block;color:#ffdfaa;font:19px Georgia;margin:3px 0}
+ .trials canvas{pointer-events:none}
+ .trials small{line-height:1.25}
+ .results summary{padding:6px 0;cursor:pointer;color:#9de3d1}
  .controls,article{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
  #drills button{text-align:left}#drills small{display:block;margin-top:4px;line-height:1.35}
  .controls label{font-size:13px;color:#c3d9dd}.controls select{font-size:15px}
@@ -288,10 +295,11 @@ const CombatLab=(()=>{
     const a=D.skills[k],owned=D.has(s,k),locked=j>s.ranks[i]||j===s.ranks[i]&&D.spent(s)>=s.limit
     return '<section class="'+(owned?'lit':'')+'"><em>'+(j<0?'Free':j+1)+' · '+(a.price?'Stock':a.mp?a.mp+' MP':'Passive')+'</em><b>'+a.name+'</b><small>'+Tactics.description(a)+'</small><div>'+
      (j<0?'':'<button data-pick="'+j+'-'+n+'" '+(locked?'disabled':'')+'>'+(owned?'✓ Refund '+(s.ranks[i]-j):j<s.ranks[i]?'Swap':locked?'Locked':'Learn')+'</button>')+
+     (Trials.playable(k)?'<button data-scene="'+id+'/'+k+'">Try live</button>':'')+
      (a.pattern||a.drill?'<button data-drill="'+k+'">Drill</button>':'')+'</div></section>'
    }
    const levels=Array.from({length:15},(_,i)=>i+1)
-   root.innerHTML='<style>'+styles+'</style><main><header><h1>Combat lab</h1><a href="?">‹ Title</a></header>'+result+Expedition.panel()+
+   root.innerHTML='<style>'+styles+'</style><main><header><h1>Combat lab</h1><a href="?">‹ Title</a></header>'+result+Trials.panel()+Expedition.panel()+
     '<details id="formation" '+(fieldOpen?'open':'')+'><summary>Formation trial · Full battle menu</summary>'+
     '<label>Party and skills<select id="fieldTeam"><option>Orin, Linn & Rook · Trial builds</option><option '+(customField?'selected':'')+'>My builds · '+team.map(k=>H[k].name).join(', ')+'</option></select></label>'+
     '<p>Choose a formation. For aimed moves, drag on the field or pad and release. Slide off to cancel.</p><div class="cast">'+
@@ -315,7 +323,7 @@ const CombatLab=(()=>{
     '<h3>Other previews</h3><a href="?trees=musician&classic=1">Original practice room and supporting cast →</a></main>'+
     '<footer><small>'+team.map(k=>H[k].name).join(' · ')+'<br>'+formations[c.form][0]+(c.form===dummyIndex?'':' × '+c.waves)+'</small><button data-act="fight">Fight</button></footer>'
    for(const canvas of root.querySelectorAll('canvas')){
-    const hero=H[canvas.parentElement.dataset.hero]
+    const hero=H[canvas.parentElement.dataset.hero||canvas.dataset.who]
     canvas.getContext('2d').drawImage(ValeArt.hero(hero.sprite,0,0,null,0),0,0,96,144)
    }
    q('#formation').ontoggle=e=>{if(e.target.isConnected)fieldOpen=e.target.open}
@@ -342,6 +350,7 @@ const CombatLab=(()=>{
    if(d.act==='solo')c.team=[id]
    if(d.act==='reset'){c=config();id='duelist';result=''}
    if(d.act==='dummy')return fight({...c,team:[id],form:dummyIndex,waves:1})
+   if(d.scene)return fight(Trials.settings(d.scene))
    if(d.road){
     const settings=Expedition.settings(d.road,c)
     if(settings)return fight(settings)
@@ -378,14 +387,14 @@ const CombatLab=(()=>{
    panel.style.display='none'
    const exit=document.createElement('button')
    exit.textContent='Exit lab fight';exit.style.cssText='position:fixed;right:5px;top:calc(53px + env(safe-area-inset-top));z-index:230;background:#132033;color:#ffda92;font-size:12px;padding:8px'
-   exit.onclick=()=>location.href='?trees='+id+'&resume=1'+(settings.road?'&gauntlet=1':settings.field!=null?'&field=1':'')
+   exit.onclick=()=>location.href='?trees='+id+'&resume=1'+(settings.scenario?'&trials=1':settings.road?'&gauntlet=1':settings.field!=null?'&field=1':'')
    document.body.append(exit)
    try{
     music.activate();AUD.unlock();Game.autoBattle=false
     const l=await run(settings,false,()=>{
      Watch.show(images.street,images)
     })
-    result='<div class="results">'+(settings.road?'The Salt Road':settings.field!=null?FieldLab.layouts[settings.field][0]:'')+l.history.map(r=>'<small>'+r.wave+' · '+(r.result==='win'?'Victory':'Defeat')+' · '+r.turns+' turns · '+r.hp+'% HP · '+r.mp+' MP · '+r.potions+' potions</small>').join('')+'</div>'
+    result=settings.scenario?Trials.summary(settings,l):settings.road?Expedition.summary(l):'<div class="results">'+(settings.field!=null?FieldLab.layouts[settings.field][0]:'')+l.history.map(r=>'<small>'+r.wave+' · '+(r.result==='win'?'Victory':'Defeat')+' · '+r.turns+' turns · '+r.hp+'% HP · '+r.mp+' MP · '+r.potions+' potions</small>').join('')+'</div>'
    }catch(err){console.error(err);result=esc(err.message)}
    finally{exit.remove();Watch.hide({});host.hidden=true;panel.style.display='block';busy=false;render();panel.scrollTop=0}
   }
@@ -396,6 +405,6 @@ const CombatLab=(()=>{
    if(params.has('drill'))practice(params.get('drill'))
   }
  }
- return {catalog,config,prepare,encounter,run,open,formations,dummyIndex}
+ return {face,catalog,config,prepare,encounter,run,open,formations,dummyIndex}
 })()
 

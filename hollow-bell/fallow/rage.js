@@ -34,7 +34,7 @@
  [P('hunt','Hunt','Deal 40% extra physical damage to bleeding foes.'),P('desperate','Cornered','Below 35% HP take 30% less damage.')],
  A('Final Hunger',15,'Deal 230% plus up to 400% for missing HP. Restore 25% HP.','foe',async(u,t)=>{await physical(u,t,2.3+4*(1-u.hp/u.mhp));heal(u,.25*u.mhp)},3.6)
  ])
- hero('berserker','Berserker','tallis',['Rage','Onslaught','Bloodletting'],'Fury · Taking damage builds Rage, up to 5. At 3 or more, incoming hits also build Momentum if you trained Onslaught.',[610,36,92,35,20,17,21],[howl])
+ hero('berserker','Berserker','berserker',['Rage','Onslaught','Bloodletting'],'Fury · Taking damage builds Rage, up to 5. At 3 or more, incoming hits also build Momentum if you trained Onslaught.',[610,36,92,35,20,17,21],[howl])
  D.heroes.berserker.resource=u=>'Rage '+(u.rage||0)+'/5'
  for(const id of ['bloodprice','cleavesoul','transfusion']){
   const a=D.skills[id],rate={bloodprice:.12,cleavesoul:.18,transfusion:.15}[id]

@@ -44,6 +44,21 @@ const Detail=(()=>{
    c.scale(1,-.25);c.globalAlpha=.19;c.drawImage(images.relics,0,0,1254,716,-w/2,-w*.57,w,w*.57);c.restore()
   }
   ValeArt.hero=function(id,d,f,pose,t){
+   if((id==='mira'||id==='berserker')&&imgs.hours){
+    const row=Number(id==='berserker'),stride=pose?pose==='attack':!!f
+    const col=d<2?d?3:0:stride?1:2
+    const key=[id,col,d===3,pose,!!f].join()
+    if(frames.has(key))return frames.get(key)
+    const [a,g]=GFX.canvas(48,pose?39:72)
+    g.imageSmoothingEnabled=true;g.imageSmoothingQuality='high'
+    if(!pose)g.scale(2,2)
+    g.translate((pose?24:12)-(pose==='attack'?3:0),(pose?38:35)-(f?1:0))
+    if(d===3)g.scale(-1,1)
+    if(pose==='hurt')g.rotate(.16)
+    const size=row?38:37
+    g.drawImage(imgs.hours,col*96,row*128,96,128,-size*.375,-size,size*.75,size)
+    frames.set(key,a);return a
+   }
    const n=['linn','rook','tailor','dancer','florist','flute'].indexOf(id)
    const row=n<0?crew.indexOf(id):12+n
    if(row<0)return oldHero(id,d,f,pose,t)

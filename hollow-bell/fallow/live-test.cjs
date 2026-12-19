@@ -1,0 +1,171 @@
+// Run with Node. Load the same classic scripts as the arcade build.
+const fs=require('node:fs'),path=require('node:path'),assert=require('node:assert/strict')
+const root=path.join(__dirname,'../../games')
+const scripts=[...fs.readFileSync(path.join(root,'fallow.html'),'utf8').matchAll(/<script src="([^"?]+)/g)].map(m=>m[1]).filter(x=>!x.endsWith('harbor.js'))
+global.window=global
+global.addEventListener=()=>{}
+global.document={addEventListener(){},getElementById(){},querySelector(){},querySelectorAll(){return []}}
+global.localStorage={getItem(){},setItem(){}}
+const code=scripts.map(f=>{
+ const p=path.join(root,f)
+ if(fs.existsSync(p))return fs.readFileSync(p,'utf8')
+ // The local unbundled source tree stages the three summer scripts separately.
+ const file=path.basename(p)
+ if(!f.includes('/summer/'))throw Error(f)
+ return fs.readFileSync(file==='reach.js'?path.join(__dirname,'../reach.js'):path.join(root,'../rpg',file),'utf8')
+}).join('\n;\n')
+async function test(assert){
+ const L=CombatLab,F=FieldLab,D=Disciplines,X=Expedition
+ let seed=12231;Math.random=()=>((seed=Math.imul(seed,1664525)+1013904223>>>0)/4294967296)
+ const native={document,performance,requestAnimationFrame:global.requestAnimationFrame}
+ const methods={partyTurn:Battle.partyTurn,canvasRect:Battle.canvasRect}
+ let overlay,dom,tick,now=1000
+ global.requestAnimationFrame=fn=>{tick=fn}
+ global.performance={now:()=>now}
+ function node(){
+  return {style:{},children:[],setAttribute(k,v){this[k]=v},append(...items){this.children.push(...items)},
+   setPointerCapture(){},remove(){this.gone=true},replaceChildren(...items){this.children=items},
+   getBoundingClientRect:()=>({left:0,top:0,width:390,height:470}),
+   attachShadow(){
+    dom={}
+    return {querySelector:s=>dom[s]??=node()}
+   }}
+ }
+ const cmd=node()
+ global.document={...document,body:{append(el){overlay=el}},getElementById:id=>id==='bcmd'?cmd:undefined,createElement:node}
+ Battle.canvasRect=()=>({left:0,top:0})
+ const event=(x=90,y=300)=>({clientX:x,clientY:y,pointerId:7,button:0,preventDefault(){}})
+ const gesture=(el,travel,cancel=false)=>{
+  el.onpointerdown(event())
+  el.onpointermove(event(90+travel))
+  if(cancel)el.onpointercancel(event())
+  else el.onpointerup(event(90+travel))
+ }
+ const base=L.config(),all=[]
+ for(const id of Object.keys(base.builds)){
+  const s=base.builds[id]
+  for(const k of [...D.heroes[id].free,...D.branches(s).flatMap(r=>D.trees[r].flat())]){
+   if(Trials.playable(k)){
+    const c=Trials.settings(id+'/'+k)
+    assert.ok(D.has(c.builds[id],k))
+    assert.ok(D.spent(c.builds[id])<=12)
+    all.push(c)
+   }
+  }
+ }
+ assert.ok(all.length>=45)
+ let attacks=0,previews=0
+ Battle.partyTurn=async function(u){
+  const b=this.B,l=D.lab(),k=l.first
+  assert.equal(u,b.party[0]);assert.ok(D.owns(u,k))
+  if(Live.clock[k]){
+   for(const t of D.targets(D.skills[k],u))for(const amount of [0,40,100]){
+    const mp=u.mp,next=t.next
+    const cancel=Live.timeline(u,k)
+    const btn=dom.section.children.find(v=>v.unit===t)
+    gesture(btn,amount,true)
+    assert.equal(await cancel,null);assert.equal(u.mp,mp);assert.equal(t.next,next)
+    assert.ok(!l.field.live&&overlay.gone)
+   }
+   const promise=Live.timeline(u,k),button=dom.section.children[1]||dom.section.children[0]
+   const v=button.unit,mp=u.mp
+   button.onpointerdown(event());button.onpointermove(event(190))
+   const preview=l.field.live
+   assert.equal(preview.t,v);assert.equal(preview.q,1)
+   assert.equal(dom.nav.children.length,6)
+   button.onpointerup(event(190))
+   const rank=await promise
+   assert.equal(u.mp,mp-D.cost(u,D.skills[k])+(D.owns(u,'memory')&&D.skills[k].healing?2:0))
+   u.next+=Battle.wait(u,rank*(1-(u.quick||0)))
+   if(!v.ko){
+    assert.ok(Math.abs(v.next-preview.change.next)<1e-6)
+    assert.deepEqual(Warnings.queue().map(r=>r.u.name),preview.events.slice(0,6).map(r=>r.v.name))
+   }
+   previews++
+  }else if(Live.blade[k]){
+   const cancel=Live.bladeUI(u,k)
+   dom['header button'].onclick();assert.equal(await cancel,null)
+   const p=Live.bladeUI(u,k)
+   const a=l.field.live
+   for(let j=0;j<a.total;j++){
+    if(a.type==='ring'){now+=1180*.76;tick()}
+    if(a.type==='edge'){
+     overlay.onpointerdown(event(310));overlay.onpointerup(event(360,300+[-50,0,50][a.cue]))
+    }else dom.section.children[dom.section.children.length===1?0:Math.max(0,a.cue||0)].onpointerdown(event())
+   }
+   const r=await p
+   assert.equal(r.hits,a.total,k)
+   assert.ok(!l.field.live);attacks++
+  }
+  b.result='win';return 1
+ }
+ for(const c of all)await L.run(c)
+ console.log(all.length,'live skill loadouts,',previews,'time forecasts,',attacks,'sword sequences passed')
+ // Go through actual command dispatch with the simulated mode flag off.
+ // Keep rendering, damage and audio out of this test of input routing.
+ const hooks=Object.fromEntries(['renderTL','say','lunge','strike','setPose','castFx','clearCmd'].map(k=>[k,Battle[k]]))
+ for(const k in hooks)Battle[k]=()=>({dmg:0})
+ Battle.partyTurn=async function(u){
+  const b=this.B,l=D.lab(),k=l.first
+  b.fast=false;b.auto=false
+  const before=u.mp
+  assert.ok(Live.active(u,k),k)
+  const cancel=Battle.doCmd(u,k)
+  assert.ok(l.field.live,k)
+  dom['header button'].onclick()
+  assert.equal(await cancel,null)
+  assert.equal(u.mp,before)
+  const result=Battle.doCmd(u,k)
+  const a=l.field.live
+  if(Live.clock[k])gesture(dom.section.children[0],100)
+  else for(let i=0;i<a.total;i++){
+   if(a.type==='ring'){now+=1180*.76;tick()}
+   dom.section.children[dom.section.children.length===1?0:Math.max(0,a.cue)].onpointerdown(event())
+  }
+  assert.ok(await result>0,k)
+  assert.ok(!l.field.live)
+  b.fast=true;b.result='win'
+  return 1
+ }
+ for(const c of all.filter(c=>Live.info(c.first)))await L.run(c)
+ Object.assign(Battle,hooks)
+ console.log('Live command routing, cancellation and release passed')
+ Object.assign(Battle,methods);Object.assign(global,native)
+ // Play the tactical objectives through the battle loop, with deterministic inputs.
+ const old=Battle.autoAct
+ Battle.autoAct=async function(u){
+  const f=F.current(),l=D.lab(),b=Battle.B
+  const action=l.scenario==='bell'&&l.actionCount?'duel':l.first
+  if(Live.clock[action])return Live.commit(Live.project(u,D.enemy().find(e=>e.charge),action,1))
+  if(action==='duel'||action==='bladecatch')return Battle.doCmd(u,action,D.enemy().find(e=>e.charge))
+  if(action==='cleave'){
+   const p=F.center(b.foes[0]);return F.resolve(F.plan('cleave',u,p,F.center(b.foes[3]),action))
+  }
+  if(action==='exchange')return F.resolve(F.plan('swap',u,F.center(b.party[3]),null,action))
+  if(action==='tonic'){
+   const held={}
+   F.plan('pour',u,F.center(b.party[0]),null,action,held)
+   return F.resolve(F.plan('pour',u,F.center(b.party[1]),null,action,held))
+  }
+  throw Error(action)
+ }
+ for(const id of Object.keys(Trials.names)){
+  const c=Trials.settings(id);c.grade=1
+  const l=await L.run(c)
+  assert.equal(l.history[0].result,'win',id+' '+l.message)
+  console.log(id,l.message)
+ }
+ Battle.autoAct=old
+ for(const mode of ['new','clock']){
+  let wins=0,boss=0
+  for(let i=0;i<30;i++){
+   const l=await L.run(X.settings(mode))
+   const last=l.history.at(-1)
+   if(last.wave===7)boss++
+   if(last.result==='win')wins++
+  }
+  console.log(mode,{runs:30,boss,wins})
+ }
+}
+const timeout=setTimeout(()=>{throw Error('Live interaction did not resolve')},15000)
+new Function('assert',code+'\n;return ('+test.toString()+')(assert)')(assert).catch(e=>{console.error(e);process.exitCode=1}).finally(()=>clearTimeout(timeout))

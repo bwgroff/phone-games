@@ -1535,7 +1535,7 @@ async function review(){
 
 async function boot(){
  S=init()
- await Promise.all([...names,'faces','foes','soldiers','reef','folk','siblings','relics','flowering','rats','valley','stag'].map(async k=>{
+ await Promise.all([...names,'faces','foes','soldiers','reef','folk','siblings','hours','relics','flowering','rats','valley','stag'].map(async k=>{
  let a=images[k]=new Image();a.src='../hollow-bell/'+(k==='foes'?'art/':'fallow/')+k+'.webp';await a.decode()
  }))
  Detail.install(images);Watch.portraitSheet(images.faces);let root=$('#buttons'),state=read();root.innerHTML=''
@@ -1554,7 +1554,9 @@ async function boot(){
  })
  btn(root,'Begin prologue',()=>{if(state&&!state.final&&!confirm('Start again from the ferry quay?'))return;begin()})
  const practice=document.createElement('nav')
+ practice.style.cssText='display:grid;grid-template-columns:1fr 1fr'
  root.append(practice)
+ btn(practice,'Battle trials',()=>location.href='?trees=chronomancer&trials=1')
  btn(practice,'Demo battle',()=>BattleLab.open(host,images,true))
  btn(practice,'Gauntlet',()=>location.href='?trees=duelist&gauntlet=1')
  btn(practice,'Combat lab',()=>BattleLab.open(host,images))

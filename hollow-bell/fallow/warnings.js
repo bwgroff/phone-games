@@ -19,6 +19,7 @@ const Warnings=(()=>{
  function begin(){
   const b=Battle.B
   Object.assign(DB.ESKILL,specs)
+  if(b.opts.lab?.scenario)return Trials.prepare(b)
   if(field().road||field().story)return Expedition.prepare(b)
   const boss=b.foes[3]
   arm(boss,'quake',b.party[1]||b.party[0])
@@ -37,7 +38,7 @@ const Warnings=(()=>{
   const contains=v=>sk==='rushline'?
    v.x>=o.x&&Math.abs(v.y-o.y-z.slope*(v.x-o.x))<=r*Math.hypot(1,z.slope):
    Math.hypot(v.x-p.x,v.y-p.y)<=r
-  return {o,p,r,sk,slope:z.slope,targets:Battle.alive('p').filter(t=>contains(where(t)))}
+  return {source,o,p,r,sk,slope:z.slope,targets:Battle.alive('p').filter(t=>contains(where(t)))}
  }
  function risk(a){
   return units().filter(t=>shape(t,a)?.targets.includes(a.u))
@@ -131,10 +132,13 @@ const Warnings=(()=>{
    if(sk==='hunt')g.setLineDash([7,4])
    g.lineWidth=2;g.strokeStyle=s.color;g.stroke()
    g.restore()
+   // Keep course markers and impact footprints, but clear the sword cue.
+   const selected=f.live?.t===a.source
    const name=s.icon+' '+s.name
    g.font='bold 12px system-ui';g.textAlign='center'
    const width=g.measureText(name).width+12
-   const bx=Math.max(width/2+3,o.x),by=o.y-34*f.unit
+   const side=selected&&f.live&&f.live.type!=='clock'
+   const bx=Math.max(width/2+3,Math.min(b.W-width/2-3,o.x+(side?(o.x>b.W*.5?-1:1)*(44+width/2):0))),by=o.y-34*f.unit
    g.fillStyle='#150d20ef';g.fillRect(bx-width/2,by-14,width,19)
    g.fillStyle=s.color;g.fillText(name,bx,by)
    const x=sk==='rushline'?o.x+15:p.x,y=sk==='rushline'?o.y:p.y-r

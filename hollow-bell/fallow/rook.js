@@ -505,17 +505,17 @@ const SwordLab=(()=>{
    if(Game.auto)setTimeout(()=>done('attack'),5)
   })
  }
- async function perform(u,k,t){
+ async function perform(u,k,t,result){
   const s=state(u),a=skills[k],b=Battle,m=u.mom||0
   if(!a?.mp||!has(s,k)||u.mp<a.mp||k==='bladecatch'&&!charged(t))return null
   b.clearCmd()
   const guard=k==='perfectcounter'
-  const {hits:h,total:n}=guard?{hits:0,total:0}:await drill(s,k,m)
+  const {hits:h,total:n}=guard?{hits:0,total:0}:result||await drill(s,k,m)
   const full=h===n,q=k==='recklesscharge' ? .25+.75*h/n : n ? .5+.5*h/n : 1
   u.mp-=a.mp
   if(n&&full&&s.hero==='duelist')u.footwork=true
   if(n&&full&&has(s,'perfectionist'))restore(u,a.mp)
-  await b.say(a.name+(n?' · '+h+'/'+n:''),370)
+  if(!result)await b.say(a.name+(n?' · '+h+'/'+n:''),370)
   const hit=(p,f=t,extra={})=>b.strike(u,f,{phys:p,...extra})
   if(k==='riposte'||guard||k==='massprovocation'){
    u.refunded=false;u.stance=guard?'perfect':'riposte'
@@ -588,10 +588,18 @@ const SwordLab=(()=>{
    k=await Battle.sub(D.branches(s)[i]+' · '+u.mp+' MP',options)
    if(!k)return null
   }
+  const log=!Battle.B.fast&&D.lab()?.log
+  const stamp=log&&performance.now(),pending=log&&Warnings.units(),health=log&&Battle.B.party.reduce((n,p)=>n+p.hp,0)
   const before=foes.reduce((n,f)=>n+f.hp,0)
   let rank
   const shared=k==='bag'&&D.lab()&&D.ally().find(p=>D.owns(p,'stable')&&p.stock?.balm)
-  if(field?.road&&auto&&field.handles(k))rank=await Tactics.auto(u,k,auto)
+  if(!auto&&field&&Live.clock[k]&&Live.active(u,k))rank=await Live.timeline(u,k)
+  else if(!auto&&field&&Live.blade[k]&&Live.active(u,k)){
+   const result=await Live.bladeUI(u,k)
+   if(!result)return null
+   rank=await perform(u,k,result.t,result)
+  }
+  else if(field?.road&&auto&&field.handles(k))rank=await Tactics.auto(u,k,auto)
   else if(field?.handles(k)&&!auto)rank=await field.execute(u,k)
   else if(shared){
    const choice=await D.heroes.alchemist.share(u,shared)
@@ -608,6 +616,9 @@ const SwordLab=(()=>{
    rank=await perform(u,k,t)
   }
   if(rank==null)return null
+  if(log)log.push({actor:u.name,name:skills[k]?.name||({move:'Move',attack:'Strike',defend:'Defend',bag:'Item',pair:'Together',implosion:'Implosion'})[k]||k,
+   ms:Math.round(performance.now()-stamp),damage:Math.max(0,before-foes.reduce((n,f)=>n+f.hp,0)),
+   heal:Math.max(0,Battle.B.party.reduce((n,p)=>n+p.hp,0)-health),interrupt:pending.filter(v=>!v.charge||v.ko).length})
   if(k==='move'&&field)return rank
   const attack=foes.reduce((n,f)=>n+f.hp,0)<before
   if(!u.ko&&attack&&has(s,'frenzy')&&u.mom===cap(s)&&Math.random()<.25){

@@ -22,7 +22,7 @@ const FieldLab=(()=>{
  }
  function setup(c,l,profile){
   l.field={index:c.field,warnings:Warnings,handles:k=>Object.hasOwn(moves,k),execute,
-   describe:k=>moves[k]&&'Aim · '+moves[k][1],
+   describe:k=>Live.info(k)||(moves[k]&&'Aim · '+moves[k][1]),
    extend(u,i,options){
     if(!i&&D.state(u).hero==='alchemist')options.splice(1,0,{label:'Implosion',value:'implosion',right:'3 MP',info:'Aim · '+moves.implosion[1],disabled:u.mp<3})
    }}
@@ -403,6 +403,7 @@ const FieldLab=(()=>{
   if(current())Warnings.draw(g)
   const a=current()?.action
   if(a)paint(g,a)
+  if(current()?.live)Live.draw(g)
  }
  Battle.buildUI=function(){
   ui.call(this)
