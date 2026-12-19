@@ -50,7 +50,7 @@ const Exercises=(()=>{
    if(practice){
     find('#go').onclick=begin
     find('#back').onclick=()=>{stop();host.remove();resolve(null)}
-   }else timer=setTimeout(begin,320)
+   }else Feedback.cue(root,begin,()=>{stop();host.remove();resolve(null)})
   })
  }
  const css=`

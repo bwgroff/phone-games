@@ -150,6 +150,14 @@ const FieldLab=(()=>{
    f.action=null;place(b)
    return .3
   }
+  if(!hits.length){
+   const skill=D.skills[a.key]
+   if(!f.story){
+    u.mp-=skill?D.cost(u,skill):kind==='pull'?3:0
+    if(skill?.price)D.emit('after',u,null,skill,0)
+   }
+   f.action=null;Battle.clearCmd();await Battle.say('Miss',350);return 1
+  }
   if(Tactics.custom(kind))return Tactics.resolve(a)
   const nodes=kind==='pull'?destinations(a):[]
   const skill=D.skills[a.key]
@@ -223,6 +231,24 @@ const FieldLab=(()=>{
    line([a.start,p],'#112338',6);line([a.start,p],color,3)
    ring(p,18,color,'#0e1739bb')
    if(hits.length)line([{x:p.x-9,y:p.y},{x:p.x,y:p.y-8},{x:p.x+9,y:p.y}],color,3)
+   g.restore();return
+  }
+  if(kind==='pour'){
+   for(const v of D.ally()){
+    const pos=center(v),x=Math.min(Battle.B.W-81,pos.x-38),y=pos.y-37
+    g.fillStyle='#061a26';g.fillRect(x,y,78,21)
+    g.fillStyle='#53908e';g.fillRect(x+3,y+14,72,5)
+    g.fillStyle='#74ffb6';g.fillRect(x+3,y+14,72*v.hp/v.mhp,5)
+    g.textAlign='center';g.font='bold 11px system-ui';g.fillStyle='#fff'
+    g.fillText(v.hp+' / '+v.mhp,x+39,y+11)
+    if(a.target===v){
+     line([start,pos],'#71ffbb99',4);ring(pos,v.radius+5,mint)
+     for(let j=0;j<6;j++){
+      const f=(Battle.B.t*1.8+j/6)%1
+      ring({x:mix(start.x,pos.x,f),y:mix(start.y,pos.y,f)},2,mint,mint)
+     }
+    }
+   }
    g.restore();return
   }
   if(Tactics.custom(kind))Tactics.paint(a,line,ring,start)
@@ -305,7 +331,7 @@ const FieldLab=(()=>{
  async function execute(u,key){
   const skill=D.skills[key]
   if(skill&&(!D.owns(u,key)||D.blocked(u,skill)))return null
-  if(key==='exchange'&&D.ally().length<2)return null
+  if(key==='tonic'&&!D.ally().some(t=>t.hp<t.mhp))return null
   if(key==='implosion'&&(D.state(u).hero!=='alchemist'||u.mp<3))return null
   const a=await choose(u,key)
   return a?resolve(a):null
@@ -332,15 +358,60 @@ const FieldLab=(()=>{
    title.style.cssText='align-self:center;color:#ffdc94;font:17px Georgia'
    title.textContent=u.name+' · '+(D.skills[key]?.name||(key==='move'?'Move':key==='attack'?'Strike':'Implosion'))
    bar.append(title);bar.append(cancel)
-   pad.textContent=hint+' Release to use. Slide off to cancel.'
+   pad.textContent=hint+(kind==='pour'?'':' Release to use.')
+   let pouring=false,lastHP=310
+   function commit(){
+    cancel.disabled=true;cancel.textContent='Locked'
+   }
+   const cups=[]
+   if(kind==='pour'){
+    const team=D.ally()
+    pad.textContent=''
+    Object.assign(pad.style,{gridTemplateColumns:'repeat('+team.length+',1fr)',placeContent:'stretch',padding:'0'})
+    for(const v of team){
+     const el=document.createElement('div')
+     el.style.cssText='pointer-events:none;display:grid;place-content:center;white-space:pre-line;border:1px solid #436078;min-width:0;font:bold 13px system-ui'
+     pad.append(el);cups.push({el,v})
+    }
+    title.textContent='Tonic · Hold & slide · 310 HP'
+    drawDose(null)
+   }
+   function drawDose(target){
+    for(const c of cups){
+     const {el,v}=c,hot=v===target
+     if(c.hp===v.hp&&c.hot===hot)continue
+     c.hp=v.hp;c.hot=hot
+     el.textContent=v.name.replace('Commander','Cmdr')+'\n'+v.hp+'/'+v.mhp
+     el.style.background='linear-gradient(to top,'+(hot?'#247764':'#15494b')+' '+100*v.hp/v.mhp+'%,#0c2334 0)'
+     el.style.borderColor=hot?'#ffe999':'#436078'
+    }
+   }
+   function pourFrame(){
+    if(closed||!held||!pouring)return
+    const a=held.dose
+    Tactics.pour(u,a.p,held,a.target,performance.now())
+    showPour(a)
+    if(!closed)requestAnimationFrame(pourFrame)
+   }
+   function showPour(a){
+    if(a.remaining<310&&!cancel.disabled){commit();if(!b.fast)AUD.sfx('heal')}
+    title.textContent='Tonic · '+a.remaining+' HP left'
+    drawDose(a.target)
+    if(lastHP!==a.remaining){
+     lastHP=a.remaining
+     if(!b.fast&&(!a.remaining||a.remaining%5===0))Battle.renderParty()
+    }
+    if(a.hits.length&&(!a.remaining||D.ally().every(t=>t.hp===t.mhp)))finish(a)
+   }
    function finish(action){
     if(closed)return
     closed=true;held=null;f.action=action
     window.removeEventListener('keydown',escape)
     window.removeEventListener('resize',size)
+    if(kind==='pour'&&action&&!b.fast)Battle.renderParty()
     surface.remove();cmd.replaceChildren();ok(action)
    }
-   const menu=()=>finish(null)
+   const menu=()=>{if(!cancel.disabled)finish(null)}
    cancel.onclick=menu
    const escape=e=>{if(e.key==='Escape')menu()}
    window.addEventListener('keydown',escape)
@@ -349,18 +420,30 @@ const FieldLab=(()=>{
     const x=clamp((e.clientX-rect.left)/rect.width,0,1),y=clamp((e.clientY-rect.top)/rect.height,0,1)
     // Prism maps the whole surface to aim and spread. The other pad
     // gestures retain their zoomed-in enemy area.
+    if(indirect&&kind==='pour'){
+     const team=D.ally()
+     return center(team[Math.min(team.length-1,Math.floor(x*team.length))])
+    }
     if(indirect&&(kind==='move'||Tactics.friendly(kind)))return {x:mix(.73,.944,x)*b.W,y:mix(77,b.H-46,y)}
     return indirect&&kind!=='prism'&&kind!=='ray'?{x:x*b.W*.8,y:mix(f.top-32,f.bottom+32,y)}:{x:x*b.W,y:y*b.H}
    }
    function update(e){
     const r=e.currentTarget.getBoundingClientRect()
     if(e.clientX<r.left||e.clientX>r.left+r.width||e.clientY<r.top||e.clientY>r.top+r.height){
-     f.action=null;pad.textContent='Release to cancel · Slide back to aim'
+     if(kind==='pour'&&held.dose){
+      showPour(Tactics.pour(u,held.dose.p,held,null,performance.now()))
+     }else pad.textContent='Slide back to aim'
      return
     }
     const v=point(e)
     f.action=plan(kind,u,kind==='cleave'?held.start:v,v,key,held)
     const h=f.action.hits
+    if(kind==='pour'){
+     showPour(f.action)
+     if(!pouring&&!closed){pouring=true;requestAnimationFrame(pourFrame)}
+     return
+    }
+    if(kind!=='move'&&(h.length||!Tactics.friendly(kind)))commit()
     if(kind==='move'){
      const risks=Warnings.risk(f.action)
      if(h.length&&f.marks?.some(m=>m.type==='brine'&&Tactics.inside(m,f.action.p))){
@@ -370,7 +453,7 @@ const FieldLab=(()=>{
       risks.length?'Still in danger · '+risks.map(t=>DB.ESKILL[t.charge.sk].name).join(', '):'Clear · Release to move'
      return
     }
-    pad.textContent=f.action.note||(h.length?h.length+' in range · Release to use':kind==='cleave'?'Swipe through a foe':'No targets · Release to cancel')
+    pad.textContent=f.action.note||(h.length?h.length+' in range · Release to use':kind==='cleave'?'Swipe through a foe':'No targets in range')
    }
    for(const el of [pad,surface]){
     el.onpointerdown=e=>{
@@ -380,12 +463,15 @@ const FieldLab=(()=>{
     }
     el.onpointermove=e=>{if(held?.id===e.pointerId)update(e)}
     el.onlostpointercapture=el.onpointercancel=e=>{
-     if(held?.id===e.pointerId)menu()
+     if(held?.id!==e.pointerId)return
+     if(cancel.disabled)finish(f.action)
+     else finish(null)
     }
     el.onpointerup=e=>{
      if(held?.id!==e.pointerId)return
-     update(e);held=null
-     if(!f.action?.hits.length){menu();return}
+     update(e)
+     if(closed)return
+     if(!f.action?.hits.length&&!cancel.disabled){finish(null);return}
      finish(f.action)
     }
    }
@@ -404,6 +490,7 @@ const FieldLab=(()=>{
   const a=current()?.action
   if(a)paint(g,a)
   if(current()?.live)Live.draw(g)
+  if(current()?.parry)Feedback.draw(g)
  }
  Battle.buildUI=function(){
   ui.call(this)

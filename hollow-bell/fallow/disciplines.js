@@ -69,11 +69,14 @@ const Disciplines=(()=>{
   Battle.clearCmd()
   const fee=cost(u,a)
   const q=a.drill?await drills[a.drill](false,u):1
+  if(q==null)return null
+  const before=lab()?.field&&!Battle.B.fast&&state(u).hero==='chronomancer'?Feedback.order(u):null
   u.mp-=fee
   await Battle.say(a.name+(a.drill?' · '+Math.round(q*100)+'%':''),320)
   if(!Battle.B.fast)Battle.castFx(u,'holy')
   await a.use(u,t,q)
   emit('after',u,t,a,q)
+  if(before)await Feedback.timeline(u,t,a,before,1-(u.quick||0))
   return 1
  }
  function status(t){

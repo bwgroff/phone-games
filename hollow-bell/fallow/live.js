@@ -4,7 +4,7 @@ const Live=(()=>{
  const F=FieldLab,D=Disciplines
  const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x))
  const clock={
-  dial:'Push one enemy back up to 50% of a turn.',
+  dial:'Tap to delay 18% and spend 60% of a turn. Drag to delay up to 50% and spend up to 150%.',
   drag:'Strike and slow an enemy for two turns.',
   quickstep:'Pull an ally forward. Target Nell to shorten her own wait.',
   stall:'Pull to the gold mark to cancel a charge. A short pull delays it.',
@@ -59,7 +59,7 @@ const Live=(()=>{
    closed=true;abort.abort();surface.remove();el.remove();delete f.live
    resolve(v)
   }
-  cancel.onclick=()=>finish(null)
+  cancel.onclick=()=>{if(!cancel.disabled)finish(null)}
   window.addEventListener('keydown',e=>{if(e.key==='Escape'&&!cancel.disabled)finish(null)},{signal:abort.signal})
   window.addEventListener('resize',size,{signal:abort.signal})
   function button(row,label){
@@ -75,8 +75,8 @@ const Live=(()=>{
  }
  // The ordering is the engine's stable sort with the acting unit rescheduled.
  function project(u,t,k,q){
-  const skill=D.skills[k],rate=skill.drill?.3+1.15*q:1
-  const fast=skill.drill&&q>=.9?.25:0
+  const skill=D.skills[k],rate=k==='dial'?.6+.9*clamp((q-.35)/.65):skill.drill?.3+1.15*q:1
+  const fast=k!=='dial'&&skill.drill&&q>=.9?.25:0
   const next=Battle.alive().map((v,i)=>({v,i,next:v.next,st:{...v.st},charge:v.charge}))
   const self=next.find(e=>e.v===u),unit=next.find(e=>e.v===t)
   const change=shift(u,t,k,q)
@@ -137,12 +137,13 @@ const Live=(()=>{
     }
    }
    const c=view.change
-   status.textContent=a.drill?'Nell · '+Math.round(view.recovery*100)+'% wait':a.mp+' MP'
+   status.textContent=a.drill?'Nell · '+Math.round(view.recovery*100)+'% turn':a.mp+' MP'
    gauge.style.width=q*100+'%';gauge.style.background=q>=.9?'#ffcd68':'#83e1da'
    if(k==='stall')ui.q('i').style.background='linear-gradient(to right,#30445d 70%,#ffc567 70%)'
    const steps=(c.next-t.next)/Battle.wait(t)
    const text=c.interrupt?'Interrupt':c.quick?'−'+Math.round(c.quick*100)+'% wait':Math.abs(steps)>.001?(steps>0?'+':'−')+Math.round(100*Math.abs(steps))+'% wait':detail(t)
    out.textContent=grab?short(t)+' · '+text+(a.drill?' · '+Math.round(100*q)+'% power':''):a.drill?'Tap for speed · Drag farther for power':'Hold to preview · Release to cast'
+   if(k==='dial')out.textContent=short(t)+' delayed '+Math.round(100*steps)+'% · '+(grab?'Release to hit':'Drag for more')
    cards.forEach((btn,i)=>{
     const e=view.events[i]
     btn.className=e.v===t?'chosen':e.v.side==='e'?'foe':''
@@ -155,9 +156,6 @@ const Live=(()=>{
   }
   const move=e=>{
    if(!grab||e.pointerId!==grab.id)return
-   const back=ui.cancel.getBoundingClientRect()
-   grab.cancel=!Battle.B.fast&&e.clientX>=back.left&&e.clientX<=back.right&&e.clientY>=back.top&&e.clientY<=back.bottom
-   if(grab.cancel){out.textContent='Release to cancel';return}
    const d=Math.hypot(e.clientX-grab.x,e.clientY-grab.y)
    show(grab.t,a.drill?strength(d):1)
   }
@@ -175,14 +173,15 @@ const Live=(()=>{
     }
     if(!t||!list.includes(t))return
     e.preventDefault();el.setPointerCapture(e.pointerId)
+    ui.cancel.disabled=true;ui.cancel.textContent='Casting'
     grab={id:e.pointerId,t,x:e.clientX,y:e.clientY};move(e)
    }
    el.onpointermove=move
    el.onpointerup=e=>{
     if(!grab||e.pointerId!==grab.id)return
-    move(e);const abort=grab.cancel;grab=null;finish(abort?null:view)
+    move(e);grab=null;finish(view)
    }
-   el.onpointercancel=el.onlostpointercapture=e=>{if(grab?.id===e.pointerId)finish(null)}
+   el.onpointercancel=el.onlostpointercapture=e=>{if(grab?.id===e.pointerId){grab=null;finish(view)}}
    if(el!==surface)el.onclick=e=>{if(!e.detail&&list.includes(el.unit))finish(project(u,el.unit,k,1))}
   }
   for(const t of list){
@@ -192,8 +191,7 @@ const Live=(()=>{
   for(const btn of cards)bind(btn)
   bind(surface);show(first,a.drill?.35:1)
   const plan=await ui.promise
-  Battle.renderTL()
-  if(!plan)return null
+  if(!plan){Battle.renderTL();return null}
   return commit(plan)
  }
  async function commit({u,t,k,q,rate}){
@@ -202,11 +200,13 @@ const Live=(()=>{
   Battle.clearCmd()
   u.mp-=D.cost(u,a)
   if(!Battle.B.fast){AUD.sfx('react');Battle.castFx(u,'holy');Battle.setPose(u,'cast',340)}
+  const before=Feedback.order(u)
   const move=shift(u,t,k,q)
   await a.use(u,t,q)
   // Only change remaining time when the relevant status was newly applied.
   if(!t.ko&&(move.haste||move.slow))t.next=move.next
-  D.emit('after',u,t,a,q)
+  D.emit('after',u,t,a,q,'live')
+  await Feedback.timeline(u,t,a,before,rate*(1-(u.quick||0)))
   return rate
  }
  function shift(u,t,k,q){
@@ -242,6 +242,7 @@ const Live=(()=>{
   if(!list.length)return Promise.resolve(null)
   const ui=plate(u,k),{button,keys,bar,status,out,surface,finish,f}=ui
   const [type]=blade[k],total=D.skills[k].pattern.length
+  if(k==='bladecatch')list.sort((x,y)=>x.next-y.next)
   const t=fixed||list.find(charged)||list.slice().sort((a,b)=>a.hp-b.hp)[0]
   const a=f.live={type,t,u,k,hits:0,index:0,total,phase:0,trail:null,seq:[]}
   const n=type==='edge'||type==='point'?3:type==='chain'?2:1
@@ -258,6 +259,11 @@ const Live=(()=>{
    a.cue=type==='chain'?(last<0?-1:1-last):a.seq[a.index]
    status.textContent=a.hits+' / '+total
    out.textContent=type==='ring'?'◎':type==='mash'?'✦':type==='chain'?(a.cue<0?'◀　▶':a.cue?'▶':'◀'):type==='point'?['↖','↗','↓'][a.cue]:symbols[a.cue]
+   if(type==='ring'){
+    const target=a.t.charge?.zone?Warnings.shape(a.t)?.targets.map(v=>v.name).join(' + '):''
+    const move=DB.ESKILL[a.t.charge?.sk]?.name
+    out.textContent=a.feedback||(move?move+' → '+(target||'clear'):'Tap when the rings meet')
+   }
    btns.forEach((b,i)=>b.className=(type==='chain'&&(a.cue<0||i===a.cue))||type==='point'&&a.cue===i?'hot':'')
    for(const b of targets){b.className=b.unit===a.t?'chosen':'foe';b.disabled=locked||!!fixed}
   }
@@ -274,6 +280,7 @@ const Live=(()=>{
    const stamp=now(),phase=(stamp-at)/duration
    const ok=!miss&&phase<=1&&(type==='ring'?Math.abs(phase-.76)<=.155:type==='mash'||(type==='chain'?v!==last:v===a.cue))
    a.flash=stamp;a.good=ok
+   if(type==='ring')a.feedback=ok?'✓  Parried':phase<.605?'Too early':'Too late'
    if(ok){a.hits++;last=v}
    AUD.sfx(ok?'cursor':'cancel')
    if(type==='mash'){if(a.hits===total||phase>=1)end();return}
@@ -287,7 +294,7 @@ const Live=(()=>{
   }
   for(const v of list){
    const b=button(bar,short(v)),sub=document.createElement('small')
-   sub.textContent=icon(v)+' '+v.hp+' HP';b.append(sub);b.unit=v
+   sub.textContent=k==='bladecatch'?icon(v)+' '+DB.ESKILL[v.charge.sk].name:icon(v)+' '+v.hp+' HP';b.append(sub);b.unit=v
    b.onclick=()=>select(v);targets.push(b)
   }
   const caps=type==='edge'?symbols:type==='point'?['↖','↗','↓']:type==='chain'?['◀','▶']:type==='ring'?['◎']:['✦']
@@ -314,15 +321,22 @@ const Live=(()=>{
    if(type==='chain')answer(p.x<F.center(a.t).x?0:1)
    else answer(0,type==='point')
   }
-  surface.onpointermove=e=>{if(e.pointerId===held?.id)a.trail=[held.p,ui.pos(e)]}
+  surface.onpointermove=e=>{
+   if(e.pointerId!==held?.id)return
+   const p=ui.pos(e)
+   if(Math.hypot(p.x-held.p.x,p.y-held.p.y)>15){held.swipe=true;lock()}
+   a.trail=[held.p,p]
+  }
   surface.onpointerup=e=>{
    if(e.pointerId!==held?.id)return
    const p=ui.pos(e),dx=p.x-held.p.x,dy=p.y-held.p.y
+   const swipe=held.swipe
    held=null;a.trail=null
    if(Math.hypot(dx,dy)>15)answer(slash(dx,dy))
+   else if(swipe)answer(-1,true)
    else{const v=ui.pick(e,list);if(v)select(v)}
   }
-  surface.onpointercancel=surface.onlostpointercapture=e=>{if(e.pointerId===held?.id){held=null;a.trail=null}}
+  surface.onpointercancel=surface.onlostpointercapture=e=>{if(e.pointerId===held?.id){const swipe=held.swipe;held=null;a.trail=null;if(swipe)answer(-1,true)}}
   function tick(){
    if(ui.closed)return
    if(at){
@@ -334,7 +348,12 @@ const Live=(()=>{
     }
    }
    ui.gauge.style.width=(type==='mash'?a.hits/total:1-a.phase)*100+'%'
-   if(type==='ring')btns[0].className=Math.abs(a.phase-.76)<=.155?'hot':''
+   if(type==='ring'){
+    const cue=Math.abs(a.phase-.76)<=.155
+    btns[0].className=cue?'hot':''
+    btns[0].textContent=cue?'PARRY':'◎'
+    if(a.feedback&&now()-a.flash>370){a.feedback=null;refresh()}
+   }
    requestAnimationFrame(tick)
   }
   if(type==='ring')at=now()
@@ -379,7 +398,17 @@ const Live=(()=>{
    if(a.trail){line(...a.trail,ink,7);line(...a.trail,mint,4)}
   }else if(a.type==='ring'){
    const ok=Math.abs(a.phase-.76)<=.155
+   const victim=a.t.charge?.zone&&Warnings.shape(a.t)?.targets[0]
+   if(victim){
+    const dest=F.center(victim)
+    g.setLineDash([4,7]);line(p,dest,'#ffbf80',2);g.setLineDash([])
+   }
    ring(p,r+(.76-a.phase)*55,ok?gold:'#abdce9',ok?5:2)
+   if(a.flash&&performance.now()-a.flash<320){
+    const progress=(performance.now()-a.flash)/320
+    g.globalAlpha=1-progress
+    ring(p,r+progress*28,a.good?mint:red,5)
+   }
   }else if(a.type==='chain'){
    for(const d of [-1,1])if(a.cue<0||a.cue===(d+1)/2){
     const x=clamp(p.x+(r+8)*d,10,Battle.B.W-10)

@@ -1,10 +1,10 @@
-// A preview is pure with respect to combat state. Commit only on a valid release.
+// Aim previews are pure. A held Tonic pours directly into party HP.
 const Tactics=(()=>{
  const D=Disciplines,F=FieldLab,at=F.center
  const distance=(p,v)=>Math.hypot(p.x-v.x,p.y-v.y)
  const clamp=x=>Math.max(0,Math.min(1,x))
- const friendly=k=>['pour','cover','swap','ward'].includes(k)
- const custom=k=>friendly(k)||['fan','fuse','bolt','cone','nova','flash'].includes(k)
+ const friendly=k=>['pour','cover','ward'].includes(k)
+ const custom=k=>friendly(k)||k==='sun'||['fan','fuse','bolt','cone','nova','flash'].includes(k)
  Object.assign(F.moves,{
   scatterbomb:['fan','Three blasts. Drag from the middle one to spread and rotate.'],
   shapedcharge:['cone','Aim a cone. Break armor for 3 turns.'],
@@ -12,12 +12,12 @@ const Tactics=(()=>{
   mine:['fuse','Plant a mine. The first foe acting inside takes 410.'],
   starbomb:['nova','Up to 520 at the center. Wide blast.'],
   flashpowder:['flash','Blind nearby foes for 2 turns.'],
-  tonic:['pour','Sweep over wounded allies to share 310 HP in order.'],
+  tonic:['pour','Hold to pour. Slide to share 310 HP. Release to finish.'],
   rampart:['ward','Slide left to widen the shield, right to strengthen it.'],
   crystalshell:['ward','Left for a wide shield, right for a strong one.'],
   interpose:['cover','Take a friend’s direct hits or shield yourself.'],
   rescue:['cover','Heal 35% and intercept direct hits.'],
-  exchange:['swap','Choose an ally to swap places with Linn.']
+  falsesun:['sun','Place a light decoy. Draw Hunt away and blind the nearest enemy.']
  })
  function description(a){
   if(!a.mp)return a.text
@@ -31,6 +31,15 @@ const Tactics=(()=>{
   const b=Battle.B,f=F.current(),s=f.unit,hits=[],a={kind,u,p,key,hits}
   const friends=D.ally(),foes=D.enemy(),dist=t=>distance(p,at(t))
   const nearest=ts=>ts.slice().sort((l,r)=>dist(l)-dist(r))[0]
+  if(kind==='sun'){
+   const t=nearest(foes)
+   if(t)hits.push({t})
+   const hunts=Warnings.units().filter(v=>v.charge.sk==='hunt')
+   a.r=68*s
+   const risk=friends.filter(v=>dist(v)<=a.r)
+   a.note='Blind '+t.name+(hunts.length?(risk.length?' · Hunt hits '+risk.map(v=>v.name).join(', '):' · Hunt misses'):'')
+   return a
+  }
   if(friendly(kind)){
    if(kind==='ward'){
     const q=clamp((p.x/b.W-.73)/.214)
@@ -41,17 +50,9 @@ const Tactics=(()=>{
    }else{
     const t=nearest(friends)
     if(kind==='pour'){
-     const path=held.path??=[]
-     if(t&&dist(t)<50*s&&t.hp<t.mhp&&!path.includes(t))path.push(t)
-     let left=310
-     for(const v of path){
-      const damage=Math.min(v.mhp-v.hp,left)
-      if(damage>0)hits.push({t:v,damage})
-      left-=damage
-     }
-     a.note=hits.length?hits.map(h=>h.t.name+' +'+h.damage).join(' · '):'Sweep over injured allies'
-    }else if(t&&dist(t)<60*s&&(kind!=='swap'||t!==u)){
-     hits.push({t});a.note=(kind==='swap'?'Swap with ':u===t?'Protect ':'Intercept for ')+t.name
+     return pour(u,p,held,t&&dist(t)<48*s?t:null,performance.now())
+    }else if(t&&dist(t)<60*s){
+     hits.push({t});a.note=(u===t?'Protect ':'Intercept for ')+t.name
     }
    }
    return a
@@ -96,7 +97,24 @@ const Tactics=(()=>{
  const pool=p=>mark('brine',p,54*F.current().unit,2)
  const pos=m=>({x:m.x*Battle.B.W,y:m.y*Battle.B.H})
  const inside=(m,v)=>distance(pos(m),v)<=m.r*F.current().unit
- function spot(t){const p=at(t);return [p.x/Battle.B.W,p.y/Battle.B.H]}
+ // Credit elapsed time to the previous recipient even on the frame a finger moves.
+ function pour(u,p,state,target,now){
+  const a=state.dose??={kind:'pour',key:'tonic',u,hits:[],remaining:310,applied:true,last:now,fraction:0}
+  function add(v,n){
+   if(!v||v.ko)return
+   const amount=Math.min(n,a.remaining,v.mhp-v.hp)
+   if(amount<=0)return
+   let h=a.hits.find(h=>h.t===v)
+   if(!h){h={t:v,damage:0};a.hits.push(h)}
+   h.damage+=amount;v.hp+=amount;a.remaining-=amount
+  }
+  const quantity=a.fraction+Math.max(0,now-a.last)*.155
+  if(a.target)add(a.target,Math.floor(quantity))
+  a.fraction=quantity%1;a.last=now;a.target=target;a.p=p
+  if(!a.hits.length&&target)add(target,1)
+  a.note=a.remaining+' / 310 left · '+(target?(target.name+' '+target.hp+'/'+target.mhp):'Slide to an ally')
+  return a
+ }
  async function resolve(a){
   const {kind,u,key,hits}=a,f=F.current(),skill=D.skills[key],t=hits[0].t
   Battle.clearCmd()
@@ -106,12 +124,15 @@ const Tactics=(()=>{
    a.progress=1;await Battle.sleep(235)
   }
   f.action=null
-  if(kind==='swap'){
-   ;[u.spot,t.spot]=[spot(t),spot(u)];F.place(Battle.B)
+  if(kind==='sun'){
+   await skill.use(u,t,1)
+   for(const v of Warnings.units())if(v.charge.sk==='hunt'){
+    v.charge.zone.decoy={x:a.p.x/Battle.B.W,y:a.p.y/Battle.B.H}
+   }
   }else if(kind==='cover')await skill.use(u,t,1)
   else if(kind==='fuse')mark('mine',a.p,a.r,Infinity,u)
   else for(const {t:v,damage} of hits){
-   if(kind==='pour')D.heal(v,damage)
+   if(kind==='pour'){if(!a.applied)D.heal(v,damage);else Battle.num(v,damage,'#8affc0')}
    else if(kind==='ward'){D.shield(v,damage);Battle.pop(v,'+'+damage+' shield','#8bf0ff')}
    else{
     Battle.hitFx(v,kind==='bolt'?'bolt':'fire')
@@ -126,7 +147,13 @@ const Tactics=(()=>{
  }
  function paint(a,line,ring,start){
   const {kind,p,hits,points,r}=a,c=friendly(kind)?'#7affe1':'#ffd181'
-  if(kind==='cone')for(const v of points)line([at(a.u),v],c,3)
+  if(kind==='sun'){
+   line([start,p],c,2)
+   for(let i=0;i<12;i++){
+    const x=Math.sin(i*Math.PI/6),y=Math.cos(i*Math.PI/6)
+    line([{x:p.x+x*10,y:p.y+y*10},{x:p.x+x*21,y:p.y+y*21}],c,2)
+   }
+  }else if(kind==='cone')for(const v of points)line([at(a.u),v],c,3)
   else if(kind==='bolt'||friendly(kind))line([start,...hits.map(h=>at(h.t)),p],c,3)
   if(r)for(const z of points||[p]){
    ring(z,r,c,a.progress?'#ffe49c88':friendly(kind)?'#59eac629':'#ff904429')
@@ -136,6 +163,13 @@ const Tactics=(()=>{
  function draw(g){
   const f=F.current()
   g.save()
+  for(const foe of Warnings.units()){
+   const decoy=foe.charge.zone.decoy
+   if(!decoy||f.action?.kind==='sun')continue
+   const p=pos(decoy)
+   g.fillStyle='#ffe57c';g.shadowBlur=16;g.shadowColor='#ffb632'
+   g.beginPath();g.arc(p.x,p.y,11,0,Math.PI*2);g.fill();g.shadowBlur=0
+  }
   for(const m of f.marks||[]){
    const p=pos(m),mine=m.type==='mine'
    g.strokeStyle=mine?'#ffce63':'#f3797b';g.fillStyle=mine?'#ffad3620':'#ef425637'
@@ -179,6 +213,7 @@ const Tactics=(()=>{
    const q=at(v)
    if(kind==='cleave')candidates.push(F.plan(kind,u,{x:0,y:q.y},{x:b.W*.71,y:q.y},key))
    else if(kind==='prism')for(const x of [.03,.35,.65])candidates.push(F.plan(kind,u,{x:b.W*x,y:q.y},null,key))
+   else if(kind==='pour')candidates.push({kind,u,key,p:q,hits:[{t:v,damage:Math.min(310,v.mhp-v.hp)}]})
    else candidates.push(F.plan(kind,u,q,q,key))
   }
   const score=a=>a.hits.reduce((n,h)=>n+(h.damage||h.bands?.length*60||100),0)
@@ -186,5 +221,5 @@ const Tactics=(()=>{
   if(!a?.hits.length)return F.resolve(F.plan('strike',u,p,null,'attack'))
   return F.resolve(a)
  }
- return {auto,custom,friendly,plan,resolve,paint,description,pool,draw,guarded,inside}
+ return {pour,auto,custom,friendly,plan,resolve,paint,description,pool,draw,guarded,inside}
 })()

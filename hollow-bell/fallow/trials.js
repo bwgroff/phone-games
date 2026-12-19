@@ -6,8 +6,8 @@ const Trials=(()=>{
   catch:['Turn the blade','Rook has one action to stop a Rush. Match two rings or find another way.','duelist','bladecatch'],
   bell:['The last bell','Two attacks are coming. Stop both charges in two actions.','chronomancer','stall'],
   lines:['The straight cut','Cut through three foes in one gesture.','duelist','cleave'],
-  rescue:['The crossing','Linn must get Orin out of the red circle. She can take his place.','lightweaver','exchange'],
-  medicine:['Last bottle','Orin has one Tonic. Restore 310 HP without wasting a drop.','alchemist','tonic']
+  rescue:['The crossing','Lure Hunt off Orin. Place a false sun where the gold ring misses everyone.','lightweaver','falsesun'],
+  medicine:['Last bottle','Hold to heal, slide to change allies. Pour all 310 HP before releasing.','alchemist','tonic']
  }
  const recordKey='fallow-trials-1'
  function records(){try{return JSON.parse(localStorage.getItem(recordKey))||{}}catch{return {}}}
@@ -51,7 +51,7 @@ const Trials=(()=>{
   const caster=id==='tide'?one:boss
   caster.name=id==='tide'?'Hunter':id==='catch'?'Lancer':'Shell'
   if(id==='tide')caster.E={...caster.E,tpl:'eel'}
-  const type=id==='tide'?'hunt':id==='catch'?'rushline':'quake'
+  const type=id==='tide'||id==='rescue'?'hunt':id==='catch'?'rushline':'quake'
   Warnings.arm(caster,type,target)
   if(id==='bell')Warnings.arm(two,'hunt',lead)
   lead.next=0
@@ -84,10 +84,10 @@ const Trials=(()=>{
     const hits=b.foes.filter((t,i)=>t.hp<l.initialFoes[i]).length
     return [hits>=3,hits+' foes struck.','Swipe across the row from the first foe to the last.']
    }
-   case 'rescue':return [!Warnings.shape(boss)?.targets.includes(orin),'Orin is safely outside.','Choose Exchange and touch Orin.']
+   case 'rescue':return [!!boss.charge?.zone?.decoy&&!Warnings.shape(boss).targets.length,'Hunt follows the light. Everyone is safe.','Drag the gold ring away from the entire party.']
    case 'medicine':{
     const n=b.party.reduce((s,p,i)=>s+p.hp-l.startHP[i],0)
-    return [n===310,'All 310 HP restored.',n+' HP restored. Sweep through two injured allies.']
+    return [n===310,'All 310 HP restored.',n+' HP restored. Hold to pour, then slide to another ally.']
    }
   }
  }

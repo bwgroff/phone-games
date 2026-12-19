@@ -63,6 +63,8 @@
  ])
  hero('alchemist','Orin','brann',['Explosives','Apothecary','Transmutation'],'Field still · Brew supplies while walking. Spend stock instead of MP. Cinder Bomb peaks at 245 before bonuses.',[480,32,68,65,26,27,19],[cinder])
  for(const k of ['balm','tonic','mist','elixir','silvermist'])D.skills[k].healing=true
+ const doseAvailable=D.skills.tonic.lock
+ D.skills.tonic.lock=u=>doseAvailable(u)||(D.lab()?.field&&ally().every(v=>v.hp===v.mhp)?'Party at full HP':null)
  const h=D.heroes.alchemist
  h.walk=walk
  h.resource=u=>Object.values(u.stock||{}).reduce((x,y)=>x+y,0)+' doses'
@@ -77,7 +79,7 @@
   if(!recipes[a.id])return
   const s=D.state(u),i=D.branches(s).findIndex((_,j)=>D.known(s,j).includes(a.id))
   if(!(i===0&&owns(u,'recycle')&&Math.random()<.25))u.stock[a.id]--
-  if(i===0&&owns(u,'shrapnel')&&a.target==='foe'&&a.id!=='mine')for(const f of enemy())if(f!==t)Battle.dmg(f,55)
+  if(t&&i===0&&owns(u,'shrapnel')&&a.target==='foe'&&a.id!=='mine')for(const f of enemy())if(f!==t)Battle.dmg(f,55)
   if(i===1&&a.target!=='all'){
    if(owns(u,'salve'))buff(t,'regen',2)
    if(owns(u,'distill'))mp(t,5)

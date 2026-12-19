@@ -443,7 +443,8 @@ const SwordLab=(()=>{
     bar.style.background='#ffe8ae'
     if(!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches)
      (parry?ring:chain?cuts:stream?lane:mash?power:q('article')).animate?.([{opacity:.45},{opacity:1}],{duration:320})
-    timer=setTimeout(begin,320)
+    if(key==='perfectcounter')timer=setTimeout(begin,320)
+    else Feedback.cue(root,begin,()=>{overlay.remove();resolve(null)})
    }
   })
  }
@@ -510,7 +511,9 @@ const SwordLab=(()=>{
   if(!a?.mp||!has(s,k)||u.mp<a.mp||k==='bladecatch'&&!charged(t))return null
   b.clearCmd()
   const guard=k==='perfectcounter'
-  const {hits:h,total:n}=guard?{hits:0,total:0}:result||await drill(s,k,m)
+  const attempt=guard?{hits:0,total:0}:result||await drill(s,k,m)
+  if(!attempt)return null
+  const {hits:h,total:n}=attempt
   const full=h===n,q=k==='recklesscharge' ? .25+.75*h/n : n ? .5+.5*h/n : 1
   u.mp-=a.mp
   if(n&&full&&s.hero==='duelist')u.footwork=true
@@ -522,7 +525,7 @@ const SwordLab=(()=>{
    if(k==='massprovocation')for(const f of b.alive('e')){f.draw=Math.max(1,f.draw||0);f.provoker=u}
   }else if(k==='vendetta'){t.mark=4;t.avenger=u}
   else{
-   await b.lunge(u)
+   if(k!=='bladecatch')await b.lunge(u)
    if(k==='duel'||k==='deathblow'){
     await hit(k==='deathblow'&&t.hp<t.mhp*.35?[1,2,3,4.5][h]:.75+.5*h)
     if(k==='duel'&&h>=2){
@@ -531,7 +534,10 @@ const SwordLab=(()=>{
     }
    }else if(k==='pierce')await hit(1.3*q,t,{half:true})
    else if(k==='bladecatch'){
-    if(full){const p=charged(t);t.charge=null;await hit(p)}
+    const p=charged(t),name=DB.ESKILL[t.charge?.sk]?.name||'Charge'
+    if(full)t.charge=null
+    if(result)await Feedback.parry(u,t,full,name)
+    if(full)await hit(p)
    }else if(k==='flawlessedge'){if(h)await hit(h,t,{pierce:full})}
    else if(k==='cleave'||k==='whirlwind'){
     for(const f of b.alive('e'))await hit((k==='cleave' ? .85 : 1.3+.25*m)*q,f)

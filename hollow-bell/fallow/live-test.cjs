@@ -59,11 +59,16 @@ async function test(assert){
   const b=this.B,l=D.lab(),k=l.first
   assert.equal(u,b.party[0]);assert.ok(D.owns(u,k))
   if(Live.clock[k]){
-   for(const t of D.targets(D.skills[k],u))for(const amount of [0,40,100]){
+   if(k==='dial'){
+    const t=b.foes[0]
+    const ranks=Array.from({length:85},(_,i)=>Live.project(u,t,k,Live.strength(i)).recovery)
+    assert.equal(ranks[0],.6);assert.equal(ranks.at(-1),1.5)
+    assert.ok(ranks.slice(1).every((r,i)=>r>ranks[i]))
+   }
+   for(const t of D.targets(D.skills[k],u)){
     const mp=u.mp,next=t.next
     const cancel=Live.timeline(u,k)
-    const btn=dom.section.children.find(v=>v.unit===t)
-    gesture(btn,amount,true)
+    dom['header button'].onclick()
     assert.equal(await cancel,null);assert.equal(u.mp,mp);assert.equal(t.next,next)
     assert.ok(!l.field.live&&overlay.gone)
    }
@@ -73,16 +78,34 @@ async function test(assert){
    const preview=l.field.live
    assert.equal(preview.t,v);assert.equal(preview.q,1)
    assert.equal(dom.nav.children.length,6)
-   button.onpointerup(event(190))
+   dom["header button"].onclick();assert.ok(l.field.live)
+   button.onpointercancel(event(190))
    const rank=await promise
    assert.equal(u.mp,mp-D.cost(u,D.skills[k])+(D.owns(u,'memory')&&D.skills[k].healing?2:0))
+   const predicted=Feedback.order(u,rank*(1-(u.quick||0)))
    u.next+=Battle.wait(u,rank*(1-(u.quick||0)))
+   assert.deepEqual(predicted.map(r=>r.v.name),Warnings.queue(7).map(r=>r.u.name))
    if(!v.ko){
     assert.ok(Math.abs(v.next-preview.change.next)<1e-6)
     assert.deepEqual(Warnings.queue().map(r=>r.u.name),preview.events.slice(0,6).map(r=>r.v.name))
    }
    previews++
   }else if(Live.blade[k]){
+   if(k==='bladecatch'){
+    const t=b.foes[0]
+    assert.ok(Warnings.arm(t,'hunt',u))
+    t.next=b.foes.at(-1).next+10
+    const test=Live.bladeUI(u,k)
+    assert.equal(l.field.live.t,b.foes.at(-1))
+    dom.nav.children[1].onclick()
+    assert.equal(l.field.live.t,t)
+    dom.section.children[0].onpointerdown(event())
+    dom['header button'].onclick()
+    assert.ok(l.field.live)
+    dom.section.children[0].onpointerdown(event())
+    assert.equal((await test).hits,0)
+    t.charge=null
+   }
    const cancel=Live.bladeUI(u,k)
    dom['header button'].onclick();assert.equal(await cancel,null)
    const p=Live.bladeUI(u,k)
@@ -141,11 +164,12 @@ async function test(assert){
   if(action==='cleave'){
    const p=F.center(b.foes[0]);return F.resolve(F.plan('cleave',u,p,F.center(b.foes[3]),action))
   }
-  if(action==='exchange')return F.resolve(F.plan('swap',u,F.center(b.party[3]),null,action))
+  if(action==='falsesun')return F.resolve(F.plan('sun',u,{x:45,y:150},null,action))
   if(action==='tonic'){
    const held={}
-   F.plan('pour',u,F.center(b.party[0]),null,action,held)
-   return F.resolve(F.plan('pour',u,F.center(b.party[1]),null,action,held))
+   Tactics.pour(u,F.center(u),held,b.party[0],0)
+   Tactics.pour(u,F.center(u),held,b.party[1],1200)
+   return F.resolve(Tactics.pour(u,F.center(u),held,b.party[1],2400))
   }
   throw Error(action)
  }

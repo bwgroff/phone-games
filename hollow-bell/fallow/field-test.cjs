@@ -27,7 +27,7 @@ async function test(assert){
    replaceChildren(){this.children=[]},remove(){},setPointerCapture(){},click(){this.onclick()},
    getBoundingClientRect:()=>({left:0,top:0,width:390,height:470})})
   const cmd=element()
-  const restore={document,removeEventListener:global.removeEventListener}
+  const restore={document,removeEventListener:global.removeEventListener,performance,requestAnimationFrame:global.requestAnimationFrame}
   const rect=Battle.canvasRect,sub=Battle.sub
   try{
    global.document={createElement:element,getElementById:()=>cmd,querySelector:()=>cmd,body:{append(el){overlay=el}}}
@@ -53,28 +53,55 @@ async function test(assert){
     const ev={currentTarget:overlay,button:0,pointerId:2,clientX:p.x,clientY:p.y,preventDefault(){}}
     return {turn,bar,pad,ev}
    }
-   for(const mode of ['button','off','cancel']){
-    const {turn,bar,ev}=await start()
-    overlay.onpointerdown(ev)
-    if(mode==='button')bar.children.at(-1).click()
-    if(mode==='off')overlay.onpointerup({...ev,clientY:500})
-    if(mode==='cancel')overlay.onpointercancel(ev)
+   {
+    const {turn,bar}=await start()
+    bar.children.at(-1).click()
     assert.equal(await turn,null)
     assert.equal(f.action,null);assert.equal(u.mp,mp);assert.equal(JSON.stringify(u.stock),stock)
    }
+   if(key==='tonic'){
+    let stamp=100,frame
+    global.performance={now:()=>stamp}
+    global.requestAnimationFrame=fn=>{frame=fn}
+    const {turn,bar,pad,ev}=await start()
+    const a=Battle.B.party[0],b=Battle.B.party[1],count=u.stock.tonic
+    Object.assign(ev,{currentTarget:pad,clientX:55,clientY:650})
+    pad.onpointerdown(ev)
+    stamp+=400;frame()
+    assert.equal(a.hp,a.mhp-117)
+    bar.children.at(-1).click()
+    assert.ok(f.action)
+    ev.clientX=174;pad.onpointermove(ev)
+    stamp+=600;frame()
+    assert.equal(b.hp,b.mhp-87)
+    pad.onpointercancel(ev)
+    assert.equal(await turn,1)
+    assert.equal(u.stock.tonic,count-1)
+    assert.equal(a.hp,a.mhp-117)
+    assert.equal(b.hp,b.mhp-87)
+    frame()
+    return 1
+   }
    if(key==='prism'){
+    const probe=()=>{
+     const bar=element(),pad=element()
+     pad.getBoundingClientRect=()=>({left:12,top:600,width:360,height:90})
+     cmd.children=[bar,pad]
+     return {turn:F.choose(u,key),pad,bar,ev:{button:0,pointerId:2,preventDefault(){}}}
+    }
     for(const [x,y] of [[.25,.5],[.5,.75],[.75,.25]]){
-     const {turn,pad,ev}=await start()
+     const {turn,pad,bar,ev}=probe()
      const preview=(surface,x,y)=>{
       const e={...ev,currentTarget:surface,clientX:x,clientY:y}
       surface.onpointerdown(e);const {slopes,lens,hits}=f.action
       return [slopes,lens,hits.map(h=>[h.t.slot,h.bands])]
      }
      const first=preview(overlay,390*x,470*y)
-     overlay.onpointercancel(ev);await turn
-     const other=await start()
+     bar.children.at(-1).click();assert.ok(f.action)
+     overlay.onpointercancel(ev);assert.ok(await turn)
+     const other=probe()
      assert.deepEqual(first,preview(other.pad,12+360*x,600+90*y))
-     other.pad.onpointercancel(ev);await other.turn
+     other.pad.onpointercancel(ev);assert.ok(await other.turn);f.action=null
     }
     indirect=true
    }
@@ -114,6 +141,10 @@ async function test(assert){
     const p={x:(one.px+two.px)/2,y:(v(two).y+v(three).y)/2}
     const blast=F.plan('bomb',u,p)
     assert.equal(blast.hits.length,3)
+    const saved=[orin.hp,linn.hp,orin.stock.tonic]
+    orin.hp-=180;linn.hp-=180
+    await drag(orin,v(orin),true,v(orin),'tonic')
+    ;[orin.hp,linn.hp,orin.stock.tonic]=saved
     const hp=one.hp
     await drag(orin,p,true)
     assert.equal(one.hp,hp-blast.hits[0].damage)

@@ -31,8 +31,8 @@ const Warnings=(()=>{
   const o=point(source)
   let p={x:z.x*b.W,y:z.y*b.H},r=54*s
   if(sk==='hunt'){
-   if(z.target.ko)return null
-   p=where(z.target);r=68*s
+   if(z.target.ko&&!z.decoy)return null
+   p=preview?.kind==='sun'?preview.p:z.decoy?{x:z.decoy.x*b.W,y:z.decoy.y*b.H}:where(z.target);r=68*s
   }
   if(sk==='rushline')r=29*s
   const contains=v=>sk==='rushline'?
@@ -134,7 +134,7 @@ const Warnings=(()=>{
    g.restore()
    // Keep course markers and impact footprints, but clear the sword cue.
    const selected=f.live?.t===a.source
-   const name=s.icon+' '+s.name
+   const name=s.icon+' '+s.name+(a.source.charge?.zone?.decoy?' → Sun':'')
    g.font='bold 12px system-ui';g.textAlign='center'
    const width=g.measureText(name).width+12
    const side=selected&&f.live&&f.live.type!=='clock'
