@@ -229,7 +229,7 @@ const FieldLab=(()=>{
  }
  function choose(u){
   const b=Battle.B,f=current(),cmd=document.getElementById('bcmd')
-  const specs={alchemist:[['bomb',u.stock.cinderbomb,'×'],['pull',3]],lightweaver:[['prism',4]],duelist:[['cleave',5]]}
+  const specs={alchemist:[['bomb',u.stock?.cinderbomb??0,'×'],['pull',3]],lightweaver:[['prism',4]],duelist:[['cleave',5]]}
   const choices=[...specs[D.state(u).hero],['strike',0]]
   cmd.innerHTML='<div style="display:flex;gap:5px"></div><div style="margin-top:6px;border:1px solid #7392a6;border-radius:6px;background:repeating-linear-gradient(90deg,#081827,#081827 24.6%,#16354a 25%);color:#fbe9b6;display:grid;place-content:center;text-align:center;font:14px system-ui;touch-action:none;padding:4px;height:calc(100% - 54px)"></div>'
   const [bar,pad]=cmd.children

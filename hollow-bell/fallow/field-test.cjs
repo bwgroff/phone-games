@@ -18,7 +18,7 @@ async function test(assert){
  const F=FieldLab,L=CombatLab,D=Disciplines
  const original=Battle.partyTurn
  // Exercise the real turn picker, both touch surfaces and cancellation.
- async function drag(u,p,indirect){
+ async function drag(u,p,indirect=false,end=p,button=0){
   let overlay
   const element=()=>({style:{},children:[],append(el){this.children.push(el)},
    replaceChildren(){this.children=[]},remove(){},setPointerCapture(){},click(){this.onclick()},
@@ -32,14 +32,19 @@ async function test(assert){
    Battle.canvasRect=()=>({top:0,left:0})
    global.removeEventListener=()=>{}
    const pad=cmd.children[1],turn=original.call(Battle,u)
+   if(!overlay)return await turn
+   const stock=u.stock?.cinderbomb
+   cmd.children[0].children[button].click()
    const ev={currentTarget:overlay,button:0,pointerId:2,clientX:p.x,clientY:p.y,preventDefault(){}}
    overlay.onpointerdown(ev);overlay.onpointercancel(ev)
    const f=Battle.B.opts.lab.field
-   assert.equal(f.action,null);assert.equal(u.stock.cinderbomb,3)
+   assert.equal(f.action,null);assert.equal(u.stock?.cinderbomb,stock)
    const el=indirect?pad:overlay
    if(indirect){ev.clientX=p.x/.8;ev.clientY=470*(p.y-f.top+32)/(f.bottom-f.top+64)}
    ev.currentTarget=el
-   el.onpointerdown(ev);el.onpointermove(ev)
+   el.onpointerdown(ev)
+   if(end!==p){ev.clientX=end.x;ev.clientY=end.y}
+   el.onpointermove(ev)
    assert.ok(f.action.hits.length)
    el.onpointerup(ev)
    return await turn
@@ -79,7 +84,7 @@ async function test(assert){
    assert.equal(a.hits.length,1)
    const p={x:140,y:b.opts.lab.field.origin.y}
    const before=one.px
-   await F.resolve(F.plan('pull',u,p))
+   await drag(u,p,false,p,1)
    assert.ok(one.px>before)
    const after=one.px;F.place(b);assert.equal(one.px,after)
    assert.ok(F.plan('bomb',u,p).hits.length>=2)
@@ -87,17 +92,16 @@ async function test(assert){
   }
   if(i===1){
    assert.equal(u,linn)
-   const o=b.opts.lab.field.origin
    const a=F.plan('prism',u,{x:b.W*.72,y:v(shell).y})
    assert.equal(a.hits.find(h=>h.t===shell).bands.length,3)
-   return F.resolve(a)
+   return drag(u,a.p)
   }
   if(i===2)assert.equal(u,rook)
   const t=D.enemy()[0],p=v(t)
-  if(u===rook&&u.mp>=5)return F.resolve(F.plan('cleave',u,{x:0,y:p.y},{x:300,y:p.y}))
-  if(u===orin&&u.stock.cinderbomb)return F.resolve(F.plan('bomb',u,p))
-  if(u===linn&&u.mp>=4)return F.resolve(F.plan('prism',u,{x:310,y:p.y}))
-  return F.resolve(F.plan('strike',u,p))
+  if(u===rook&&u.mp>=5)return drag(u,{x:0,y:p.y},false,{x:300,y:p.y})
+  if(u===orin&&u.stock.cinderbomb)return drag(u,p)
+  if(u===linn&&u.mp>=4)return drag(u,{x:310,y:p.y})
+  return drag(u,p,false,p,u===orin?2:1)
  }
  for(layout=0;layout<3;layout++){
   order=0
