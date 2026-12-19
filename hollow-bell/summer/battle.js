@@ -45,6 +45,21 @@ const Battle = {
   alive(side) { return this.B.units.filter(u => !u.ko && (!side || u.side === side)) },
   sleep(ms) { return this.B.fast ? null : sleep(Game.auto ? 1 : ms) },
 
+  advance(u, rank) {
+    const wait = this.wait(u, rank);
+    // One-action shifts are repaid at the following recovery. Never
+    // schedule into the past, even after a swap across a long gap.
+    const interval = Math.max(.000001, wait + (u.correction || 0));
+    const borrowed = interval * (u.borrow || 0);
+    u.next += interval - borrowed;
+    const following = borrowed + (u.futureCorrections?.[0] || 0);
+    if (following) u.correction = following;
+    else delete u.correction;
+    if (u.futureCorrections?.length > 1) u.futureCorrections = u.futureCorrections.slice(1);
+    else delete u.futureCorrections;
+    delete u.borrow;
+  },
+
   /* ---------------- main loop ---------------- */
   async loop() {
     const B = this.B;
@@ -57,7 +72,7 @@ const Battle = {
       if (!skip && !u.ko) rank = (u.side === 'p' ? await this.partyTurn(u) : await this.foeTurn(u)) || 1;
       if (B.result) break;
       if (this.checkEnd()) break;
-      if (!u.ko) u.next += this.wait(u, rank);
+      if (!u.ko) this.advance(u, rank);
       if (B.turns > 600) { B.result = 'lose'; break }
     }
     return this.finish();
@@ -82,7 +97,7 @@ const Battle = {
   /* ---------------- damage core ---------------- */
   dmg(t, d, col) { if (d > 0) this.setPose(t, 'hurt', 450); t.hp = Math.max(0, t.hp - d); this.num(t, d, col || '#fff'); if (t.st.sleep && d > 0) delete t.st.sleep; if (t.hp <= 0) this.ko(t) },
   heal(t, d) { if (t.ko) return; t.hp = Math.min(t.mhp, t.hp + d); this.num(t, d, '#7dffa8') },
-  ko(t) { t.ko = true; t.hp = 0; t.charge = null; t.aura = null; t.st = {}; if (!this.B.fast) AUD.sfx('ko') },
+  ko(t) { delete t.futureCorrections; delete t.correction; delete t.borrow; t.ko = true; t.hp = 0; t.charge = null; t.aura = null; t.st = {}; if (!this.B.fast) AUD.sfx('ko') },
   partyHas(path) { return this.B.party.find(p => !p.ko && hasPath(p.c, path)) },
 
   /* o: {phys:mult} or {mag:pow}; el, pierce, crit, noReact, counter, fixedMag, label */

@@ -41,6 +41,32 @@ async function test(assert){
   if(cancel)el.onpointercancel(event())
   else el.onpointerup(event(90+travel))
  }
+ // Identical speed gives exact schedules [10,20,30,...].
+ const unit=(side,next)=>({side,next,spd:88,st:{}})
+ const actor=unit('p',0)
+ const times=v=>Initiative.forecast(v,actor,1,5)
+ const foe=unit('e',10)
+ Initiative.once(foe,16)
+ assert.deepEqual(times(foe),[16,20,30,40,50])
+ assert.deepEqual(times(unit('e',16)),[16,26,36,46,56])
+ assert.deepEqual(times({...unit('e',10),st:{slow:3}}),[10,26,42,52,62])
+ assert.deepEqual(times({...unit('p',10),st:{haste:4}}),[10,16,22,28,38])
+ for(const sides of ['pe','ep','pp','ee']){
+  for(const n of [0,1,2]){
+   const x=unit(sides[0],2),y=unit(sides[1],7)
+   const a={v:x,n,at:2+n*10},b={v:y,n,at:7+n*10}
+   assert.equal(Initiative.transpose(actor,a,b),1.25)
+   const xt=[2,12,22,32,42],yt=[7,17,27,37,47]
+   ;[xt[n],yt[n]]=[yt[n],xt[n]]
+   assert.deepEqual(times(x),xt);assert.deepEqual(times(y),yt)
+   for(let i=0;i<5;i++){
+    assert.equal(x.next,xt[i]);assert.equal(y.next,yt[i])
+    Battle.advance(x,1);Battle.advance(y,1)
+   }
+  }
+ }
+ console.log('Single action, entire schedule, timed speed and all Transpose pairings passed')
+
  const base=L.config(),all=[]
  for(const id of Object.keys(base.builds)){
   const s=base.builds[id]
@@ -62,9 +88,9 @@ async function test(assert){
    if(k==='dial'){
     const t=b.foes[0]
     const plans=Array.from({length:85},(_,i)=>Live.project(u,t,k,Live.strength(i)))
-    assert.equal(plans[0].damage,1);assert.equal(plans.at(-1).damage,.5)
-    assert.ok(plans.every(p=>p.recovery===1))
-    assert.ok(plans.slice(1).every((p,i)=>p.damage<plans[i].damage&&p.change.next>=plans[i].change.next))
+    assert.equal(plans[0].rate,.45);assert.ok(Math.abs(plans.at(-1).rate-.85)<1e-8)
+    assert.ok(plans.slice(1).every((p,i)=>p.rate>plans[i].rate&&p.change.next>=plans[i].change.next))
+    for(const p of plans)assert.ok(Math.abs(p.prior[1]-p.later[1])<1e-6)
    }
    for(const t of D.targets(D.skills[k],u)){
     const mp=u.mp,next=t.next
@@ -84,7 +110,7 @@ async function test(assert){
    const rank=await promise
    assert.equal(u.mp,mp-D.cost(u,D.skills[k])+(D.owns(u,'memory')&&D.skills[k].healing?2:0))
    const predicted=Feedback.order(u,rank*(1-(u.quick||0)))
-   u.next+=Battle.wait(u,rank*(1-(u.quick||0)))
+   Battle.advance(u,rank*(1-(u.quick||0)))
    assert.deepEqual(predicted.map(r=>r.v.name),Warnings.queue(7).map(r=>r.u.name))
    if(!v.ko){
     assert.ok(Math.abs(v.next-preview.change.next)<1e-6)
@@ -136,12 +162,25 @@ async function test(assert){
   assert.ok(Live.active(u,k),k)
   const cancel=Battle.doCmd(u,k)
   assert.ok(l.field.live,k)
+  if(k==='transpose')dom.nav.children.find(c=>!c.disabled).onclick()
   dom['header button'].onclick()
   assert.equal(await cancel,null)
   assert.equal(u.mp,before)
   const result=Battle.doCmd(u,k)
   const a=l.field.live
-  if(Live.clock[k])gesture(dom.section.children[0],100)
+  if(k==='transpose'){
+   const cards=[...dom.nav.children,...dom.section.children]
+   assert.equal(cards.length,12)
+   const ally=cards.find(c=>c.unit.side==='p'&&!c.disabled)
+   ally.onclick()
+   const enemy=cards.find(c=>c.unit.side==='e'&&!c.disabled)
+   assert.ok(enemy)
+   const x=ally.unit.next,y=enemy.unit.next
+   enemy.onclick()
+   const rank=await result
+   assert.equal(rank,1+Math.abs(y-x)*.5/Battle.wait(u))
+   assert.equal(ally.unit.next,y);assert.equal(enemy.unit.next,x)
+  }else if(Live.clock[k])gesture(dom.section.children[0],100)
   else for(let i=0;i<a.total;i++){
    if(a.type==='ring'){now+=1180*.76;tick()}
    dom.section.children[dom.section.children.length===1?0:Math.max(0,a.cue)].onpointerdown(event())
@@ -161,13 +200,14 @@ async function test(assert){
    const b=this.B,[nell,second]=b.party
    if(++calls===2){
     assert.equal(u,second)
-    assert.equal(nell.next,due)
+    assert.ok(Math.abs(nell.next-due)<1e-8)
     b.result='win'
     return 1
    }
    assert.equal(u,nell)
    const stamp=nell.next
-   due=stamp+Battle.wait(nell)
+   const rate=.45+.4* Math.min(1,travel/84)
+   due=stamp+Battle.wait(nell,rate)
    b.fast=false;b.auto=false
    const result=Battle.doCmd(u,'dial')
    const btn=dom.section.children[0]
@@ -176,14 +216,14 @@ async function test(assert){
    btn.onpointerup(event(90+travel))
    const rank=await result
    assert.equal(nell.next,stamp)
-   assert.equal(rank,1)
+   assert.ok(Math.abs(rank-rate)<1e-8)
    b.fast=true
    return rank
   }
   await L.run(Trials.settings('chronomancer/dial'))
   assert.equal(calls,2)
  }
- console.log('Dial tap, half and full pulls each scheduled one normal recovery in Battle.loop')
+ console.log('Dial tap, half and full pulls each scheduled one scaled recovery in Battle.loop')
  Object.assign(Battle,hooks)
  console.log('Live command routing, cancellation and release passed')
  Object.assign(Battle,methods);Object.assign(global,native)
@@ -193,6 +233,7 @@ async function test(assert){
   const f=F.current(),l=D.lab(),b=Battle.B
   const action=l.scenario==='bell'&&l.actionCount?'duel':l.first
   if(Live.clock[action])return Live.commit(Live.project(u,D.enemy().find(e=>e.charge),action,1))
+  if(action==='transpose')return Battle.doCmd(u,action,b.foes[0])
   if(action==='duel'||action==='bladecatch')return Battle.doCmd(u,action,D.enemy().find(e=>e.charge))
   if(action==='cleave'){
    const p=F.center(b.foes[0]);return F.resolve(F.plan('cleave',u,p,F.center(b.foes[3]),action))

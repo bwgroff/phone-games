@@ -16,33 +16,34 @@
   const wait=Battle.wait(t)
   t.next=Math.min(t.next+wait*n*(t.E.boss?.55:1),Math.max(t.next,u.next+wait*1.6))
  }
- const speed=(u,t,n)=>buff(t,'haste',n+Number(owns(u,'lasting')))
+ const speed=(u,t,n)=>buff(t,'haste',n+Number(owns(u,'lasting'))-Number(t===u))
  const slow=(u,t,n)=>buff(t,'slow',n+Number(owns(u,'winter')))
  const bolt=(name,cost,text,power,fn,area=false)=>A(name,cost,text,area?'all':'foe',(u,t,q)=>all(area?enemy():[t],async f=>{
   await magic(u,f,power*(.55+.65*q))
   if(!f.ko)fn(u,f,q)
  }),true,power)
- const dial=bolt('Dial',4,'Time a hit to push a foe back by up to half a turn.',1.55,(u,t,q)=>delay(u,t,q*.5))
- // Aimed Dial spends a fixed turn. The player divides a single hit
- // between damage and delay. The classic timing drill still scores accuracy.
- D.skills[dial].aim=async(u,t,damage,next)=>{
-  await magic(u,t,1.55*1.2*damage)
-  if(!t.ko)t.next=next
- }
+ const dial=A('Dial',4,'Delay only the next action. No damage. Stronger pulls cost Nell more time.','foe',(u,t,q)=>{
+  const plan=Initiative.dial(u,t,q)
+  Initiative.once(t,plan.next)
+  return plan.rate
+ },true)
  tree('Acceleration',[
- A('Haste',4,'Shorten an ally’s wait by 40% for 3 turns.','ally',(u,t)=>speed(u,t,3)),
- A('Quickstep',3,'Bring an ally forward up to 80% of a turn. On yourself, reduce the next wait by half.','ally',(u,t,q)=>{if(t===u)u.quick=.5*q;else shift(t,-.8*q)},true),
+ A('Haste',4,'Shorten three gaps between actions by 40%. The pending action stays put.','ally',(u,t)=>speed(u,t,3)),
+ A('Quickstep',3,'Bring only the next action forward by up to 80%. On Nell, borrow up to half her next wait.','ally',(u,t,q)=>{
+  if(t===u)u.borrow=.5*q
+  else Initiative.once(t,Math.max(u.next,t.next-.8*q*Battle.wait(t)))
+ },true),
  [P('lasting','Long Summer','Haste lasts one turn longer.'),P('spark','Head Start','Begin combat with Haste for 2 turns.')],
  bolt('Flashpoint',6,'Damage a foe and gain Haste for 2 turns.',1.9,u=>speed(u,u,2)),
  [A('Slipstream',8,'Haste the whole party for 2 turns.','all',u=>ally().forEach(t=>speed(u,t,2))),
  A('Overclock',7,'An ally gets Haste and +25% damage for 3 turns.','ally',(u,t)=>{speed(u,t,3);buff(t,'inspired',3)})],
- A('Relay',8,'Move a teammate to the front and restore 6 MP. On yourself gain Haste.','ally',(u,t)=>{if(t===u)speed(u,t,2);else t.next=u.next;mp(t,6)}),
+ A('Relay',8,'Bring a teammate’s whole schedule forward to act now. Restore 6 MP. On Nell, grant Haste.','ally',(u,t)=>{if(t===u)speed(u,t,2);else t.next=u.next;mp(t,6)}),
  [P('pace','Pacesetter','All hasted allies deal 15% extra damage.'),P('flow','Flow','Gain 3 MP at the start of each hasted turn.')],
  A('High Noon',15,'Everyone gains Haste and 25% damage for 3 turns. Bring them forward half a turn.','all',u=>ally().forEach(t=>{speed(u,t,3);buff(t,'inspired',3);shift(t,-.5)}))
  ])
  tree('Deceleration',[
- bolt('Drag',3,'Light hit. Slow a foe for 2 turns.',1.1,(u,t)=>slow(u,t,2)),
- bolt('Pendulum',5,'Delay every foe by up to 30% of a turn.',1,(u,t,q)=>delay(u,t,.3*q),true),
+ A('Drag',3,'Lengthen two gaps between actions by 60%. The pending attack stays put.','foe',(u,t)=>slow(u,t,2)),
+ A('Pendulum',5,'Push every enemy’s whole schedule back by 35% of a turn.','all',u=>enemy().forEach(t=>delay(u,t,.35))),
  [P('winter','Long Winter','Slow lasts one turn longer.'),P('brittle','Brittle Time','Nell deals 35% more damage to slowed enemies.')],
  bolt('Stillness',7,'Slow every foe for 2 turns.',1.2,(u,t)=>slow(u,t,2),true),
  [bolt('Stall',7,'Score 70% to cancel one charge. Otherwise delay it.',2,(u,t,q)=>{if(q>=.7)t.charge=null;else delay(u,t,.3)}),
@@ -54,7 +55,8 @@
  const rewind=(t,k)=>{heal(t,Math.min(t.mhp*.5,Math.max(t.mhp*.08,(t.lastLoss||0)*k)));t.lastLoss=0}
  tree('Reversal',[
  A('Rewind',4,'Restore the last hit an ally took, up to half their HP.','ally',(u,t)=>rewind(t,1)),
- A('Unwind',3,'Clear Blind, Poison, Slow and Sleep. Recover 12% HP.','ally',(u,t)=>{for(const k of ['blind','poison','slow','sleep'])delete t.st[k];heal(t,t.mhp*.12)}),
+ [A('Unwind',3,'Clear Blind, Poison, Slow and Sleep. Recover 12% HP.','ally',(u,t)=>{for(const k of ['blind','poison','slow','sleep'])delete t.st[k];heal(t,t.mhp*.12)}),
+ A('Transpose',5,'Tap two turns on either side. Swap just those turns. Nell waits half the gap longer.','pair',(u,a,b)=>Initiative.swap(u,a,b))],
  [P('memory','Memory','Restore 2 MP on each Reversal heal.'),P('reserve','Reserve','Begin with a shield equal to 20% HP.')],
  A('Temporal Anchor',7,'One ally survives their next lethal hit with 1 HP.','ally',(u,t)=>t.lifeGuard=true),
  [A('Recall',10,'Return a fallen ally with 35% HP.','fallen',(u,t)=>{t.ko=false;t.hp=Math.round(.35*t.mhp);t.next=u.next+Battle.wait(t)}),
@@ -63,7 +65,8 @@
  [P('buffer','Buffer','After a hit, gain a shield worth 12% of the loss.'),P('echoes','Echoes','Reversal heals also grant 2 turns of regeneration.')],
  A('Return to Dawn',18,'Restore 40% HP and clear Slow, Blind and Poison for all living allies.','all',()=>ally().forEach(t=>{heal(t,.4*t.mhp);for(const k of ['blind','slow','poison'])delete t.st[k]}))
  ])
- hero('chronomancer','Nell','mira',['Acceleration','Deceleration','Reversal'],'Escapement · Score 90% on a time drill for 25% less wait. Aimed Dial always takes one normal turn.',[425,52,55,84,22,34,26],[dial])
+ D.skills.transpose.lock=u=>Initiative.choices(u).length<2?'Need two other combatants':null
+ hero('chronomancer','Nell','mira',['Acceleration','Deceleration','Reversal'],'Escapement · Score 90% on a time drill for 25% less wait. Dial uses its own recovery.',[425,52,55,84,22,34,26],[dial])
  for(const id of ['rewind','unwind','secondchance','returntodawn'])D.skills[id].healing=true
  on('start',u=>{if(owns(u,'spark'))buff(u,'haste',2);if(owns(u,'reserve'))shield(u,u.mhp*.2)})
  on('attack',(u,t,o)=>{
@@ -75,7 +78,7 @@
  on('incoming',(f,t,o)=>{if(f.st.slow&&ally().some(p=>owns(p,'rust')))scale(o,.85)})
  on('hurt',(t,d)=>{t.lastLoss=Math.min(t.hp,d);if(owns(t,'buffer'))shield(t,.12*d)})
  on('after',(u,t,a,q,mode)=>{
-  if(D.state(u).hero==='chronomancer'&&a.drill&&q>=.9&&!(mode==='live'&&a.id==='dial'))u.quick=Math.max(.25,u.quick||0)
+  if(D.state(u).hero==='chronomancer'&&a.drill&&q>=.9&&a.id!=='dial')u.quick=Math.max(.25,u.quick||0)
   if(a.healing&&D.state(u).hero==='chronomancer'){
    if(owns(u,'memory'))mp(u,2)
    if(owns(u,'echoes'))for(const p of a.target==='all'?ally():[t])buff(p,'regen',2)

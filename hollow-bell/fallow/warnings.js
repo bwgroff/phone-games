@@ -46,15 +46,7 @@ const Warnings=(()=>{
  // Forecast with the battle loop's tie order. Each charge resolves only
  // on its owner's first occurrence, even if the queue includes it twice.
  function queue(n=6){
-  const rows=Battle.alive().map((u,i)=>({u,i,next:u.next,charge:u.charge}))
-  const events=[]
-  while(rows.length&&events.length<n){
-   rows.sort((a,b)=>a.next-b.next||a.i-b.i)
-   const row=rows[0]
-   events.push({u:row.u,sk:row.charge?.zone?row.charge.sk:null})
-   row.charge=null;row.next+=Battle.wait(row.u)
-  }
-  return events
+  return Initiative.queue(null,1,n).map(r=>({u:r.v,sk:r.v.charge?.zone?r.sk:null}))
  }
  function timeline(){
   const el=document.getElementById('tl')
@@ -62,6 +54,14 @@ const Warnings=(()=>{
   const turns=queue()
   Array.from(el.children).forEach((node,i)=>{
    const ev=turns[i],spec=specs[ev?.sk]
+   const img=node.querySelector('img')
+   if(img&&ev&&node.title!==ev.u.name){
+    const v=ev.u
+    node.className='turn'+(v.side==='e'?' enemy':'')
+    node.title=v.name
+    img.src=v.side==='e'?v.icon??(v.icon=GFX.monster(v.E.tpl,v.E.pal,56).toDataURL()):Disciplines.lab()?CombatLab.face(Disciplines.state(v).hero):portrait(v.id)
+    node.querySelector('b')?.remove()
+   }
    if(!i&&ev?.u.side==='p'){
     const now=document.createElement('span')
     now.textContent='NOW'

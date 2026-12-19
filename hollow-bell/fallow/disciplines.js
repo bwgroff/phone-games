@@ -63,6 +63,14 @@ const Disciplines=(()=>{
  function blocked(u,a){return a.lock?.(u)||(!targets(a,u).length?'No valid target':u.mp<cost(u,a)?'Need MP':'')}
  async function execute(u,a,auto){
   if(!owns(u,a.id)||blocked(u,a))return null
+  if(a.id==='transpose'){
+   if(!auto)return Live.transpose(u)
+   const team=Initiative.choices(u)
+   const first=team.find(v=>v.side==='e')||team[0]
+   const last=team.find(v=>v.side==='p'&&v!==first&&v.next>first.next)||team.find(v=>v!==first)
+   u.mp-=cost(u,a)
+   return a.use(u,first,last)
+  }
   const options=targets(a,u)
   const t=auto?(options.includes(auto)?auto:options[0]):options.length===1?options[0]:await Battle.sub(a.name,options.map(x=>({value:x,label:x.name,right:x.hp+'/'+x.mhp,info:status(x)})))
   if(!t)return null
@@ -74,10 +82,11 @@ const Disciplines=(()=>{
   u.mp-=fee
   await Battle.say(a.name+(a.drill?' · '+Math.round(q*100)+'%':''),320)
   if(!Battle.B.fast)Battle.castFx(u,'holy')
-  await a.use(u,t,q)
+  const result=await a.use(u,t,q)
+  const rate=a.id==='dial'?result:1
   emit('after',u,t,a,q)
-  if(before)await Feedback.timeline(u,t,a,before,1-(u.quick||0))
-  return 1
+  if(before)await Feedback.timeline(u,t,a,before,rate*(1-(u.quick||0)))
+  return rate
  }
  function status(t){
   return [t.charge&&DB.ESKILL[t.charge.sk].name+' in '+t.charge.t,t.barrier&&'Shield '+t.barrier,t.images&&'Copies '+t.images,t.glow&&'Light '+t.glow,t.rage&&'Rage '+t.rage,...Object.keys(t.st)].filter(Boolean).join(' · ')

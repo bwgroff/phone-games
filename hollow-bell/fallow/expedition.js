@@ -26,6 +26,7 @@ const Expedition=(()=>{
   if(mode==='clock'){
    v.team=['chronomancer','duelist','lightweaver','alchemist']
    v.builds.chronomancer.ranks=[2,6,4]
+   v.builds.chronomancer.forks['2-1']=1
    v.builds.duelist.ranks=[2,6,4]
   }
   if(mode==='custom')v=F.settings(0,c)

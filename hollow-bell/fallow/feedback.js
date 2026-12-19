@@ -2,18 +2,7 @@
 // before and after a cast. Repeated appearances have separate identities.
 const Feedback=(()=>{
  const F=FieldLab,D=Disciplines
- function order(u,rate=1){
-  const rows=Battle.alive().map((v,i)=>({v,i,n:0,sk:v.charge?.sk,
-   next:v.next+(u===v?Battle.wait(v)*rate:0)}))
-  const out=[]
-  while(rows.length&&out.length<7){
-   rows.sort((a,b)=>a.next-b.next||a.i-b.i)
-   const r=rows[0]
-   out.push({v:r.v,n:r.n++,sk:r.sk})
-   r.sk=null;r.next+=Battle.wait(r.v)
-  }
-  return out
- }
+ function order(u,rate=1){return Initiative.queue(u,rate)}
  function movement(before,after){
   const same=(a,b)=>a.v===b.v&&a.n===b.n
   const rows=before.concat(after.filter(a=>!before.some(b=>same(a,b))))
@@ -64,7 +53,7 @@ const Feedback=(()=>{
   const tail=document.createElement('div')
   tail.style.cssText='color:#a8f8e9;font-size:14px'
   const next=after.findIndex(r=>r.v===u)
-  tail.textContent=(a.id==='dial'?'Dial · 1 turn':'Nell')+' · '+(next<0||next>=6?'Next turn beyond view':'Next turn #'+(next+1))
+  tail.textContent='Nell · '+Math.round(rate*100)+'% wait'+' · '+(next<0||next>=6?'Next turn beyond view':'Next turn #'+(next+1))
   panel.append(tail);cmd.replaceChildren(panel);cmd.scrollTop=0
   const width=track.clientWidth/6,ms=reduced()?1:640
   const strip=document.getElementById('tl')

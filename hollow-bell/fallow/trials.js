@@ -3,6 +3,7 @@ const Trials=(()=>{
  const D=Disciplines,F=FieldLab
  const names={
   tide:['Beat the tide','Nell acts first. Get Rook ahead of the Hunter without cancelling its attack.','chronomancer','dial'],
+  switchback:['Borrowed time','Tap Hunter and Rook on the timeline to swap their next turns.','chronomancer','transpose'],
   catch:['Turn the blade','Rook has one action to stop a Rush. Match two rings or find another way.','duelist','bladecatch'],
   bell:['The last bell','Two attacks are coming. Stop both charges in two actions.','chronomancer','stall'],
   lines:['The straight cut','Cut through three foes in one gesture.','duelist','cleave'],
@@ -15,7 +16,7 @@ const Trials=(()=>{
  function panel(){
   const done=records(),total=Object.keys(names).filter(k=>done[k]).length
   const open=new URLSearchParams(location.search).has('trials')
-  return '<details '+(open?'open':'')+'><summary>Battle trials · '+total+' / 6 cleared</summary><p>One or two actions each. Cancel to pick a different skill. Your gauntlet stays saved.</p>'+
+  return '<details '+(open?'open':'')+'><summary>Battle trials · '+total+' / '+Object.keys(names).length+' cleared</summary><p>One or two actions each. Cancel to pick a different skill. Your gauntlet stays saved.</p>'+
    '<div class="trials">'+Object.entries(names).map(([id,[name,goal,hero,k]])=>'<button data-scene="'+id+'"><canvas data-who="'+hero+'" width="96" height="144"></canvas><span><em>'+D.heroes[hero].name+' · '+D.skills[k].name+'</em><strong>'+(done[id]?'✓ ':'')+name+'</strong><small>'+goal+'</small></span></button>').join('')+'</div>'+
    '<small>Use Try live on any marked skill in the trees below for a full practice fight.</small></details>'
  }
@@ -48,14 +49,15 @@ const Trials=(()=>{
   }
   if(lab.first==='whirlwind')lead.mom=D.cap(D.state(lead))
   if(id==='medicine')lead.stock.tonic=1
-  const caster=id==='tide'?one:boss
-  caster.name=id==='tide'?'Hunter':id==='catch'?'Lancer':'Shell'
-  if(id==='tide')caster.E={...caster.E,tpl:'eel'}
-  const type=id==='tide'||lab.first==='falsesun'?'hunt':id==='catch'?'rushline':'quake'
+  const tide=id==='tide'||id==='switchback'
+  const caster=tide?one:boss
+  caster.name=tide?'Hunter':id==='catch'?'Lancer':'Shell'
+  if(tide)caster.E={...caster.E,tpl:'eel'}
+  const type=tide||lab.first==='falsesun'?'hunt':id==='catch'?'rushline':'quake'
   Warnings.arm(caster,type,target)
   if(id==='bell')Warnings.arm(two,'hunt',lead)
   lead.next=0
-  if(id==='tide'){
+  if(tide){
    caster.next=6;rook.next=17
    for(const t of b.party.slice(2))t.next=23
    for(const v of [two,three,boss])v.next=26
@@ -77,6 +79,7 @@ const Trials=(()=>{
   const rook=b.party.find(p=>D.state(p).hero==='duelist')
   const orin=b.party.find(p=>D.state(p).hero==='alchemist')
   switch(l.scenario){
+   case 'switchback':return [!!one.charge&&rook.next===6&&one.next===17,'Rook acts first. Hunt is still armed.','Tap Rook and Hunter on the timeline.']
    case 'tide':return [!!one.charge&&rook.next<=one.next,'Rook can act before Hunt.','Try a longer Dial pull, or use Quickstep on Rook.']
    case 'catch':return [!boss.charge||boss.ko,'Rush cancelled.','Wait for the shrinking ring to meet the gold circle, then tap.']
    case 'bell':return [!Warnings.units().length,'Both attackers stopped.','Stall one attacker. Rook can catch the other.']

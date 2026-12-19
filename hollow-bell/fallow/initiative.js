@@ -1,0 +1,76 @@
+// A turn has a due time, a one-use correction and a recovery interval.
+// Changing next alone moves the chain. For a single action, pay back the
+// displacement once, when the actor schedules its following turn.
+const Initiative=(()=>{
+ function once(v,at){
+  if(!Number.isFinite(at)||!Number.isFinite(v.next))return
+  v.correction=(v.correction||0)+v.next-at
+  v.next=at
+ }
+ function dial(u,t,q){
+  const w=Battle.wait(t)
+  const fraction=Math.max(0,Math.min(1,(q-.35)/.65))
+  const lag=(.2+.55*fraction)*(t.E?.boss?.55:1)
+  const cap=Math.min(u.next+1.6*w,t.next+(t.correction||0)+.8*w)
+  return {next:Math.max(t.next,Math.min(t.next+lag*w,cap)),rate:.45+.4*fraction}
+ }
+ function choices(u){
+  return Battle.alive().filter(v=>v!==u&&Number.isFinite(v.next)).sort((a,b)=>a.next-b.next)
+ }
+ function swap(u,a,b){
+  const [x,y]=[a.next,b.next]
+  once(a,y);once(b,x)
+  return 1+Math.abs(y-x)*.5/Battle.wait(u)
+ }
+ // Adjust the gaps directly before and after the selected occurrence.
+ // Arrays are replaced rather than mutated so forecasting stays pure.
+ function move(r,delta){
+  const {v,n}=r
+  if(!n){once(v,r.at+delta);return}
+  const future=(v.futureCorrections||[]).slice()
+  if(n===1)v.correction=(v.correction||0)+delta
+  else future[n-2]=(future[n-2]||0)+delta
+  future[n-1]=(future[n-1]||0)-delta
+  v.futureCorrections=future
+ }
+ function compatible(u,x,y){
+  if(!x||!y||x.v===u||y.v===u||x.v===y.v||x.at===y.at||!Number.isFinite(x.at+y.at))return false
+  // Don't move a fighter's second turn ahead of its own first.
+  const fits=(r,at)=>{
+   const times=forecast(r.v,u,1,r.n+2)
+   return (!r.n||at>times[r.n-1])&&at<times[r.n+1]
+  }
+  return fits(x,y.at)&&fits(y,x.at)
+ }
+ function transpose(u,x,y){
+  if(!compatible(u,x,y))return null
+  const delta=y.at-x.at
+  move(x,delta);move(y,-delta)
+  return 1+Math.abs(delta)*.5/Battle.wait(u)
+ }
+ // This is the same progression used by Battle.loop. Future choices
+ // are unknown, so forecasts assume ordinary actions after the current one.
+ function forecast(v,actor,rate=1,count=7,patch={}){
+  const p={...v,...patch,st:{...v.st,...patch.st},aura:v.aura&&{...v.aura}}
+  const times=[]
+  if(v===actor)Battle.advance(p,rate)
+  for(let i=0;i<count;i++){
+   times.push(p.next)
+   for(const k of ['haste','slow'])if(p.st[k]&&--p.st[k]<=0)delete p.st[k]
+   if(p.aura&&--p.aura.t<=0)p.aura=null
+   Battle.advance(p,1)
+  }
+  return times
+ }
+ function queue(actor,rate=1,count=7,patches=new Map()){
+  const rows=[]
+  Battle.alive().forEach((v,i)=>{
+   const patch=patches.get(v)||{}
+   const charge='charge' in patch?patch.charge:v.charge
+   forecast(v,actor,rate,count,patch).forEach((at,n)=>rows.push({v,i,n,at,sk:n?null:charge?.sk}))
+  })
+  return rows.sort((x,y)=>x.at-y.at||x.i-y.i).slice(0,count)
+ }
+ return {once,dial,choices,swap,forecast,queue,compatible,transpose}
+})()
+

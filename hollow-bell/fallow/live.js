@@ -4,14 +4,14 @@ const Live=(()=>{
  const F=FieldLab,D=Disciplines
  const clamp=(x,a=0,b=1)=>Math.max(a,Math.min(b,x))
  const clock={
-  dial:'One turn. Tap for full damage and 18% delay. Drag to trade up to half the damage for 50% delay.',
-  drag:'Strike and slow an enemy for two turns.',
-  quickstep:'Pull an ally forward. Target Nell to shorten her own wait.',
+  dial:'Delay one action by 20–75%. Nell waits 45–85% of a turn. No damage.',
+  drag:'The pending attack stays put. The next two gaps grow by 60%.',
+  quickstep:'Advance only the next action. The following turn stays put.',
   stall:'Pull to the gold mark to cancel a charge. A short pull delays it.',
-  deadhour:'Heavy hit. Push one enemy back up to 85%.',
-  haste:'Speed up an ally for three turns.',
+  deadhour:'Heavy hit. Push the whole schedule back up to 85%.',
+  haste:'Shorten three gaps by 40%. The pending action stays put.',
   overclock:'Haste and +25% attack for three turns.',
-  relay:'Send an ally to the front and restore 6 MP.',
+  relay:'Move an ally’s entire schedule forward and restore 6 MP. On Nell, gain Haste.',
   rewind:'Restore the last hit, up to half the target’s HP.',
   unwind:'Remove ailments and restore 12% HP.',
   temporalanchor:'Let an ally survive one lethal hit.',
@@ -32,12 +32,12 @@ const Live=(()=>{
   pursuit:['chain','Alternate three times. Chain kills into new targets.'],
   recklesscharge:['mash','Ten taps in two seconds. Leaves you exposed.']
  }
- const info=k=>clock[k]?'Timeline · '+clock[k]:blade[k]?'Live · '+blade[k][1]:null
+ const info=k=>k==='transpose'?'Timeline · '+D.skills.transpose.text:clock[k]?'Timeline · '+clock[k]:blade[k]?'Live · '+blade[k][1]:null
  const active=(u,k)=>F.current()&&!Battle.B.fast&&!Battle.B.auto&&!Game.auto&&!Game.opts?.assist&&D.owns(u,k)&&!D.blocked(u,D.skills[k])
  const icon=t=>({quake:'◆',hunt:'◎',rushline:'▲'})[t.charge?.sk]||''
  const short=t=>t.name.replace('Commander','Cmdr').replace('Brine Regent','Regent').replace('Scavenger','Claw')
  function plate(u,k){
-  const b=Battle.B,f=F.current(),cmd=document.getElementById('bcmd')
+  const b=Battle.B,f=F.current()||{},cmd=document.getElementById('bcmd')
   const el=document.createElement('div'),root=el.attachShadow({mode:'open'})
   cmd.replaceChildren(el);cmd.scrollTop=0
   el.style.cssText='display:block;height:100%;touch-action:none'
@@ -75,27 +75,26 @@ const Live=(()=>{
  }
  // The ordering is the engine's stable sort with the acting unit rescheduled.
  function project(u,t,k,q){
-  const skill=D.skills[k],rate=k==='dial'?1:skill.drill?.3+1.15*q:1
+  const skill=D.skills[k],change=shift(u,t,k,q)
+  const rate=k==='dial'?Initiative.dial(u,t,q).rate:skill.drill?.3+1.15*q:1
   const fast=k!=='dial'&&skill.drill&&q>=.9?.25:0
-  const next=Battle.alive().map((v,i)=>({v,i,next:v.next,st:{...v.st},charge:v.charge}))
-  const self=next.find(e=>e.v===u),unit=next.find(e=>e.v===t)
-  const change=shift(u,t,k,q)
-  if(change.haste)unit.st.haste=3
-  if(change.slow)unit.st.slow=2
+  const patches=new Map(),unit={next:change.next,st:{}}
+  patches.set(t,unit)
+  const self=t===u?unit:{st:{}}
+  patches.set(u,self)
+  const haste=(p,v,n)=>p.st.haste=Math.max(v.st.haste||0,n+Number(D.owns(u,'lasting'))+Number(v!==u))
+  if(change.haste)haste(unit,t,k==='relay'?2:3)
+  if(change.slow)unit.st.slow=Math.max(t.st.slow||0,3+Number(D.owns(u,'winter')))
+  if(k==='unwind')unit.st.slow=0
   if(change.interrupt)unit.charge=null
-  if(k==='flashpoint')self.st.haste=2
-  unit.next=change.next
-  const recovery=rate*(1-Math.max(fast,change.quick||0))
-  for(const row of next)row.wait=Battle.wait({...row.v,st:row.st})
-  self.next+=self.wait*recovery
-  const events=[]
-  for(let i=0;i<8;i++){
-   next.sort((a,b)=>a.next-b.next||a.i-b.i)
-   const row=next[0]
-   events.push({v:row.v,at:row.next,tag:icon(row)})
-   row.charge=null;row.next+=row.wait
-  }
-  return {events,change,rate,recovery,q,t,k,u,damage:k==='dial'?1-.5*clamp((q-.35)/.65):null}
+  if(k==='flashpoint')haste(self,u,2)
+  if(k==='quickstep'&&t===u)self.borrow=q*.5
+  else if(k==='quickstep'||k==='dial')unit.correction=(t.correction||0)+t.next-change.next
+  const recovery=rate*(1-fast)
+  const events=Initiative.queue(u,recovery,8,patches).map(e=>({...e,tag:icon({charge:{sk:e.sk}})}))
+  const prior=Initiative.forecast(t,u,1,3)
+  const later=Initiative.forecast(t,u,recovery,3,unit)
+  return {events,change,rate,recovery,q,t,k,u,prior,later}
  }
  const strength=distance=>.35+.65*clamp(distance/84)
  async function timeline(u,k){
@@ -145,11 +144,11 @@ const Live=(()=>{
    const text=c.interrupt?'Interrupt':c.quick?'−'+Math.round(c.quick*100)+'% wait':Math.abs(steps)>.001?(steps>0?'+':'−')+Math.round(100*Math.abs(steps))+'% wait':detail(t)
    out.textContent=grab?short(t)+' · '+text+(a.drill?' · '+Math.round(100*q)+'% power':''):a.drill?'Tap for speed · Drag farther for power':'Hold to preview · Release to cast'
    if(k==='dial'){
-    status.textContent='1 turn · 4 MP'
-    out.textContent=grab?short(t)+' · '+Math.round(view.damage*100)+'% damage · +'+Math.round(100*steps)+'% wait':'Tap for damage · Drag for more delay'
-    gauge.style.background='linear-gradient(90deg,#ffaf72 '+view.damage*100+'%,#72dedf 0)'
-    gauge.style.width='100%'
-   }
+    out.textContent=short(t)+' · Next only +'+Math.round(steps*100)+'%'+(grab?'':' · Drag for more')
+   }else if(k==='quickstep')out.textContent='Next only · '+short(t)+' −'+Math.round((u===t?q*.5:-steps)*100)+'%'
+   else if(k==='drag')out.textContent='After this attack · +60% wait × '+(2+Number(D.owns(u,'winter')))
+   else if(c.haste)out.textContent='−40% between actions · '+(Number(D.owns(u,'lasting'))+(k==='relay'?2:3))+' gaps'
+   else if(k==='relay'||k==='deadhour')out.textContent='Whole schedule · '+short(t)+' '+text
    cards.forEach((btn,i)=>{
     const e=view.events[i]
     btn.className=e.v===t?'chosen':e.v.side==='e'?'foe':''
@@ -200,18 +199,14 @@ const Live=(()=>{
   if(!plan){Battle.renderTL();return null}
   return commit(plan)
  }
- async function commit({u,t,k,q,rate,damage}){
+ async function commit({u,t,k,q,rate}){
   const a=D.skills[k]
   if(!D.owns(u,k)||D.blocked(u,a)||!D.targets(a,u).includes(t))return null
   Battle.clearCmd()
   u.mp-=D.cost(u,a)
   if(!Battle.B.fast){AUD.sfx('react');Battle.castFx(u,'holy');Battle.setPose(u,'cast',340)}
   const before=Feedback.order(u)
-  const move=shift(u,t,k,q)
-  if(k==='dial')await a.aim(u,t,damage,move.next)
-  else await a.use(u,t,q)
-  // Only change remaining time when the relevant status was newly applied.
-  if(!t.ko&&(move.haste||move.slow))t.next=move.next
+  await a.use(u,t,q)
   D.emit('after',u,t,a,q,'live')
   await Feedback.timeline(u,t,a,before,rate*(1-(u.quick||0)))
   return rate
@@ -219,24 +214,102 @@ const Live=(()=>{
  function shift(u,t,k,q){
   const w=Battle.wait(t),now=u.next
   const result={next:t.next}
-  if(k==='haste'||k==='overclock'||(k==='relay'&&t===u)){
-   result.haste=true
-   if(!t.st.haste)result.next=now+Math.max(0,t.next-now)*.6
-  }
-  if(k==='drag'){
-   result.slow=true
-   if(!t.st.slow)result.next=now+Math.min(Math.max(0,t.next-now)*1.6,Math.max(1.6*w,t.next-now))
-  }
-  if(k==='quickstep'){
-   if(u===t)result.quick=q*.5
-   else result.next=Math.max(now,t.next-.8*q*w)
-  }
+  if(k==='haste'||k==='overclock'||(k==='relay'&&t===u))result.haste=true
+  if(k==='drag')result.slow=true
+  if(k==='dial')result.next=Initiative.dial(u,t,q).next
+  if(k==='quickstep'&&u!==t)result.next=Math.max(now,t.next-.8*q*w)
   if(k==='relay'&&u!==t)result.next=now
   if(k==='stall'&&q>=.7)result.interrupt=!!t.charge
-  const lag=k==='dial'?.5*q:k==='deadhour'?.85*q:k==='stall'&&q<.7?.3:0
+  const lag=k==='deadhour'?.85*q:k==='stall'&&q<.7?.3:0
   if(lag)result.next=Math.min(t.next+w*lag*(t.E.boss?.55:1),Math.max(t.next,now+w*1.6))
   return result
  }
+ // The two rows are a single strip in reading order. Each button refers
+ // to a specific occurrence, not just the fighter whose portrait it shows.
+ async function transpose(u){
+  const a=D.skills.transpose,ui=plate(u,'transpose')
+  const {bar,keys,out,status,button,surface,f}=ui
+  const rows=Initiative.queue(u,1,12),cards=[]
+  const strip=document.getElementById('tl')
+  let first=null,locked=false
+  ui.q('i').style.display='none'
+  Object.assign(ui.q('main').style,{gap:'2px'})
+  out.style.order='3'
+  bar.style.flex=keys.style.flex='1'
+  status.textContent='5 MP'
+  const allowed=(x,y)=>Initiative.compatible(u,x,y)
+  const fee=(x,y)=>Math.round(Math.abs(x.at-y.at)*50/Battle.wait(u))
+  const upper=()=>Array.from(strip?.children||[]).slice(1)
+  const title=r=>short(r.v)+(r.sk?' · '+DB.ESKILL[r.sk].name:'')
+  function refresh(){
+   f.live={type:'swap',u,t:first?.v||u}
+   out.textContent=first?title(first)+' · +% = Nell’s extra wait':'Tap any two lit turns · Either side'
+   rows.forEach((r,i)=>{
+    const b=cards[i],chosen=first===r
+    const valid=first?allowed(first,r):rows.some(y=>allowed(r,y))
+    b.disabled=!chosen&&!valid
+    b.className=chosen?'chosen':r.v.side==='e'?'foe':''
+    b.setAttribute('aria-pressed',String(chosen))
+    b.setAttribute('aria-label','Turn '+(i+1)+' '+title(r)+(first&&valid?' plus '+fee(first,r)+' percent wait':''))
+    b.tag.textContent=chosen?'✓':first&&valid?'+'+fee(first,r)+'%':(i+1)+' '+(r.sk?icon(r)||'!':'')
+    b.tag.style.color=chosen?'#ffdb82':first&&valid?'#87ffdf':'#fbe5b2'
+   })
+   upper().forEach((node,i)=>{
+    node.style.opacity=cards[i]?.disabled?'.48':'1'
+    if(rows[i]===first)node.style.boxShadow='inset 0 0 0 3px #ffda74'
+    else if(!rows[i]?.sk)node.style.boxShadow='none'
+   })
+  }
+  async function choose(r){
+   if(locked||ui.closed||!r||cards[rows.indexOf(r)]?.disabled)return
+   if(!first||first===r){first=first?null:r;refresh();return}
+   if(!allowed(first,r))return
+   locked=true;ui.cancel.disabled=true
+   const x=cards[rows.indexOf(first)],y=cards[rows.indexOf(r)]
+   x.className=y.className='chosen'
+   f.live.other=r.v
+   out.textContent=short(first.v)+' ⇄ '+short(r.v)+' · Nell +'+fee(first,r)+'% wait'
+   if(!Battle.B.fast&&x.animate&&!window.matchMedia?.('(prefers-reduced-motion: reduce)').matches){
+    const dx=y.offsetLeft-x.offsetLeft,dy=y.offsetTop-x.offsetTop
+    for(const [card,d] of [[x,1],[y,-1]]){
+     card.style.zIndex='2';card.style.position='relative'
+     card.animate([{transform:'none'},{transform:'translate('+dx*d/2+'px,'+(dy*d/2-10*d)+'px) scale(1.12)'},{transform:'translate('+dx*d+'px,'+dy*d+'px)'}],{duration:425,easing:'ease-in-out',fill:'forwards'})
+    }
+    await Battle.sleep(560)
+   }
+   ui.finish([first,r])
+  }
+  rows.forEach((r,i)=>{
+   const b=button(i<6?bar:keys,''),v=r.v
+   b.style.cssText='display:grid;grid-template-rows:13px minmax(0,1fr) 13px;justify-items:center;overflow:hidden;min-height:44px;padding:0;line-height:1;font-size:11px'
+   const tag=b.tag=document.createElement('b'),img=document.createElement('img'),name=document.createElement('span')
+   img.style.cssText='height:100%;max-width:100%;object-fit:contain;image-rendering:pixelated'
+   if(!Battle.B.fast&&img.cloneNode)img.src=v.side==='p'?CombatLab.face(D.state(v).hero):v.icon??(v.icon=GFX.monster(v.E.tpl,v.E.pal,56).toDataURL())
+   name.textContent=short(v);name.style.cssText='max-width:100%;white-space:nowrap;text-overflow:ellipsis;overflow:hidden'
+   b.append(tag,img,name)
+   b.unit=v;b.onclick=()=>choose(r);cards.push(b)
+  })
+  surface.onpointerdown=e=>{
+   if(e.button!==0)return
+   const i=upper().findIndex(node=>{
+    const b=node.getBoundingClientRect()
+    return e.clientX>=b.left&&e.clientX<=b.right&&e.clientY>=b.top&&e.clientY<=b.bottom
+   })
+   if(i>=0){e.preventDefault();choose(rows[i])}
+  }
+  refresh()
+  const pair=await ui.promise
+  Battle.renderTL()
+  if(!pair)return null
+  const [x,y]=pair
+  u.mp-=D.cost(u,a)
+  Battle.clearCmd()
+  const rate=Initiative.transpose(u,x,y)
+  D.emit('after',u,x.v,a,1,'live')
+  if(!Battle.B.fast){AUD.sfx('react');Battle.castFx(u,'holy')}
+  return rate
+ }
+
  const symbols=['╱','━','╲']
  const slash=(dx,dy)=>Math.abs(dy)<Math.abs(dx)*.48?1:dx*dy<0?0:2
  const charged=t=>t.charge&&DB.ESKILL[t.charge.sk]?.phys
@@ -383,7 +456,28 @@ const Live=(()=>{
   const glow=a.flash&&performance.now()-a.flash<140?(a.good?mint:red):gold
   const r=a.t.radius+7
   ring(p,r,ink,5);ring(p,r,glow,2)
-  if(a.type==='clock'){
+  if(a.type==='swap'){
+   if(a.other){
+    const end=F.center(a.other)
+    line(p,end,ink,6);line(p,end,mint,2);ring(end,a.other.radius+7,mint,3)
+   }
+  }else if(a.type==='clock'){
+   if(['dial','quickstep','drag','haste','relay','deadhour','overclock'].includes(a.k)){
+    // Three actions, evenly scaled in time. Hollow marks show the
+    // original schedule. Colored marks show the proposed schedule.
+    const left=18,y=Battle.B.H-30,w=Battle.B.W-36
+    const span=Math.max(1,...a.later,...a.prior)-a.u.next
+    const x=time=>left+12+(w-24)*(time-a.u.next)/span
+    g.fillStyle='#061224ee';g.fillRect(left-6,y-18,w+12,36)
+    for(const dy of [-7,7])line({x:left,y:y+dy},{x:left+w,y:y+dy},'#476177',1)
+    a.prior.forEach((time,i)=>{
+     const from={x:x(time),y:y-7},to={x:x(a.later[i]),y:y+7}
+     line(from,to,'#a6bbce',1.5)
+     ring(from,4,'#adc0cd',1.5,ink)
+     const color=to.x===from.x?'#b6c8d9':to.x>from.x?red:mint
+     ring(to,5,ink,1,color)
+    })
+   }
    const color=a.t.side==='e'?red:mint,sign=a.t.side==='e'?1:-1
    const v=F.center(a.u)
    line(v,p,color+'66',2)
@@ -429,5 +523,5 @@ const Live=(()=>{
   }
   g.restore()
  }
- return {clock,blade,active,info,shift,strength,project,commit,timeline,bladeUI,slash,draw}
+ return {transpose,clock,blade,active,info,shift,strength,project,commit,timeline,bladeUI,slash,draw}
 })()
