@@ -134,12 +134,12 @@ const Expedition=(()=>{
      (wave===4?'<p>Choose one reward for the party</p>'+Object.entries(gear).map(([k,v])=>'<button data-gear="'+k+'" aria-pressed="'+(l.gear===k)+'">'+v+'</button>').join(''):l.gear?'<p>'+gear[l.gear]+'</p>':''))+
      '<footer><button id="go" '+(!failed&&wave===4&&!l.gear?'disabled':'')+'>'+(failed?'Retry':'Enter battle')+'</button><button id="leave">'+(saved?'Save & exit':'Exit · storage unavailable')+'</button></footer></main>'
    }
-   root.onclick=e=>{
+   root.addEventListener('click',e=>{
     const d=e.target.dataset
     if(d.item){use(l,d.id,d.item);render()}
     if(d.gear){l.gear=d.gear;render()}
     if(['go','leave'].includes(e.target.id)){host.remove();done(e.target.id==='go')}
-   }
+   })
    render()
   })
  }

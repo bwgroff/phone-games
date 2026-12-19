@@ -103,12 +103,24 @@ async function test(assert){
  // Exercise the interactive camp loop including a page reload and defeat.
  const native={document,localStorage},memory=new Map(),original=Battle.start
  global.localStorage={getItem:k=>memory.get(k),setItem:(k,v)=>memory.set(k,v),removeItem:k=>memory.delete(k)}
- let saved=false,failure=false,retry=false,visits=0
+ let firstExit=false,saved=false,failure=false,retry=false,visits=0
  global.document={...document,body:{append(){}},createElement(){
   return {style:{},remove(){},attachShadow(){
-   const root={}
+   const root=new EventTarget()
    queueMicrotask(()=>{
-    const click=(id,dataset={})=>root.onclick({target:{id,dataset}})
+    // ShadowRoot is an EventTarget. Calling an expando onclick directly
+    // would mask a missing event listener in the browser.
+    const click=(id,dataset={})=>{
+     const selector=dataset.gear?'data-gear="'+dataset.gear+'"':'id="'+id+'"'
+     assert.ok(root.innerHTML.includes('<button '+selector))
+     const e=new Event('click',{bubbles:true,composed:true})
+     Object.defineProperty(e,'target',{value:{id,dataset}})
+     root.dispatchEvent(e)
+    }
+    if(!firstExit){
+     assert.match(root.innerHTML,/The tidal flats/)
+     firstExit=true;click('leave');return
+    }
     assert.ok(++visits<15)
     if(root.innerHTML.includes('Defeated at')){retry=true;click('go');return}
     if(root.innerHTML.includes('2 / 7')&&!saved){saved=true;click('leave');return}
@@ -129,7 +141,11 @@ async function test(assert){
   this.B={opts,fast:true,result:failure&&!retry?'lose':'win',turns:8,party:Object.keys(lab.members).map(id=>({id,side:'p',hp:377,mhp:400,mp:19,mmp:32,ko:false}))}
   return this.B.result
  }
- const stop=await L.run(X.settings('new'),false)
+ const exit=await L.run(X.settings('new'),false)
+ assert.equal(exit.history.length,0)
+ const flats=X.settings('resume')
+ assert.equal(flats.resume.wave,1)
+ const stop=await L.run(flats,false)
  assert.equal(stop.history.length,1)
  const restart=X.settings('resume')
  assert.equal(restart.resume.wave,2)
@@ -140,4 +156,5 @@ async function test(assert){
  Object.assign(global,native);Battle.start=original
  console.log('Camp UI, exit, resume, equipment, defeat, retry and completion passed.')
 }
-new Function('assert',code+'\n;return ('+test.toString()+')(assert)')(assert).catch(e=>{console.error(e);process.exitCode=1})
+const timeout=setTimeout(()=>{throw Error('Gauntlet event did not resolve')},15000)
+new Function('assert',code+'\n;return ('+test.toString()+')(assert)')(assert).catch(e=>{console.error(e);process.exitCode=1}).finally(()=>clearTimeout(timeout))
